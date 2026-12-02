@@ -6518,6 +6518,19 @@ struct ProjectMetadataRow: Identifiable, Equatable {
     static func title(for key: String) -> String {
         HorizontalTextVariableItem.title(for: key)
     }
+
+    /// The key whose field offers a Today button.
+    static let dateKey = "date"
+
+    /// Today as the system writes a numeric date, by the region and date
+    /// format chosen in System Settings: 12/2/2026 in the United States,
+    /// 2026-12-02 where the format is year-month-day.
+    static func today(_ date: Date = Date(), locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle(date: .numeric, time: .omitted)
+        style.locale = locale
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
 }
 
 /// The pane the sidebar showed before routing turned it to the route
@@ -7224,6 +7237,21 @@ private struct ProjectMetadataField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            field
+
+            if row.key == ProjectMetadataRow.dateKey {
+                Button("Today") {
+                    draft = ProjectMetadataRow.today()
+                    commit()
+                }
+                .disabled(!isEditable)
+                .help("Set the date to today's")
+            }
+        }
+    }
+
+    private var field: some View {
         TextField(row.title, text: $draft)
             .font(.body)
             .textFieldStyle(.roundedBorder)

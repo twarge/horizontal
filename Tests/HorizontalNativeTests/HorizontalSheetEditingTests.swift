@@ -189,6 +189,16 @@ final class HorizontalSheetEditingTests: XCTestCase {
         XCTAssertEqual(rows.last?.title, "Custom Note")
     }
 
+    /// The Today button writes the day as the system's region does, and the
+    /// day is the user's own, not Greenwich's.
+    func testTodayFollowsTheSystemDateFormatAndTimeZone() throws {
+        let lateEvening = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-03T04:30:00Z"))
+        let chicago = try XCTUnwrap(TimeZone(identifier: "America/Chicago"))
+        XCTAssertEqual(ProjectMetadataRow.today(lateEvening, locale: Locale(identifier: "en_US"), timeZone: chicago), "12/2/2026")
+        XCTAssertEqual(ProjectMetadataRow.today(lateEvening, locale: Locale(identifier: "sv_SE"), timeZone: chicago), "2026-12-02")
+        XCTAssertEqual(ProjectMetadataRow.today(lateEvening, locale: Locale(identifier: "sv_SE"), timeZone: .gmt), "2026-12-03")
+    }
+
     // MARK: - Helpers
 
     private func sheetsJSON(in archive: HorizontalProjectArchive) throws -> [String: Any] {
