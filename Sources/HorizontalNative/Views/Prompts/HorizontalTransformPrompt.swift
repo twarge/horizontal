@@ -42,6 +42,23 @@ enum HorizontalTransformPrompt {
         return degrees
     }
 
+    /// A scale factor, entered as a percentage: 50 halves, 200 doubles.
+    @MainActor
+    static func runScalePercent() -> Double? {
+        guard let values = runFields(
+            title: "Scale",
+            message: "Enter the new size as a percentage of the present one. Lines, arcs, polygons and texts are scaled about the selection's centre; line widths stay as they are.",
+            confirm: "Scale",
+            fields: [("Scale (%):", "100")]
+        ) else {
+            return nil
+        }
+        guard let percent = parse(values[0]), percent > 0, percent != 100 else {
+            return nil
+        }
+        return percent / 100
+    }
+
     private static func parse(_ text: String) -> Double? {
         guard let value = Double(text.trimmingCharacters(in: .whitespaces)), value.isFinite else {
             return nil

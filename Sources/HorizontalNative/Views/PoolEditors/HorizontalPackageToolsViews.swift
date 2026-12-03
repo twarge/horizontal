@@ -3,7 +3,8 @@ import UniformTypeIdentifiers
 
 /// The package editor's tools beyond the canvas: Horizon's renumber pads,
 /// generate courtyard / silkscreen, footprint generator and DXF import, as
-/// sidebar buttons with their settings sheets. A decal gets DXF import only.
+/// sidebar buttons with their settings sheets. The import reads SVG line art
+/// too. A decal gets the import only.
 struct HorizontalPackageToolsSection: View {
     @ObservedObject var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
@@ -55,7 +56,7 @@ struct HorizontalPackageToolsSection: View {
                     }
                 }
             }
-            Button("Import DXF…") {
+            Button("Import DXF or SVG…") {
                 dxfSettings.layer = drawingLayer
                 dxfPresented = true
             }
@@ -110,7 +111,7 @@ struct HorizontalPackageToolsSection: View {
             )
         }
         #if os(iOS) || os(visionOS)
-        .fileImporter(isPresented: $dxfImporterPresented, allowedContentTypes: [UTType(filenameExtension: "dxf") ?? .data]) { result in
+        .fileImporter(isPresented: $dxfImporterPresented, allowedContentTypes: Self.drawingTypes) { result in
             if case .success(let url) = result {
                 importDXF(from: url)
             }
@@ -153,8 +154,8 @@ struct HorizontalPackageToolsSection: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "dxf") ?? .data]
-        panel.message = "Choose a DXF file to import onto the \(HorizontalBoardLayers.name(for: dxfSettings.layer)) layer."
+        panel.allowedContentTypes = Self.drawingTypes
+        panel.message = "Choose a DXF or SVG file to import onto the \(HorizontalBoardLayers.name(for: dxfSettings.layer)) layer."
         panel.begin { response in
             guard response == .OK, let url = panel.url else {
                 return
@@ -166,6 +167,10 @@ struct HorizontalPackageToolsSection: View {
         #endif
     }
 
+    private static var drawingTypes: [UTType] {
+        [UTType(filenameExtension: "dxf") ?? .data, .svg]
+    }
+
     private func importDXF(from url: URL) {
         let accessing = url.startAccessingSecurityScopedResource()
         defer {
@@ -173,22 +178,35 @@ struct HorizontalPackageToolsSection: View {
                 url.stopAccessingSecurityScopedResource()
             }
         }
-        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-            toolMessage = "The DXF file could not be read."
+        let isSVG = url.pathExtension.lowercased() == "svg"
+        let kind = isSVG ? "SVG" : "DXF"
+        guard let data = try? Data(contentsOf: url) else {
+            toolMessage = "The \(kind) file could not be read."
             return
         }
-        let imported = HorizontalDXFImporter.parse(text, scale: dxfSettings.scale)
+        let imported: HorizontalDXFImport
+        if isSVG {
+            imported = HorizontalSVGImporter.parse(data, fitWidth: dxfSettings.fitsSVGWidth ? dxfSettings.svgWidth : nil)
+        } else {
+            guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+                toolMessage = "The DXF file could not be read."
+                return
+            }
+            imported = HorizontalDXFImporter.parse(text, scale: dxfSettings.scale)
+        }
         guard !imported.isEmpty else {
-            toolMessage = "No lines, arcs or polylines were found in the DXF."
+            toolMessage = isSVG
+                ? "No shapes were found in the SVG. Text and pictures are not line art."
+                : "No lines, arcs or polylines were found in the DXF."
             return
         }
         switch session.model {
         case .package(var package):
             package.drawing = package.drawing.adding(imported, layer: dxfSettings.layer, width: dxfSettings.lineWidth)
-            commit(.package(package), "Import DXF")
+            commit(.package(package), "Import \(kind)")
         case .decal(var decal):
             decal.drawing = decal.drawing.adding(imported, layer: dxfSettings.layer, width: dxfSettings.lineWidth)
-            commit(.decal(decal), "Import DXF")
+            commit(.decal(decal), "Import \(kind)")
         default:
             return
         }
@@ -199,8 +217,12 @@ struct HorizontalPackageToolsSection: View {
 struct HorizontalDXFImportSettings: Hashable {
     var layer = HorizontalBoardLayers.topSilkscreen
     var lineWidth = 150_000.0
-    /// Nanometres per drawing unit: 1 mm by default.
+    /// Nanometres per drawing unit: 1 mm by default. An SVG states its own
+    /// size and takes no unit.
     var scale = 1_000_000.0
+    /// Whether an SVG is made `svgWidth` wide, not the size it states.
+    var fitsSVGWidth = false
+    var svgWidth = 10_000_000.0
 }
 
 struct HorizontalDXFImportSheet: View {
@@ -211,7 +233,7 @@ struct HorizontalDXFImportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Import DXF")
+            Text("Import DXF or SVG")
                 .font(.headline)
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow {
@@ -228,15 +250,32 @@ struct HorizontalDXFImportSheet: View {
                     HorizontalLengthField(nanometres: $settings.lineWidth)
                 }
                 GridRow {
-                    Text("Drawing unit").gridColumnAlignment(.trailing)
-                    Picker("Drawing unit", selection: $settings.scale) {
+                    Text("DXF unit").gridColumnAlignment(.trailing)
+                    Picker("DXF unit", selection: $settings.scale) {
                         Text("Millimetres").tag(1_000_000.0)
                         Text("Inches").tag(25_400_000.0)
                         Text("Mils").tag(25_400.0)
                     }
                     .labelsHidden()
                 }
+                GridRow {
+                    Text("SVG width").gridColumnAlignment(.trailing)
+                    HStack {
+                        Picker("SVG width", selection: $settings.fitsSVGWidth) {
+                            Text("As Drawn").tag(false)
+                            Text("Fit to").tag(true)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        HorizontalLengthField(nanometres: $settings.svgWidth)
+                            .disabled(!settings.fitsSVGWidth)
+                    }
+                }
             }
+            Text("An SVG comes in centred on the origin, its curves as short lines and its circles as arcs. Text and pictures are left out.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)

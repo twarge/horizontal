@@ -388,6 +388,7 @@ struct HorizontalCanvasCommandHandlerSet {
     var rotateSelection: () -> Void
     var rotateSelectionAroundCenter: (() -> Void)? = nil
     var rotateSelectionArbitrary: (() -> Void)? = nil
+    var scaleSelection: (() -> Void)? = nil
     var twirlSelection: () -> Void = {}
     var mirrorSelection: () -> Void
     var mirrorSelectionHorizontal: (() -> Void)? = nil
@@ -540,6 +541,9 @@ struct HorizontalCanvasCommandHandlerSet {
         case .rotateSelectionArbitrary:
             guard !isReadOnly else { return }
             rotateSelectionArbitrary?()
+        case .scaleSelection:
+            guard !isReadOnly else { return }
+            scaleSelection?()
         case .twirlSelection:
             guard !isReadOnly else { return }
             twirlSelection()

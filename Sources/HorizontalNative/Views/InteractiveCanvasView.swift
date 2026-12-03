@@ -85,6 +85,8 @@ enum HorizontalCanvasCommand {
     case rotateSelection
     case rotateSelectionAroundCenter
     case rotateSelectionArbitrary
+    /// Scale the selected drawing by a percentage (`BoardSelectionScale`).
+    case scaleSelection
     case twirlSelection
     case mirrorSelection
     case mirrorSelectionHorizontal

@@ -3918,6 +3918,7 @@ struct BoardCanvasView: View {
             rotateSelection: rotateSelection,
             rotateSelectionAroundCenter: rotateSelectionAroundCenter,
             rotateSelectionArbitrary: rotateSelectionArbitrary,
+            scaleSelection: scaleSelection,
             twirlSelection: twirlSelection,
             mirrorSelection: mirrorSelection,
             mirrorSelectionHorizontal: mirrorSelectionHorizontal,
@@ -4380,10 +4381,10 @@ struct BoardCanvasView: View {
             move.append(.separator)
             move.append(.command(title: "Move exactly", .moveSelectionExactly))
             if rotatable { move.append(.command(title: "Rotate arbitrary", .rotateSelectionArbitrary)) }
-            move.append(contentsOf: [
-                .todo(title: "Move by keyboard"),
-                .todo(title: "Scale"),
-            ])
+            if selectedObjects.contains(where: BoardSelectionScale.scales) {
+                move.append(.command(title: "Scale", .scaleSelection))
+            }
+            move.append(.todo(title: "Move by keyboard"))
             if rotatable {
                 move.append(.separator)
                 move.append(contentsOf: [
@@ -8648,6 +8649,22 @@ struct BoardCanvasView: View {
         guard units != 0 else { return }
         transformSelection(actionName: "Rotate") { center, draft in
             rotateSelectedObjects(around: center, by: units, board: &draft)
+        }
+        #endif
+    }
+
+    /// Scale — prompt for a percentage and scale the selected lines, arcs,
+    /// polygons and texts about the selection's centre
+    /// (`BoardSelectionScale`).
+    private func scaleSelection() {
+        #if os(macOS)
+        guard !isReadOnly, moveState == nil, selectedObjects.contains(where: BoardSelectionScale.scales),
+              let factor = HorizontalTransformPrompt.runScalePercent() else {
+            return
+        }
+        let refs = selectedObjects
+        transformSelection(actionName: "Scale") { center, draft in
+            BoardSelectionScale.apply(factor, about: center, to: refs, on: &draft)
         }
         #endif
     }
