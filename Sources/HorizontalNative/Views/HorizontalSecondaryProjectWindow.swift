@@ -15,6 +15,9 @@ final class HorizontalSharedProject: ObservableObject {
     @Published var highlightedNetIDs = Set<String>()
     @Published var selectedComponentIDs = Set<String>()
     @Published var highlightedComponentIDs = Set<String>()
+    /// The net of a track being routed in one of the windows, lowercased:
+    /// every window's schematic spotlights it while the route lasts.
+    @Published var routeNetID: String?
     /// Where the selection was made, and in which window. Not published:
     /// nothing is drawn from it.
     var selectionOrigin: HorizontalSelectionOrigin?
@@ -178,6 +181,7 @@ struct HorizontalSecondaryProjectView: View {
                     selectedComponentIDs: $shared.selectedComponentIDs,
                     highlightedComponentIDs: $shared.highlightedComponentIDs,
                     spotlightRequest: $spotlightRequest,
+                    routeNetID: $shared.routeNetID,
                     sharedProject: shared,
                     isSecondaryWindow: true,
                     undoManagerOverride: undoManager

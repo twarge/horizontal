@@ -276,6 +276,9 @@ final class HorizontalRouteInspectorModel: ObservableObject {
     /// The tune tool's state while it is in use, when the inspector shows it
     /// in the route's place; the host shows the inspector as for a route.
     @Published private(set) var tune: HorizontalTuneInspectorState?
+    /// The net of the route under way, lowercased, once it has one: what the
+    /// host spotlights on the schematic while the route lasts.
+    @Published private(set) var routeNetID: String?
 
     private var probe: HorizontalRouteClearanceProbe?
     private var spacingCache: (key: String, spacing: HorizontalRouteSpacing)?
@@ -296,6 +299,15 @@ final class HorizontalRouteInspectorModel: ObservableObject {
         spacingCache = nil
         if !isRouting {
             isRouting = true
+        }
+    }
+
+    /// The route under way is on `netID`: from its first click, or from the
+    /// click that reached a net when it began on copper on none.
+    func routes(netID: String?) {
+        let netID = netID?.lowercased()
+        if routeNetID != netID {
+            routeNetID = netID
         }
     }
 
@@ -321,6 +333,9 @@ final class HorizontalRouteInspectorModel: ObservableObject {
         spacingCache = nil
         if state != nil {
             state = nil
+        }
+        if routeNetID != nil {
+            routeNetID = nil
         }
         if isRouting {
             isRouting = false

@@ -1051,10 +1051,12 @@ struct BoardCanvasView: View {
         Self.shownHighlightNetIDs(window: highlightedNetIDs, routeNetID: drawTrackState?.netID)
     }
 
-    /// The nets the canvas draws highlighted: the window's, and the route's
+    /// The nets a canvas draws highlighted: the window's, and the route's
     /// while it lasts, as KiCad's router highlights the net it routes. The
-    /// route's is the canvas's own, so the window's highlight, the schematic
-    /// and the live channel don't take it, and it ends with the route.
+    /// board draws the route's by itself and the schematic is handed it by
+    /// the window (`HorizontalRouteInspectorModel.routeNetID`); it is never
+    /// the window's highlight, so the live channel doesn't take it, and it
+    /// ends with the route.
     static func shownHighlightNetIDs(window: Set<String>, routeNetID: String?) -> Set<String> {
         guard let routeNetID else {
             return window
@@ -1763,7 +1765,14 @@ struct BoardCanvasView: View {
                     routeInspector?.endRoute()
                 } else if let state = drawTrackState {
                     routeInspector?.beginRoute(on: state.originalBoard)
+                    routeInspector?.routes(netID: state.netID)
                     publishRouteInspector()
+                }
+            }
+            // The route's net, for the host to spotlight on the schematic.
+            .onChange(of: routeHighlightNetID) { _, netID in
+                if drawTrackState != nil {
+                    routeInspector?.routes(netID: netID)
                 }
             }
             .onChange(of: routeInspectorSignature) { _, _ in

@@ -121,6 +121,9 @@ struct HorizontalIPadProjectView: View {
     /// inspector when it is open; routing neither opens nor closes it. Plain
     /// state, as on macOS.
     @State private var routeInspector = HorizontalRouteInspectorModel()
+    /// The net of the track being routed on the board, which the schematic
+    /// spotlights while the route lasts, as on the Mac.
+    @State private var routeNetID: String?
     @State private var routeWidthCommand: HorizontalRouteWidthCommand?
     @State private var boardRulesRevision = 0
     /// Bumped with `boardRulesRevision` when applying the new rules changed
@@ -205,6 +208,13 @@ struct HorizontalIPadProjectView: View {
                     replacement: { partReplacement(for: $0) },
                     replace: { item, replacement in replacePartsFromLibrary(item, replacement) }
                 )
+                .onReceive(routeInspector.$routeNetID.removeDuplicates()) { netID in
+                    guard routeNetID != netID else { return }
+                    routeNetID = netID
+                    if let netID {
+                        frameSchematic(nets: [netID], components: [])
+                    }
+                }
                 .pinFunctionSpotlight(
                     project: { project },
                     canMove: !isReadOnly,
@@ -1690,28 +1700,36 @@ struct HorizontalIPadProjectView: View {
                 threeDCameraState = revealed
             }
         }
-        if isShown(.schematic), origin != .schematic {
-            let currentSheetID: String? = switch navigatorSelection {
-            case .sheet(_, let sheetID), .standaloneSheet(let sheetID): sheetID
-            default: nil
-            }
-            if let target = HorizontalSpotlightFraming.sheetTarget(project, netIDs: nets, componentIDs: schematicComponentIDs(components),
-                                                                   currentSheetID: currentSheetID, margin: 0) {
-                if target.sheetID.caseInsensitiveCompare(currentSheetID ?? "") == .orderedSame {
-                    canvasActions(for: .schematic)?.revealWorldRect?(target.rect, nil)
-                } else {
-                    let scale = canvasActions(for: .schematic)?.drawingScale?()
-                    navigatorSelection = target.blockID.map { .sheet(blockID: $0, sheetID: target.sheetID) }
-                        ?? .standaloneSheet(target.sheetID)
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(250))
-                        canvasActions(for: .schematic)?.revealWorldRect?(target.rect, scale)
-                    }
-                }
-            }
+        if origin != .schematic {
+            frameSchematic(nets: nets, components: components)
         }
         if isShown(.parts), origin != .parts {
             partsSpotlightScrollToken += 1
+        }
+    }
+
+    /// The schematic's share of Spotlight's following, and all of a route's.
+    private func frameSchematic(nets: Set<String>, components: Set<String>) {
+        guard spotlightFramesEveryView, let project, isShown(.schematic) else {
+            return
+        }
+        let currentSheetID: String? = switch navigatorSelection {
+        case .sheet(_, let sheetID), .standaloneSheet(let sheetID): sheetID
+        default: nil
+        }
+        if let target = HorizontalSpotlightFraming.sheetTarget(project, netIDs: nets, componentIDs: schematicComponentIDs(components),
+                                                               currentSheetID: currentSheetID, margin: 0) {
+            if target.sheetID.caseInsensitiveCompare(currentSheetID ?? "") == .orderedSame {
+                canvasActions(for: .schematic)?.revealWorldRect?(target.rect, nil)
+            } else {
+                let scale = canvasActions(for: .schematic)?.drawingScale?()
+                navigatorSelection = target.blockID.map { .sheet(blockID: $0, sheetID: target.sheetID) }
+                    ?? .standaloneSheet(target.sheetID)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    canvasActions(for: .schematic)?.revealWorldRect?(target.rect, scale)
+                }
+            }
         }
     }
 
@@ -1798,7 +1816,7 @@ struct HorizontalIPadProjectView: View {
                     viewport: $schematicViewport,
                     displayOptions: schematicDisplayOptions,
                     fitSafeAreaInsets: safeAreaInsets,
-                    highlightedNetIDs: highlightedNetIDs,
+                    highlightedNetIDs: BoardCanvasView.shownHighlightNetIDs(window: highlightedNetIDs, routeNetID: routeNetID),
                     highlightedComponentIDs: schematicComponentIDs(highlightedComponentIDs),
                     crossSelectedComponentIDs: schematicComponentIDs(selectedComponentIDs),
                     selectionToolSettings: selectionToolSettings,

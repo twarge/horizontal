@@ -130,6 +130,7 @@ struct ProjectDocumentView: View {
                 selectedComponentIDs: $shared.selectedComponentIDs,
                 highlightedComponentIDs: $shared.highlightedComponentIDs,
                 spotlightRequest: $spotlightRequest,
+                routeNetID: $shared.routeNetID,
                 sharedProject: shared
             )
                 .id(workspaceIdentity ?? Self.documentIdentity(project.url))
@@ -696,6 +697,10 @@ struct ProjectWorkspaceView: View {
     /// menu or a canvas: each one frames what it spotlights in every view
     /// showing, when Settings asks.
     @Binding var spotlightRequest: Int
+    /// The net of a track being routed on the board, here or in another of
+    /// the project's windows: the schematic spotlights it while the route
+    /// lasts, with whatever the window has spotlit.
+    @Binding var routeNetID: String?
     @AppStorage(HorizontalSpotlightFraming.framesEveryViewKey) private var spotlightFramesEveryView = HorizontalSpotlightFraming.framesEveryViewByDefault
     /// A fresh value scrolls the Parts pane to the first spotlit part.
     @State private var partsSpotlightScrollToken = 0
@@ -905,6 +910,7 @@ struct ProjectWorkspaceView: View {
         selectedComponentIDs: Binding<Set<String>>,
         highlightedComponentIDs: Binding<Set<String>>,
         spotlightRequest: Binding<Int> = .constant(0),
+        routeNetID: Binding<String?> = .constant(nil),
         sharedProject: HorizontalSharedProject? = nil,
         isSecondaryWindow: Bool = false,
         undoManagerOverride: UndoManager? = nil
@@ -922,6 +928,7 @@ struct ProjectWorkspaceView: View {
         _selectedComponentIDs = selectedComponentIDs
         _highlightedComponentIDs = highlightedComponentIDs
         _spotlightRequest = spotlightRequest
+        _routeNetID = routeNetID
         _columnVisibility = State(initialValue: Self.initialColumnVisibility(fileViewState: fileViewState, project: project))
         _schematicDisplayOptions = State(initialValue: fileViewState?.schematicDisplayOptions ?? SchematicDisplayOptions())
         _boardDisplayOptions = State(initialValue: BoardDisplayOptions.opening(fileViewState?.boardDisplayOptions))
@@ -971,6 +978,12 @@ struct ProjectWorkspaceView: View {
 
     private var activeHighlightedNetIDs: Set<String> {
         highlightedNetIDs
+    }
+
+    /// What the schematic draws spotlit: the window's nets, and the net of
+    /// the track being routed while the route lasts.
+    private var schematicHighlightedNetIDs: Set<String> {
+        BoardCanvasView.shownHighlightNetIDs(window: highlightedNetIDs, routeNetID: routeNetID)
     }
 
     private var activeHighlightedComponentIDs: Set<String> {
@@ -1100,6 +1113,19 @@ struct ProjectWorkspaceView: View {
         workspaceWithBoardSceneActions
             .onReceive(routeInspector.$isRouting.removeDuplicates()) { isRouting in
                 routingChanged(isRouting)
+            }
+            // This window's route gives every window's schematic its net.
+            // What the model holds when subscribed to is dropped: a window
+            // that isn't routing must not end another window's spotlight.
+            .onReceive(routeInspector.$routeNetID.removeDuplicates().dropFirst()) { netID in
+                if routeNetID != netID {
+                    routeNetID = netID
+                }
+            }
+            .onChange(of: routeNetID) { _, netID in
+                if let netID {
+                    frameSchematic(nets: [netID], components: [])
+                }
             }
             .onChange(of: rightSidebarPane) { _, pane in
                 // Changed by hand while routing: it stays as it was left.
@@ -2631,7 +2657,7 @@ struct ProjectWorkspaceView: View {
                                 viewport: $schematicViewport,
                                 displayOptions: schematicDisplayOptions,
                                 fitSafeAreaInsets: fitSafeAreaInsets,
-                                highlightedNetIDs: activeHighlightedNetIDs,
+                                highlightedNetIDs: schematicHighlightedNetIDs,
                                 highlightedComponentIDs: schematicComponentIDs(activeHighlightedComponentIDs),
                                 crossSelectedComponentIDs: schematicComponentIDs(selectedComponentIDs),
                                 undoManager: activeUndoManager,
@@ -3625,31 +3651,42 @@ struct ProjectWorkspaceView: View {
                 threeDCameraState = revealed
             }
         }
-        if visiblePanes.contains(.schematic), origin != .schematic {
-            let currentSheetID: String? = switch navigatorSelection {
-            case .sheet(_, let sheetID), .standaloneSheet(let sheetID): sheetID
-            default: nil
-            }
-            if let target = HorizontalSpotlightFraming.sheetTarget(project, netIDs: nets, componentIDs: schematicComponentIDs(components),
-                                                                   currentSheetID: currentSheetID, margin: 0) {
-                if target.sheetID.caseInsensitiveCompare(currentSheetID ?? "") == .orderedSame {
-                    canvasCommandActionsByPane[.schematic]?.revealWorldRect?(target.rect, nil)
-                } else {
-                    // Another sheet swaps the canvas; scroll once it is up,
-                    // the wait zoom_to gives a sheet swap, at the scale the
-                    // page being left was drawn at.
-                    let scale = canvasCommandActionsByPane[.schematic]?.drawingScale?()
-                    navigatorSelection = target.blockID.map { .sheet(blockID: $0, sheetID: target.sheetID) }
-                        ?? .standaloneSheet(target.sheetID)
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(250))
-                        canvasCommandActionsByPane[.schematic]?.revealWorldRect?(target.rect, scale)
-                    }
-                }
-            }
+        if origin != .schematic {
+            frameSchematic(nets: nets, components: components)
         }
         if visiblePanes.contains(.parts), origin != .parts {
             partsSpotlightScrollToken += 1
+        }
+    }
+
+    /// The schematic's share of Spotlight's following, and all of a route's:
+    /// when Settings asks and the schematic shows, the sheet that draws the
+    /// most of the nets and components, scrolled to where they are out of
+    /// view, the page turned if need be.
+    private func frameSchematic(nets: Set<String>, components: Set<String>) {
+        guard spotlightFramesEveryView, visiblePanes.contains(.schematic) else {
+            return
+        }
+        let currentSheetID: String? = switch navigatorSelection {
+        case .sheet(_, let sheetID), .standaloneSheet(let sheetID): sheetID
+        default: nil
+        }
+        if let target = HorizontalSpotlightFraming.sheetTarget(project, netIDs: nets, componentIDs: schematicComponentIDs(components),
+                                                               currentSheetID: currentSheetID, margin: 0) {
+            if target.sheetID.caseInsensitiveCompare(currentSheetID ?? "") == .orderedSame {
+                canvasCommandActionsByPane[.schematic]?.revealWorldRect?(target.rect, nil)
+            } else {
+                // Another sheet swaps the canvas; scroll once it is up,
+                // the wait zoom_to gives a sheet swap, at the scale the
+                // page being left was drawn at.
+                let scale = canvasCommandActionsByPane[.schematic]?.drawingScale?()
+                navigatorSelection = target.blockID.map { .sheet(blockID: $0, sheetID: target.sheetID) }
+                    ?? .standaloneSheet(target.sheetID)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    canvasCommandActionsByPane[.schematic]?.revealWorldRect?(target.rect, scale)
+                }
+            }
         }
     }
 
