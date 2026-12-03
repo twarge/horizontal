@@ -6,10 +6,14 @@ import Foundation
 /// pool in iCloud Drive syncing in. A changed pool is read again
 /// (`HorizontalPoolLibrary.rescan`) once its folder has been quiet a moment,
 /// and if what it lists changed, `poolsDidChangeNotification` names it.
+/// Whether or not the list changed, `filesDidChangeNotification` names it
+/// too: a pull that redraws a symbol or moves a pad lists nothing new, and
+/// still leaves a project's copy of the part behind.
 ///
 /// What watches holds a `Lease` for the pools it shows: the Pools pane for
-/// the pools it browses, an item editor for its item's. A pool is watched
-/// while any lease names it.
+/// the pools it browses, an item editor for its item's, an open project for
+/// the pools its parts came from (`HorizontalPartLibraryMonitor`). A pool is
+/// watched while any lease names it.
 ///
 /// On the Mac the change comes from FSEvents, which hears every writer; on
 /// iPad, which has no FSEvents, from a file presenter, which hears the
@@ -22,6 +26,12 @@ final class HorizontalPoolWatcher {
     /// How long a pool's folder has to be quiet before it is read: a pull or
     /// an autosave writes many files.
     static let settleDelay: Duration = .milliseconds(500)
+
+    /// Posted on the main thread once a watched pool's files have changed
+    /// and been read again, whether or not the pool lists anything
+    /// differently. Its `HorizontalPoolLibrary.poolURLsKey` holds the pool's
+    /// canonical URL.
+    static let filesDidChangeNotification = Notification.Name("HorizontalPoolFilesDidChange")
 
     /// Keeps pools watched until released, or until it goes away.
     final class Lease {
@@ -121,6 +131,8 @@ final class HorizontalPoolWatcher {
                 HorizontalPoolPadstacks.invalidateCaches()
                 HorizontalPoolLibrary.announcePoolsChanged([url])
             }
+            NotificationCenter.default.post(name: Self.filesDidChangeNotification, object: nil,
+                                            userInfo: [HorizontalPoolLibrary.poolURLsKey: [url]])
         }
     }
 

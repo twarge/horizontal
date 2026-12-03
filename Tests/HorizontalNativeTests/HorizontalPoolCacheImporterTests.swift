@@ -191,6 +191,37 @@ final class HorizontalPoolCacheImporterTests: XCTestCase {
         try write(json, to: "stock/" + path)
     }
 
+    #if os(macOS)
+    /// A pull in the pool a part came from, with the design open: the pool
+    /// lists nothing new, a symbol is only drawn differently, and the
+    /// document's review still finds the part behind without being asked.
+    @MainActor
+    func testAnOpenDesignNoticesItsSourcePoolChangingOnDisk() async throws {
+        try importFixture()
+        XCTAssertTrue(HorizontalPoolRegistry.shared.addPool(at: poolURL))
+        let monitor = HorizontalPartLibraryMonitor()
+        monitor.update(HorizontalPartLibraryInputs(poolURL: projectPoolURL, files: try cachedFiles(),
+                                                   references: ["part-1": ["R1"]], partIDs: ["part-1"], isReadOnly: false))
+        var deadline = Date().addingTimeInterval(5)
+        while monitor.review == nil, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(monitor.review?.outdatedInUse.map(\.id), [])
+        XCTAssertTrue(HorizontalPoolWatcher.shared.watchedPaths.contains(HorizontalPoolLibrary.canonicalURL(poolURL).path))
+        XCTAssertFalse(HorizontalPoolWatcher.shared.watchedPaths.contains(HorizontalPoolLibrary.canonicalURL(projectPoolURL).path),
+                       "the project's own pool is the document's to write")
+        try await Task.sleep(for: .milliseconds(300))
+
+        // Another writer, as git would, past the cache and saying nothing.
+        let symbolURL = poolURL.appendingPathComponent("symbols/passive/resistor.json")
+        var symbol = try JSONHelper.loadDictionary(from: symbolURL)
+        symbol["texts"] = ["text-1": ["text": "pulled"]]
+        try JSONSerialization.data(withJSONObject: symbol, options: [.sortedKeys]).write(to: symbolURL)
+        deadline = Date().addingTimeInterval(8)
+        while monitor.review?.outdatedInUse.isEmpty != false, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(monitor.review?.outdatedInUse.map(\.id), ["part-1"])
+        XCTAssertTrue(monitor.showsNotice)
+    }
+    #endif
+
     func testCurrentIncludesModelsAndNormalizesCachedModelPaths() throws {
         try importFixture()
         let review = try cachedReview()

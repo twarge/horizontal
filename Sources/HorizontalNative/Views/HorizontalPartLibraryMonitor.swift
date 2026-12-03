@@ -20,8 +20,13 @@ struct HorizontalPartLibraryInputs: Equatable {
 /// bar all read this one review.
 ///
 /// A review after an edit reuses the pools' cached scan: an edit changes the
-/// project, not the pools. A pool item saved, a pool registered, the app
-/// coming back to the front or Check Again scan the pools afresh.
+/// project, not the pools. A pool item saved, a pool registered or Check
+/// Again scan the pools afresh.
+///
+/// The pools the parts came from are watched while the document is open
+/// (`HorizontalPoolWatcher`), so a `git pull` in one of them, or Horizon
+/// saving an item there, is reviewed once the pool's folder is quiet, and
+/// the info bar says what fell behind without anyone asking.
 @MainActor
 final class HorizontalPartLibraryMonitor: ObservableObject {
     @Published private(set) var review: HorizontalPoolCacheReview?
@@ -37,8 +42,20 @@ final class HorizontalPartLibraryMonitor: ObservableObject {
     private var inputs: HorizontalPartLibraryInputs?
     private var task: Task<Void, Never>?
     private var registryChanges: AnyCancellable?
+    /// The source pools watched for the inputs last checked, by canonical
+    /// path, and what keeps them watched.
+    private var watchedPoolPaths = Set<String>()
+    private var poolLease: HorizontalPoolWatcher.Lease?
+    private var poolFileChanges: AnyCancellable?
 
     init() {
+        // Something outside the app wrote one of the pools the parts came
+        // from. The watcher has read the pool again, so its scan is fresh.
+        poolFileChanges = NotificationCenter.default.publisher(for: HorizontalPoolWatcher.filesDidChangeNotification)
+            .sink { [weak self] notification in
+                let paths = (notification.userInfo?[HorizontalPoolLibrary.poolURLsKey] as? [URL] ?? []).map(\.path)
+                Task { @MainActor in self?.poolFilesChanged(paths) }
+            }
         // A pool registered or taken away changes where parts can come from.
         registryChanges = HorizontalPoolRegistry.shared.$pools.dropFirst().sink { [weak self] _ in
             Task { @MainActor in self?.recheck() }
@@ -57,6 +74,26 @@ final class HorizontalPartLibraryMonitor: ObservableObject {
     /// them may have changed on disk.
     func recheck() {
         check(rescanningPools: true, after: .zero)
+    }
+
+    private func poolFilesChanged(_ paths: [String]) {
+        guard paths.contains(where: watchedPoolPaths.contains) else { return }
+        check(rescanningPools: false, after: .zero)
+    }
+
+    /// Keeps `pools` watched, and no others. The project's own pool isn't
+    /// one of them: the document writes it, and the project's files are
+    /// watched as a whole.
+    private func watch(_ pools: [URL], besides projectPool: URL?) {
+        let own = projectPool.map { HorizontalPoolLibrary.canonicalURL($0).path }
+        var urls = [String: URL]()
+        for pool in pools.map(HorizontalPoolLibrary.canonicalURL) where pool.path != own {
+            urls[pool.path] = pool
+        }
+        guard Set(urls.keys) != watchedPoolPaths else { return }
+        watchedPoolPaths = Set(urls.keys)
+        poolLease?.release()
+        poolLease = urls.isEmpty ? nil : HorizontalPoolWatcher.shared.watch(Array(urls.values))
     }
 
     /// Takes the part from `url` where nothing records which pool it came from.
@@ -119,6 +156,7 @@ final class HorizontalPartLibraryMonitor: ObservableObject {
         task?.cancel()
         guard let inputs, let poolURL = inputs.poolURL, !inputs.files.isEmpty || inputs.isReadOnly else {
             review = nil
+            watch([], besides: nil)
             return
         }
         let overrides = sourceOverrides
@@ -130,6 +168,7 @@ final class HorizontalPartLibraryMonitor: ObservableObject {
             self.isChecking = true
             defer { self.isChecking = false }
             let pools = HorizontalPoolLibrary.editorPoolURLs(forPoolRoot: poolURL)
+            self.watch(pools + overrides.values.flatMap { [$0] + HorizontalPoolLibrary.includedPoolURLs(for: $0) }, besides: poolURL)
             do {
                 let result = try await Task.detached(priority: .utility) {
                     if rescanningPools { HorizontalPoolLibrary.invalidateCache() }
