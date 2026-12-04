@@ -219,6 +219,13 @@ enum HorizontalCanvasInputCore {
         return .replace
     }
 
+    /// Whether a left-button drag begun with `modifiers` held pans the view
+    /// instead of selecting: Shift, and nothing else. A Shift-click still
+    /// adds to the selection; it is only the drag that pans.
+    static func dragPans(modifiers: HorizontalCanvasInputModifiers) -> Bool {
+        modifiers == .shift
+    }
+
     /// default Appearance::GridFineModifier::ALT (Option = 10× fine).
     static func gridDivisor(modifiers: HorizontalCanvasInputModifiers) -> Int {
         modifiers.contains(.option) ? 10 : 1

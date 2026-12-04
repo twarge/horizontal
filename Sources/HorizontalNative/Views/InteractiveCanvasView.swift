@@ -1143,6 +1143,15 @@ struct InteractiveCanvasView: View {
                         selectionTool: selectionToolSettings.tool,
                         selectionModifierAction: selectionToolSettings.modifierAction,
                         currentModifiers: { currentInputModifiers },
+                        onPan: { delta in
+                            // A Shift-drag, as the monitor's scroll and
+                            // middle-button drag pan below.
+                            onViewportMovement()
+                            suppressCursorForViewportGesture()
+                            updateLiveViewport { viewport in
+                                viewport.pan(by: delta)
+                            }
+                        },
                         onPrimaryClick: { location, size, clickAction, clickCount in
                             handleResolvedPrimaryClick(location: location, size: size, fitInsets: fitInsets, action: clickAction, clickCount: clickCount)
                         },
@@ -3014,7 +3023,9 @@ private struct HorizontalCanvasPanelMaterial: NSViewRepresentable {
 
 /// Cross-platform SwiftUI canvas input (the unified pointer layer). A drag either
 /// PANS (`.pans`, iOS navigation) or runs the shared select state machine
-/// (`.selects`, macOS mouse / iOS tool-armed). Taps are modifier-aware (modifiers
+/// (`.selects`, macOS mouse / iOS tool-armed); a drag begun with Shift held
+/// pans whichever of the others the mode is, for a mouse with no scroll
+/// surface (`HorizontalCanvasPanDrag`). Taps are modifier-aware (modifiers
 /// arrive via `currentModifiers` — on macOS from the NSEvent flags side-channel)
 /// and pinch zooms anchored on the centroid. Double-click is detected by timing
 /// since SwiftUI drags carry no click count.
@@ -3041,6 +3052,10 @@ struct HorizontalCanvasInputView: View {
     @State private var lastDragTranslation = CGSize.zero
     @State private var lastMagnification: CGFloat = 1
     @State private var dragState: HorizontalPrimaryDragState?
+    /// The drag under way pans, Shift having been held when it began; and
+    /// whether that has been looked at yet for this drag.
+    @State private var panDrag: HorizontalCanvasPanDrag?
+    @State private var panDragDecided = false
     @State private var lastTapTime = Date.distantPast
     @State private var lastTapLocation = CGPoint.zero
 
@@ -3098,6 +3113,18 @@ struct HorizontalCanvasInputView: View {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
                 onCursorLocationChange(value.location)
+                if !panDragDecided {
+                    panDragDecided = true
+                    if dragMode != .pans, HorizontalCanvasInputCore.dragPans(modifiers: currentModifiers()) {
+                        panDrag = HorizontalCanvasPanDrag(start: value.startLocation)
+                    }
+                }
+                if panDrag != nil {
+                    if let delta = panDrag?.move(to: value.location) {
+                        onPan(delta)
+                    }
+                    return
+                }
                 switch dragMode {
                 case .pans:
                     let delta = CGSize(
@@ -3132,6 +3159,16 @@ struct HorizontalCanvasInputView: View {
                 defer {
                     lastDragTranslation = .zero
                     dragState = nil
+                    panDrag = nil
+                    panDragDecided = false
+                }
+                if let panDrag {
+                    // Shift held and the pointer let go where it went down:
+                    // the Shift-click it always was.
+                    if !panDrag.hasPanned {
+                        fireTap(at: value.location, size: size, action: HorizontalCanvasInputCore.clickAction(modifiers: currentModifiers(), modifierAction: selectionModifierAction))
+                    }
+                    return
                 }
                 let wasTap = abs(value.translation.width) <= 4 && abs(value.translation.height) <= 4
                 switch dragMode {
@@ -4277,6 +4314,8 @@ struct TrackpadCanvasMonitor: NSViewRepresentable {
         private var lastSampledCanvasLocation: CGPoint?
         private var pointerInside = false
         private var primaryDragState: HorizontalPrimaryDragState?
+        /// A middle-button drag begun on this canvas, which pans it.
+        private var middlePanDrag: HorizontalCanvasPanDrag?
 
         override var acceptsFirstResponder: Bool {
             true
@@ -4307,7 +4346,7 @@ struct TrackpadCanvasMonitor: NSViewRepresentable {
             }
 
             window.acceptsMouseMovedEvents = true
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify, .mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .flagsChanged, .keyDown], handler: makeEventHandler())
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify, .mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .otherMouseDown, .otherMouseDragged, .otherMouseUp, .flagsChanged, .keyDown], handler: makeEventHandler())
         }
 
         func makeEventHandler() -> (NSEvent) -> NSEvent? {
@@ -4442,6 +4481,9 @@ struct TrackpadCanvasMonitor: NSViewRepresentable {
 
             let location = convert(event.locationInWindow, from: nil)
             let canvasLocation = CGPoint(x: location.x, y: bounds.height - location.y)
+            if event.type == .otherMouseDown || event.type == .otherMouseDragged || event.type == .otherMouseUp {
+                return handleMiddleButton(event, location: location, canvasLocation: canvasLocation)
+            }
             let isPrimaryDragEvent = event.type == .leftMouseDragged || event.type == .leftMouseUp
             guard bounds.contains(location) || (primaryDragState != nil && isPrimaryDragEvent) else {
                 pointerInside = false
@@ -4530,6 +4572,53 @@ struct TrackpadCanvasMonitor: NSViewRepresentable {
             }
 
             return nil
+        }
+
+        /// The middle button pans: pressed on the canvas and dragged, the view
+        /// follows the pointer until it is let go, wherever the pointer has
+        /// got to by then. Every canvas in the window sees these events; only
+        /// the one the button went down on takes them. The mouse's other
+        /// buttons are left to whatever else wants them.
+        private func handleMiddleButton(_ event: NSEvent, location: CGPoint, canvasLocation: CGPoint) -> NSEvent? {
+            guard event.buttonNumber == 2 else {
+                return event
+            }
+            switch event.type {
+            case .otherMouseDown:
+                guard bounds.contains(location), !isExcludedMouseLocation(location),
+                      !ignoresCanvasMouseEvents, !isOverOverlay(canvasLocation) else {
+                    return event
+                }
+                requestKeyboardFocus()
+                middlePanDrag = HorizontalCanvasPanDrag(start: canvasLocation)
+                return nil
+            case .otherMouseDragged:
+                guard var drag = middlePanDrag else {
+                    return event
+                }
+                let wasPanning = drag.hasPanned
+                let delta = drag.move(to: canvasLocation)
+                middlePanDrag = drag
+                if drag.hasPanned, !wasPanning {
+                    NSCursor.closedHand.push()
+                }
+                if let delta {
+                    HorizontalViewportLatencyDiagnostics.inputBegan(.pan, platformTimestamp: event.timestamp)
+                    onPan?(delta)
+                }
+                return nil
+            case .otherMouseUp:
+                guard let drag = middlePanDrag else {
+                    return event
+                }
+                middlePanDrag = nil
+                if drag.hasPanned {
+                    NSCursor.pop()
+                }
+                return nil
+            default:
+                return event
+            }
         }
 
         /// Over a panel on the canvas, by where it is drawn now; nothing that

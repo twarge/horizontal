@@ -1033,7 +1033,16 @@ final class BoardSceneRenderView: NSView {
         guard !ignoresSceneMouseEvents else {
             return
         }
-        beginDrag(event.modifierFlags.contains(.option) ? .pan : .orbit, with: event)
+        beginDrag(Self.leftDragPans(event.modifierFlags) ? .pan : .orbit, with: event)
+    }
+
+    /// Whether a left-button drag begun with `flags` held pans the camera
+    /// where it would otherwise orbit: Option, as it always has, or Shift
+    /// alone, as on the flat canvases (`HorizontalCanvasInputCore.dragPans`).
+    /// A Shift-click that doesn't drag still extends the selection.
+    static func leftDragPans(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.contains(.option) || HorizontalCanvasInputCore.dragPans(modifiers: HorizontalCanvasInputModifiers(
+            command: flags.contains(.command), option: false, control: flags.contains(.control), shift: flags.contains(.shift)))
     }
 
     override func rightMouseDown(with event: NSEvent) {
