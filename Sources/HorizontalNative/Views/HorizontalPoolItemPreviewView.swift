@@ -71,14 +71,13 @@ struct HorizontalPoolItemPreviewView: View {
         case .part(let part):
             // The data on top, across the whole pane, where its values have
             // room; the entity's symbols and the footprint side by side
-            // under it. The data takes the height the drawings leave, and
-            // scrolls.
-            VStack(spacing: 0) {
+            // under it, as tall as the edge between them is dragged.
+            if part.gates.isEmpty && part.package == nil {
                 HorizontalPoolPreviewTableView(table: part.table, onReveal: onReveal)
-                    .frame(minHeight: 90)
-                    .layoutPriority(1)
-                if !part.gates.isEmpty || part.package != nil {
-                    Divider()
+            } else {
+                HorizontalPartPreviewSplit {
+                    HorizontalPoolPreviewTableView(table: part.table, onReveal: onReveal)
+                } drawings: {
                     HStack(spacing: 0) {
                         if !part.gates.isEmpty {
                             HorizontalPoolPartSymbolView(gates: part.gates, palette: schematicPalette)
@@ -95,7 +94,6 @@ struct HorizontalPoolItemPreviewView: View {
                             )
                         }
                     }
-                    .frame(minHeight: 110, idealHeight: 200, maxHeight: 240)
                 }
             }
         case .unavailable(let message):
