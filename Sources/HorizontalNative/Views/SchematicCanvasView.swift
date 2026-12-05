@@ -1573,7 +1573,15 @@ struct SchematicCanvasView: View {
                 .filter { !placed.contains(normalizedID($0.id)) }
                 .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
         }
-        let placeableObjects = sheet.placeableObjects.isEmpty ? sheet.unplacedObjects : sheet.placeableObjects
+        // With what the other sheets list: a part placed on one of them
+        // has its other gates to place from any.
+        var placeableObjects = sheet.placeableObjects.isEmpty ? sheet.unplacedObjects : sheet.placeableObjects
+        var listed = Set(placeableObjects.map { normalizedID($0.id) })
+        for other in schematicSheets {
+            for object in other.placeableObjects where listed.insert(normalizedID(object.id)).inserted {
+                placeableObjects.append(object)
+            }
+        }
         var placedGates = Set<String>()
         var placedComponents = Set<String>()
 

@@ -763,6 +763,12 @@ struct HorizontalSchematic {
             )
         )
         draft.componentInfo[componentID] = component
+        // The part's other gates are there to place from the unplaced
+        // column at once, as a reload would list them.
+        let known = Set(draft.placeableObjects.map { normalizedID($0.id) })
+        draft.placeableObjects.append(contentsOf: schematicPlaceableObjects(componentInfo: [componentID: component])
+            .filter { !known.contains(normalizedID($0.id)) })
+        draft.placeableObjects.sort { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
         draft.bounds = HorizontalRect(points: draftBoundsPoints(draft)).padded()
         return HorizontalSchematicPartPlacementDraft(
             sheet: draft,

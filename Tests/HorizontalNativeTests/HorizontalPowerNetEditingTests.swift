@@ -140,6 +140,28 @@ final class HorizontalPowerNetEditingTests: XCTestCase {
         XCTAssertNil(try nets(in: archive)["gnd"], "the net is taken out of the block")
     }
 
+    /// A part of several gates: the first is put down, and the others are
+    /// in the unplaced column to place at once, not only after a reload.
+    func testPlacingAPartListsItsOtherGatesAsPlaceable() throws {
+        let items = HorizontalPoolLibrary.items(inPool: stockPoolURL, poolName: "Stock")
+        let item = try XCTUnwrap(items.first { $0.category == .part && $0.uuid == "part-1" })
+        _ = try HorizontalPoolCacheImporter.cachePart(item, into: projectPoolURL)
+        var part = try XCTUnwrap(HorizontalPoolPart.loadCached(id: "part-1", from: projectPoolURL))
+        var second = try XCTUnwrap(part.gates.first)
+        second.id = "gate-b"
+        second.suffix = "B"
+        part.gates.append(second)
+        let base = try XCTUnwrap(HorizontalProject.load(from: try writtenTemplate()).schematic?.sheets.first)
+        let before = base.placeableObjects.count
+        let draft = try XCTUnwrap(HorizontalSchematic.placingPart(part, in: base, at: HorizontalPoint(x: 10 * mm, y: 10 * mm), poolURL: projectPoolURL))
+
+        let added = draft.sheet.placeableObjects.filter { $0.componentID == draft.componentID }
+        XCTAssertEqual(draft.sheet.placeableObjects.count, before + 2)
+        XCTAssertEqual(Set(added.compactMap(\.gateID)), [part.gates[0].id.lowercased(), "gate-b"])
+        XCTAssertEqual(added.first { $0.gateID == "gate-b" }?.label, "\(part.refdesPrefix)?B")
+        XCTAssertNotNil(added.first { $0.gateID == "gate-b" }?.symbolID, "its symbol is known, so it can be placed")
+    }
+
     func testThePinConnectorMarkFollowsThePinsConnection() throws {
         let items = HorizontalPoolLibrary.items(inPool: stockPoolURL, poolName: "Stock")
         let item = try XCTUnwrap(items.first { $0.category == .part && $0.uuid == "part-1" })
