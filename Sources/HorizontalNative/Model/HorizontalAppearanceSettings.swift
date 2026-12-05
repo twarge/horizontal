@@ -57,6 +57,24 @@ enum HorizontalAppTheme: String, CaseIterable, Identifiable {
     }
 }
 
+/// When the names beside a canvas rail's buttons show.
+enum HorizontalRailNames: String, CaseIterable, Identifiable {
+    case always
+    /// While the pointer is over the rail.
+    case onHover
+    case never
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .always: "Always"
+        case .onHover: "Under the Pointer"
+        case .never: "Never"
+        }
+    }
+}
+
 enum HorizontalCursorSize: String, CaseIterable, Identifiable {
     case small
     case fullScreen
@@ -469,7 +487,8 @@ final class HorizontalAppearanceSettings: ObservableObject {
     @Published private var displaysCanvasWarnings: Bool
     @Published private var fillsClosedSymbolBackground: Bool
     @Published private var swapsViewControlsAndUnplacedReferences: Bool
-    @Published private var hidesRailNames: Bool
+    @Published private var railNames: HorizontalRailNames
+    @Published private var hidesRailUntilHover: Bool
     @Published private var transparentToolbar: Bool
     @Published private var readOnlyOperation: Bool
     @Published private var liveServerEnabled: Bool
@@ -498,7 +517,8 @@ final class HorizontalAppearanceSettings: ObservableObject {
         displaysCanvasWarnings = defaults.object(forKey: Self.canvasWarningsDefaultsKey) as? Bool ?? true
         fillsClosedSymbolBackground = defaults.bool(forKey: Self.closedSymbolBackgroundDefaultsKey)
         swapsViewControlsAndUnplacedReferences = Self.loadSwapsViewControlsAndUnplacedReferences(defaults: defaults)
-        hidesRailNames = Self.loadHidesRailNames(defaults: defaults)
+        railNames = Self.loadRailNames(defaults: defaults)
+        hidesRailUntilHover = defaults.bool(forKey: Self.hidesRailUntilHoverDefaultsKey)
         transparentToolbar = Self.loadTransparentToolbar(defaults: defaults)
         readOnlyOperation = HorizontalOperationDefaults.readOnlyOperation(defaults: defaults)
         liveServerEnabled = HorizontalLiveServer.isEnabled(defaults: defaults)
@@ -546,7 +566,8 @@ final class HorizontalAppearanceSettings: ObservableObject {
             canvasWarningsDefaultsKey,
             closedSymbolBackgroundDefaultsKey,
             swapViewControlsAndUnplacedReferencesDefaultsKey,
-            hidesRailNamesDefaultsKey,
+            railNamesDefaultsKey,
+            hidesRailUntilHoverDefaultsKey,
             transparentToolbarDefaultsKey,
             boardSceneBackgroundColorDefaultsKey,
             boardSceneSubstrateColorDefaultsKey,
@@ -587,7 +608,8 @@ final class HorizontalAppearanceSettings: ObservableObject {
         displaysCanvasWarnings = defaults.object(forKey: Self.canvasWarningsDefaultsKey) as? Bool ?? true
         fillsClosedSymbolBackground = defaults.bool(forKey: Self.closedSymbolBackgroundDefaultsKey)
         swapsViewControlsAndUnplacedReferences = Self.loadSwapsViewControlsAndUnplacedReferences(defaults: defaults)
-        hidesRailNames = Self.loadHidesRailNames(defaults: defaults)
+        railNames = Self.loadRailNames(defaults: defaults)
+        hidesRailUntilHover = defaults.bool(forKey: Self.hidesRailUntilHoverDefaultsKey)
         transparentToolbar = Self.loadTransparentToolbar(defaults: defaults)
         boardSceneBackgroundColor = Self.loadBoardSceneBackgroundColor(defaults: defaults)
         boardSceneSubstrateColor = Self.loadBoardSceneSubstrateColor(defaults: defaults)
@@ -652,10 +674,30 @@ final class HorizontalAppearanceSettings: ObservableObject {
         swapsViewControlsAndUnplacedReferences
     }
 
-    /// Whether the names beside a canvas rail's buttons wait for the
-    /// pointer to be over the rail; off, they always show.
-    var shouldHideRailNames: Bool {
-        hidesRailNames
+    /// When the names beside a canvas rail's buttons show: always, while
+    /// the pointer is over the rail, or never.
+    var railNamesVisibility: HorizontalRailNames {
+        railNames
+    }
+
+    /// Whether a canvas rail's buttons stay out of sight until the pointer
+    /// is over the rail. Only where there is a pointer to bring them back.
+    var shouldHideRailUntilHover: Bool {
+        #if os(macOS)
+        hidesRailUntilHover
+        #else
+        false
+        #endif
+    }
+
+    func hidesRailUntilHoverBinding() -> Binding<Bool> {
+        Binding {
+            self.hidesRailUntilHover
+        } set: { hides in
+            self.objectWillChange.send()
+            self.hidesRailUntilHover = hides
+            self.defaults.set(hides, forKey: Self.hidesRailUntilHoverDefaultsKey)
+        }
     }
 
     /// Whether the canvas a pane draws on is a light one, which decides the
@@ -824,11 +866,11 @@ final class HorizontalAppearanceSettings: ObservableObject {
         }
     }
 
-    func hidesRailNamesBinding() -> Binding<Bool> {
+    func railNamesBinding() -> Binding<HorizontalRailNames> {
         Binding {
-            self.hidesRailNames
-        } set: { hides in
-            self.setHidesRailNames(hides)
+            self.railNames
+        } set: { names in
+            self.setRailNames(names)
         }
     }
 
@@ -1077,10 +1119,10 @@ final class HorizontalAppearanceSettings: ObservableObject {
         defaults.set(newValue, forKey: Self.netLabelBackgroundDefaultsKey)
     }
 
-    private func setHidesRailNames(_ newValue: Bool) {
+    private func setRailNames(_ newValue: HorizontalRailNames) {
         objectWillChange.send()
-        hidesRailNames = newValue
-        defaults.set(newValue, forKey: Self.hidesRailNamesDefaultsKey)
+        railNames = newValue
+        defaults.set(newValue.rawValue, forKey: Self.railNamesDefaultsKey)
     }
 
     private func setSwapsViewControlsAndUnplacedReferences(_ newValue: Bool) {
@@ -1246,11 +1288,16 @@ final class HorizontalAppearanceSettings: ObservableObject {
         return defaults.bool(forKey: netLabelBackgroundDefaultsKey)
     }
 
-    private static func loadHidesRailNames(defaults: UserDefaults) -> Bool {
-        guard defaults.object(forKey: hidesRailNamesDefaultsKey) != nil else {
-            return true
+    /// Under the pointer unless chosen otherwise. The switch this choice
+    /// took the place of, turned off, meant always.
+    static func loadRailNames(defaults: UserDefaults) -> HorizontalRailNames {
+        if let chosen = defaults.string(forKey: railNamesDefaultsKey).flatMap(HorizontalRailNames.init(rawValue:)) {
+            return chosen
         }
-        return defaults.bool(forKey: hidesRailNamesDefaultsKey)
+        if defaults.object(forKey: hidesRailNamesDefaultsKey) != nil, !defaults.bool(forKey: hidesRailNamesDefaultsKey) {
+            return .always
+        }
+        return .onHover
     }
 
     private static func loadSwapsViewControlsAndUnplacedReferences(defaults: UserDefaults) -> Bool {
@@ -1338,7 +1385,9 @@ final class HorizontalAppearanceSettings: ObservableObject {
     private static let canvasWarningsDefaultsKey = "appearance.displaysCanvasWarnings"
     private static let closedSymbolBackgroundDefaultsKey = "appearance.fillClosedSymbolBackground"
     private static let swapViewControlsAndUnplacedReferencesDefaultsKey = "appearance.swapViewControlsAndUnplacedReferences"
-    private static let hidesRailNamesDefaultsKey = "appearance.hidesRailNames"
+    static let railNamesDefaultsKey = "appearance.railNames"
+    static let hidesRailUntilHoverDefaultsKey = "appearance.hidesRailUntilHover"
+    static let hidesRailNamesDefaultsKey = "appearance.hidesRailNames"
     private static let transparentToolbarDefaultsKey = "appearance.transparentToolbar"
     private static let boardSceneBackgroundColorDefaultsKey = "appearance.boardScene.backgroundColor"
     private static let boardSceneSubstrateColorDefaultsKey = "appearance.boardScene.substrateColor"

@@ -84,7 +84,8 @@ struct PaneOverlayContainer<
                     showsGridButton: showsGridButton,
                     selectionToolSettings: selectionToolSettings,
                     labelSide: appearanceSettings.shouldSwapViewControlsAndUnplacedReferences ? .trailing : .leading,
-                    hidesNames: appearanceSettings.shouldHideRailNames,
+                    names: appearanceSettings.railNamesVisibility,
+                    hidesUntilHover: appearanceSettings.shouldHideRailUntilHover,
                     namesOnLight: appearanceSettings.isCanvasBackgroundLight(for: pane, colorScheme: colorScheme)
                 ) {
                     info
@@ -176,8 +177,10 @@ struct PaneToolColumn<
     var showsGridButton = true
     var selectionToolSettings: Binding<HorizontalSelectionToolSettings>? = nil
     var labelSide = HorizontalRailHelpLabelSide.trailing
-    /// Whether the names beside the tiles wait for the pointer.
-    var hidesNames = true
+    /// When the names beside the tiles show.
+    var names = HorizontalRailNames.onHover
+    /// Whether the tiles stay out of sight until the pointer is over them.
+    var hidesUntilHover = false
     /// The canvas under the rail is a light one.
     var namesOnLight = false
     @ViewBuilder var info: InfoContent
@@ -210,7 +213,7 @@ struct PaneToolColumn<
         .environment(\.horizonRailHelpLabelSide, labelSide)
         .environment(\.horizonRailNamesOnLight, namesOnLight)
         .contentShape(Rectangle())
-        .modifier(HorizontalRailNameVisibility(hidesNames: hidesNames))
+        .modifier(HorizontalRailNameVisibility(names: names, hidesTiles: hidesUntilHover))
     }
 
     @ViewBuilder

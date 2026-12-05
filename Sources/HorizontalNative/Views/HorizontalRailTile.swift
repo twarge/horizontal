@@ -146,19 +146,39 @@ struct HorizontalRailMenu<MenuContent: View, Label: View>: View {
     }
 }
 
-/// Shows the names beside a rail's tiles: always, or, when they hide, while
-/// the pointer is over the rail and for a moment after it leaves, so that
+/// Shows the names beside a rail's tiles: always, never, or while the
+/// pointer is over the rail and for a moment after it leaves, so that
 /// passing between two buttons does not make them flicker.
 struct HorizontalRailNameVisibility: ViewModifier {
-    var hidesNames: Bool
+    var names: HorizontalRailNames
+    /// The tiles themselves stay out of sight until the pointer is over
+    /// the rail, and go again a moment after it leaves.
+    var hidesTiles = false
+
+    /// Whether the names show, given whether the pointer has them up.
+    static func showsNames(_ names: HorizontalRailNames, underPointer: Bool) -> Bool {
+        switch names {
+        case .always: true
+        case .onHover: underPointer
+        case .never: false
+        }
+    }
 
     @State private var isPointerOver = false
     @State private var showsNames = false
     @State private var hiding: Task<Void, Never>?
 
+    /// How much of the rail shows. Out of sight it is all but clear rather
+    /// than clear: a view with no opacity at all takes no pointer, and the
+    /// pointer coming over it is what brings it back.
+    static func railOpacity(hidesTiles: Bool, underPointer: Bool) -> Double {
+        hidesTiles && !underPointer ? 0.001 : 1
+    }
+
     func body(content: Content) -> some View {
         content
-            .environment(\.horizonRailHelpLabelsVisible, !hidesNames || showsNames)
+            .environment(\.horizonRailHelpLabelsVisible, Self.showsNames(names, underPointer: showsNames))
+            .opacity(Self.railOpacity(hidesTiles: hidesTiles, underPointer: showsNames))
             #if os(macOS)
             .onHover { over in
                 isPointerOver = over
@@ -175,6 +195,7 @@ struct HorizontalRailNameVisibility: ViewModifier {
             }
             .onDisappear { hiding?.cancel() }
             #endif
-            .animation(.easeInOut(duration: 0.2), value: hidesNames)
+            .animation(.easeInOut(duration: 0.2), value: names)
+            .animation(.easeInOut(duration: 0.2), value: hidesTiles)
     }
 }

@@ -38,9 +38,20 @@ struct HorizontalSettingsView: View {
                     isOn: appearanceSettings.swapViewControlsAndUnplacedReferencesBinding()
                 )
 
-                // Off, the names and keys beside a canvas's buttons always
-                // show; on, they come up while the pointer is over the rail.
-                Toggle("Hide the Names Beside Tool Buttons", isOn: appearanceSettings.hidesRailNamesBinding())
+                // The names and keys beside a canvas's buttons: always there,
+                // there while the pointer is over the rail, or never.
+                Picker("Show Tool Button Names", selection: appearanceSettings.railNamesBinding()) {
+                    ForEach(HorizontalRailNames.allCases) { names in
+                        Text(names.title)
+                            .tag(names)
+                    }
+                }
+
+                #if os(macOS)
+                // The buttons themselves stay off the canvas until the
+                // pointer is where they are.
+                Toggle("Hide Tool Buttons Until the Pointer Is Over Them", isOn: appearanceSettings.hidesRailUntilHoverBinding())
+                #endif
             }
 
             Section("Canvas") {
