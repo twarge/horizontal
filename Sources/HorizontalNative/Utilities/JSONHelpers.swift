@@ -136,3 +136,14 @@ extension JSONHelper {
         return 0
     }
 }
+
+extension Dictionary where Key == String {
+    /// The entries in the order of their keys. A dictionary's own order is
+    /// another one at every launch, so whatever is built from a Horizon
+    /// file's objects, which are keyed by UUID, is built in this order: the
+    /// model then lists them, and an export writes them, the same way each
+    /// time.
+    var inKeyOrder: [(key: String, value: Value)] {
+        sorted { $0.key < $1.key }
+    }
+}

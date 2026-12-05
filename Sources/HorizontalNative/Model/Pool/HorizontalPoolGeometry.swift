@@ -197,24 +197,24 @@ struct HorizontalPoolDrawing: Hashable {
     init() {}
 
     init(json: JSONDictionary) throws {
-        for (id, junction) in json.dictionaryMap("junctions") {
+        for (id, junction) in json.dictionaryMap("junctions").inKeyOrder {
             junctions[id] = try HorizontalPoolJSON.requiredPoint(junction, "position")
         }
-        for (id, line) in json.dictionaryMap("lines") {
+        for (id, line) in json.dictionaryMap("lines").inKeyOrder {
             lines[id] = try HorizontalPoolLine(id: id, json: line)
         }
-        for (id, arc) in json.dictionaryMap("arcs") {
+        for (id, arc) in json.dictionaryMap("arcs").inKeyOrder {
             arcs[id] = try HorizontalPoolArc(id: id, json: arc)
         }
         // Upstream drops vertex-less polygons on load, and so does every
         // re-save of the file.
-        for (id, polygon) in json.dictionaryMap("polygons") {
+        for (id, polygon) in json.dictionaryMap("polygons").inKeyOrder {
             let parsed = HorizontalPoolPolygon(id: id, json: polygon)
             if !parsed.vertices.isEmpty {
                 polygons[id] = parsed
             }
         }
-        for (id, text) in json.dictionaryMap("texts") {
+        for (id, text) in json.dictionaryMap("texts").inKeyOrder {
             texts[id] = try HorizontalPoolText(id: id, json: text)
         }
     }

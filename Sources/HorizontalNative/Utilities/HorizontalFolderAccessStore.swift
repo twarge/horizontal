@@ -171,6 +171,21 @@ enum HorizontalFolderAccessStore {
         )
     }
 
+    /// Whether the export folder at `targetDirectory` can be read with the
+    /// access the app has now or was granted before, without asking: what
+    /// closing a project goes by to look for exported files that are out of
+    /// date. False where the folder isn't there.
+    static func canReadExports(in targetDirectory: URL) -> Bool {
+        let target = targetDirectory.standardizedFileURL
+        var isDirectory = ObjCBool(false)
+        guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            // Unreadable and absent look alike from inside the sandbox.
+            return restoreBookmarkCovering(target) && hasAccess(to: target, requiresWrite: false)
+        }
+        return hasAccess(to: target, requiresWrite: false)
+            || (restoreBookmarkCovering(target) && hasAccess(to: target, requiresWrite: false))
+    }
+
     // MARK: - Core
 
     /// Restores a stored grant covering `folder` or, failing that, shows an

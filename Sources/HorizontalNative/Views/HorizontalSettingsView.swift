@@ -7,6 +7,7 @@ struct HorizontalSettingsView: View {
     @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
     @AppStorage(HorizontalPlaneFillDefaults.updatesAutomaticallyKey) private var updatesPlanesAutomatically = false
     @AppStorage(HorizontalRulesCheckDefaults.checksAutomaticallyKey) private var checksRulesAutomatically = true
+    @AppStorage(HorizontalExportDefaults.updatesOnCloseKey) private var updatesExportsOnClose = false
     @AppStorage(HorizontalSpotlightFraming.framesEveryViewKey) private var spotlightFramesEveryView = HorizontalSpotlightFraming.framesEveryViewByDefault
 
     var body: some View {
@@ -95,6 +96,14 @@ struct HorizontalSettingsView: View {
                 Toggle("Update Planes Automatically", isOn: $updatesPlanesAutomatically)
                 Toggle("Clip Silkscreen to Solder Mask", isOn: appearanceSettings.clipSilkscreenToSolderMaskBinding())
             }
+
+            // The iPad exports to a folder picked each time, so it has no
+            // exported files beside the project to keep up to date.
+            #if os(macOS)
+            Section("Export") {
+                Toggle("Update Exports on Close", isOn: $updatesExportsOnClose)
+            }
+            #endif
 
             // One section, because a column's Reset puts back that canvas's
             // whole palette, the selection colours with the rest.

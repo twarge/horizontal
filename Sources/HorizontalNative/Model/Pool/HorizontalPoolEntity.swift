@@ -72,7 +72,7 @@ struct HorizontalPoolEntity: HorizontalPoolItemDocumentModel {
         prefix = json.string("prefix") ?? ""
         tags = HorizontalPoolJSON.stringArray(json, "tags")
         var gates = [String: HorizontalEntityGate]()
-        for (id, gate) in json.dictionaryMap("gates") {
+        for (id, gate) in json.dictionaryMap("gates").inKeyOrder {
             gates[id] = try HorizontalEntityGate(id: id, json: gate)
         }
         self.gates = gates

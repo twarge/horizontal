@@ -1243,6 +1243,7 @@ struct ProjectWorkspaceView: View {
                 onControlKeyboardFocusChange: { isKeyboardInControl = $0 }
             ))
             .background(WindowSizeObserver(savedSize: windowSize, onSizeChange: updateWindowSize))
+            .background(HorizontalExportCloseGuard(needsUpdate: exportsNeedUpdatingOnClose, update: updateExportsBeforeClosing))
             .onAppear(perform: appear)
             .onDisappear(perform: disappear)
             .onChange(of: projectURL) { _, url in
@@ -2492,6 +2493,10 @@ struct ProjectWorkspaceView: View {
         // Fabrication outputs are made from the fills: a pour asked for and
         // not yet landed would leave them describing copper that is gone.
         await planePourScheduler.settled()
+        // The design the files are made from, for the record the export
+        // leaves beside them. It is read from the project's files, so a
+        // board write left to be made is made first.
+        let design = await exportDesignFingerprint()
         // Snapshot the value-type inputs on the main actor, then run the (synchronous,
         // CPU + file-IO heavy) export off-main so the spinner keeps animating. The
         // security-scoped folder access granted above is process-wide, so the
@@ -2514,7 +2519,71 @@ struct ProjectWorkspaceView: View {
             silkscreenClipping: appearanceSettings.silkscreenClipping
         )
         isExporting = false
-        exportStatus = result
+        exportStatus = recordingExport(result, design: design)
+    }
+
+    private func exportDesignFingerprint() async -> HorizontalExportDesignFingerprint? {
+        if await document.writeDeferredEdit() != nil {
+            // The files are not the design: nothing to go by later.
+            return nil
+        }
+        let archive = document.archive
+        let planesFilename = project.planesFilename
+        let planeFillsCleared = project.board?.planeFillsCleared ?? false
+        return await Task.detached(priority: .userInitiated) {
+            HorizontalExportDesignFingerprint(archive: archive, planesFilename: planesFilename, planeFillsCleared: planeFillsCleared)
+        }.value
+    }
+
+    /// Leaves the record of a successful export in its folder
+    /// (`HorizontalExportRecord`), and says so in the status where it
+    /// couldn't: the files are written, but closing won't know them.
+    private func recordingExport(_ status: HorizontalExportStatus, design: HorizontalExportDesignFingerprint?) -> HorizontalExportStatus {
+        guard status.kind == .success, let design, let folder = exportTargetDirectory else {
+            return status
+        }
+        do {
+            try HorizontalExportRecord.record(status, design: design, in: folder, replacing: true)
+            return status
+        } catch {
+            var status = status
+            status.message += " The record of this export couldn’t be written (\(error.localizedDescription)), so closing won’t update these files."
+            return status
+        }
+    }
+
+    private var exportTargetDirectory: URL? {
+        try? HorizontalExportSettings.exportTargetDirectory(for: project, requestedPath: exportSettings.targetDirectory)
+    }
+
+    /// Whether closing this window updates its exports first: they are out
+    /// of date, in a folder the app was granted, with Update Exports on
+    /// Close on in Settings. Not a project never exported, nor one that is
+    /// read-only, nor another window of a project, which closes without
+    /// closing it.
+    private func exportsNeedUpdatingOnClose() -> Bool {
+        guard !isSecondaryWindow, !isReadOnly, !isExporting,
+              HorizontalExportDefaults.updatesOnClose(),
+              let folder = exportTargetDirectory,
+              HorizontalFolderAccessStore.canReadExports(in: folder),
+              let record = HorizontalExportRecord.load(from: folder), !record.sections.isEmpty else {
+            return false
+        }
+        let design = HorizontalExportDesignFingerprint(archive: document.archive, project: project)
+        return record.freshness(of: design, in: folder).isOutOfDate
+    }
+
+    /// Export All, as the window closes; true once the files are
+    /// written. An export that failed shows why in the Export sidebar, and
+    /// the window stays open.
+    private func updateExportsBeforeClosing() async -> Bool {
+        await prepareExportFolderAccess()
+        await runExport(sections: HorizontalExportSection.allCases.filter { exportSettings.isEnabled($0) })
+        guard exportStatus?.kind == .success else {
+            rightSidebarPane = .export
+            return false
+        }
+        return true
     }
 
     /// Sandbox: exports write outside the opened document (the default target
@@ -2522,10 +2591,7 @@ struct ProjectWorkspaceView: View {
     /// paths), so no powerbox grant covers them. Restore or prompt for access
     /// to the target's folder before the backend writes.
     private func prepareExportFolderAccess() async {
-        guard let target = try? HorizontalExportSettings.exportTargetDirectory(
-            for: project,
-            requestedPath: exportSettings.targetDirectory
-        ) else {
+        guard let target = exportTargetDirectory else {
             return
         }
         await HorizontalFolderAccessStore.prepareExportAccess(to: target)

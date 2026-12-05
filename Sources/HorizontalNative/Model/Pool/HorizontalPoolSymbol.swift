@@ -185,7 +185,7 @@ struct HorizontalPoolSymbol: HorizontalPoolItemDocumentModel {
         unitID = try HorizontalPoolJSON.requiredString(json, "unit")
         canExpand = json.bool("can_expand") ?? false
         var pins = [String: HorizontalSymbolPin]()
-        for (id, pin) in json.dictionaryMap("pins") {
+        for (id, pin) in json.dictionaryMap("pins").inKeyOrder {
             pins[id] = try HorizontalSymbolPin(id: id, json: pin)
         }
         self.pins = pins

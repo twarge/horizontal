@@ -17,6 +17,7 @@
 #include <IFSelect_ReturnStatus.hxx>
 #include <Interface_Static.hxx>
 #include <Message.hxx>
+#include <APIHeaderSection_MakeHeader.hxx>
 #include <Message_Messenger.hxx>
 #include <Message_PrinterOStream.hxx>
 #include <NCollection_List.hxx>
@@ -28,6 +29,7 @@
 #include <STEPCAFControl_Reader.hxx>
 #include <STEPCAFControl_Writer.hxx>
 #include <Standard_Version.hxx>
+#include <TCollection_HAsciiString.hxx>
 #include <TDataStd_Name.hxx>
 #include <TDF_Label.hxx>
 #include <TDocStd_Document.hxx>
@@ -1007,6 +1009,13 @@ bool HNStepExportBoardWithOptions(
     if (!transferred) {
         document->Close();
         return false;
+    }
+
+    // The header's time stamp is left empty, so the file a design exports
+    // to is the same one whenever it is written.
+    APIHeaderSection_MakeHeader header(writer.ChangeWriter().Model());
+    if (header.IsDone()) {
+        header.SetTimeStamp(new TCollection_HAsciiString(""));
     }
 
     IFSelect_ReturnStatus writeStatus = writer.Write(path);

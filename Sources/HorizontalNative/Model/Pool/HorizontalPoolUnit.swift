@@ -164,7 +164,7 @@ struct HorizontalPoolUnit: HorizontalPoolItemDocumentModel {
         name = json.string("name") ?? ""
         manufacturer = json.string("manufacturer") ?? ""
         var pins = [String: HorizontalUnitPin]()
-        for (id, pin) in json.dictionaryMap("pins") {
+        for (id, pin) in json.dictionaryMap("pins").inKeyOrder {
             pins[id] = try HorizontalUnitPin(id: id, json: pin)
         }
         self.pins = pins

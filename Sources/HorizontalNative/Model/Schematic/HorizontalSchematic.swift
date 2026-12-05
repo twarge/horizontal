@@ -905,7 +905,7 @@ struct HorizontalSchematic {
         let sheetTotal = sheets.count
         let netLabelSheetRefs = netLabelSheetReferences(from: sheets)
 
-        let parsedSheets = sheets.compactMap { id, sheet in
+        let parsedSheets = sheets.inKeyOrder.compactMap { id, sheet in
             let junctions = BoardLoadTimer.measure("schematic sheets: junctions") {
                 parseJunctions(from: sheet)
             }
@@ -1191,7 +1191,7 @@ struct HorizontalSchematic {
         from map: [String: JSONDictionary],
         componentInfo: [String: SchematicComponentInfo]
     ) -> [HorizontalPlacement] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let placement = item.dictionary("placement"),
                   let position = placement.point("shift") else {
                 return nil
@@ -1311,7 +1311,7 @@ struct HorizontalSchematic {
             result[normalizedID(item.key)] = item.value
         }
 
-        for (symbolInstanceID, item) in map {
+        for (symbolInstanceID, item) in map.inKeyOrder {
             guard let symbolID = item.string("symbol").map(normalizedID),
                   let symbolTransform = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
                 continue
@@ -1611,7 +1611,7 @@ struct HorizontalSchematic {
         symbolInstanceID: String,
         junctions: [String: HorizontalPoint]
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let from = junctions[fromID],
@@ -1635,7 +1635,7 @@ struct HorizontalSchematic {
         junctions: [String: HorizontalPoint],
         symbolTransform: HorizontalPlacementTransform
     ) -> [HorizontalSegment] {
-        map.flatMap { id, item -> [HorizontalSegment] in
+        map.inKeyOrder.flatMap { id, item -> [HorizontalSegment] in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let centerID = item.string("center"),
@@ -1663,7 +1663,7 @@ struct HorizontalSchematic {
         from map: [String: JSONDictionary],
         junctions: [String: HorizontalPoint]
     ) -> [HorizontalArc] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let centerID = item.string("center"),
@@ -1717,7 +1717,7 @@ struct HorizontalSchematic {
         }
 
         var pins = [HorizontalSegment]()
-        for (id, item) in map {
+        for (id, item) in map.inKeyOrder {
             guard let position = item.point("position") else {
                 continue
             }
@@ -2207,7 +2207,7 @@ struct HorizontalSchematic {
             }
         } else {
             // A `names` map, as an early build of this app read it.
-            options = unitPin.dictionaryMap("names").compactMap { id, item in
+            options = unitPin.dictionaryMap("names").inKeyOrder.compactMap { id, item in
                 item.string("name").map {
                     HorizontalSymbolPinNameOption(id: normalizedID(id), name: $0, direction: item.string("direction") ?? pinDirection)
                 }
@@ -2287,7 +2287,7 @@ struct HorizontalSchematic {
         symbolInstanceID: String,
         symbolTransform: HorizontalPlacementTransform
     ) -> [HorizontalPolygon] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             let vertices = parsePolygonVertices(
                 from: item.dictionaryArray("vertices"),
                 transform: symbolTransform.schematicGeometry.applying
@@ -2309,7 +2309,7 @@ struct HorizontalSchematic {
         customValue: String?,
         component: SchematicComponentInfo?
     ) -> [HorizontalText] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let text = item.string("text"),
                   let defaultTextTransform = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
                 return nil
@@ -2451,7 +2451,7 @@ struct HorizontalSchematic {
         blockPortPositions: [String: HorizontalPoint],
         connectivity: HorizontalSchematicNetConnectivity
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let from = schematicEndpointPoint(
                 item.dictionary("from"),
                 junctions: junctions,
@@ -2486,7 +2486,7 @@ struct HorizontalSchematic {
         excluding excludedIDs: Set<String> = [],
         variables: HorizontalTextVariables
     ) -> [HorizontalText] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard !excludedIDs.contains(normalizedID(id)),
                   item.bool("from_smash") != true else {
                 return nil
@@ -2500,7 +2500,7 @@ struct HorizontalSchematic {
         from map: [String: JSONDictionary],
         substitutions: [String: String]
     ) -> [HorizontalText] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard var text = parseAbsoluteText(id: "frame/text/\(id)", item: item, variables: HorizontalTextVariables()) else {
                 return nil
             }
@@ -2597,7 +2597,7 @@ struct HorizontalSchematic {
     }
 
     private static func parseNetClasses(from map: [String: JSONDictionary]) -> [HorizontalNetClass] {
-        map.compactMap { item in
+        map.inKeyOrder.compactMap { item in
             guard let name = nonEmpty(item.value.string("name")) else {
                 return nil
             }
@@ -2684,7 +2684,7 @@ struct HorizontalSchematic {
         var circles = [HorizontalCircle]()
         var texts = [HorizontalText]()
 
-        for (id, item) in map {
+        for (id, item) in map.inKeyOrder {
             guard let junctionID = item.string("junction"),
                   let position = junctions[junctionID] else {
                 continue
@@ -2866,7 +2866,7 @@ struct HorizontalSchematic {
     ) -> SchematicBusArtwork {
         var artwork = SchematicBusArtwork()
 
-        artwork.labels = sheet.dictionaryMap("bus_labels").compactMap { id, item in
+        artwork.labels = sheet.dictionaryMap("bus_labels").inKeyOrder.compactMap { id, item in
             guard let junctionID = item.string("junction"),
                   let position = junctions[junctionID] else {
                 return nil
@@ -2887,7 +2887,7 @@ struct HorizontalSchematic {
             )
         }
 
-        for (id, item) in sheet.dictionaryMap("bus_rippers") {
+        for (id, item) in sheet.dictionaryMap("bus_rippers").inKeyOrder {
             guard let junctionID = item.string("junction"),
                   let junction = junctions[junctionID] else {
                 continue
@@ -3060,7 +3060,7 @@ struct HorizontalSchematic {
         symbolTransform: HorizontalPlacementTransform,
         blockSymbol: HorizontalSchematicBlockSymbol
     ) -> [HorizontalText] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let text = item.string("text"),
                   let textTransform = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
                 return nil
@@ -3098,7 +3098,7 @@ struct HorizontalSchematic {
         var texts = [HorizontalText]()
         var positions = [String: HorizontalPoint]()
 
-        for (id, item) in map {
+        for (id, item) in map.inKeyOrder {
             guard let localPosition = item.point("position") else {
                 continue
             }
@@ -3381,7 +3381,7 @@ struct HorizontalSchematic {
         nets: [String: SchematicNetInfo],
         sheetRefs: [String: [String: [Int]]]
     ) -> [HorizontalSchematicNetLabel] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let junctionID = item.string("junction"),
                   let position = junctions[junctionID] else {
                 return nil
@@ -3420,9 +3420,9 @@ struct HorizontalSchematic {
     private static func netLabelSheetReferences(from sheets: [String: JSONDictionary]) -> [String: [String: [Int]]] {
         var labelsByNet = [String: [(sheetID: String, labelID: String, sheetIndex: Int)]]()
 
-        for (sheetID, sheet) in sheets {
+        for (sheetID, sheet) in sheets.inKeyOrder {
             let sheetIndex = sheet.int("index") ?? 0
-            for (labelID, label) in sheet.dictionaryMap("net_labels") {
+            for (labelID, label) in sheet.dictionaryMap("net_labels").inKeyOrder {
                 guard let netID = label.string("last_net").map(normalizedID) else {
                     continue
                 }
@@ -3474,7 +3474,7 @@ struct HorizontalSchematic {
         junctions: [String: HorizontalPoint],
         netTies: [String: SchematicNetTieInfo]
     ) -> [HorizontalSchematicNetTie] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let from = junctions[fromID],

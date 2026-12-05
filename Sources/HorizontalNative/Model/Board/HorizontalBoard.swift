@@ -898,7 +898,7 @@ struct HorizontalBoard {
                     result[normalizedID(item.key)] = normalizedID(tie)
                 }
             },
-            heightRestrictions: json.dictionaryMap("height_restrictions").compactMap { id, item in
+            heightRestrictions: json.dictionaryMap("height_restrictions").inKeyOrder.compactMap { id, item in
                 guard let polygon = item.string("polygon") else { return nil }
                 return HorizontalHeightRestriction(id: id, polygonID: normalizedID(polygon), height: item.double("height") ?? 0)
             }.sorted { $0.id < $1.id },
@@ -1081,7 +1081,7 @@ struct HorizontalBoard {
     }
 
     private static func parseStackupLayers(from map: [String: JSONDictionary]) -> [HorizontalBoardStackupLayer] {
-        map.compactMap { key, item in
+        map.inKeyOrder.compactMap { key, item in
             guard let layer = Int(key) else {
                 return nil
             }
@@ -1106,7 +1106,7 @@ struct HorizontalBoard {
     }
 
     private static func parseUserLayers(from map: [String: JSONDictionary]) -> [HorizontalBoardUserLayer] {
-        map.compactMap { key, item in
+        map.inKeyOrder.compactMap { key, item in
             guard let id = Int(key) else {
                 return nil
             }
@@ -1159,7 +1159,7 @@ struct HorizontalBoard {
         var missingPackage3DModels = Set<String>()
         var modelFileURLCache = [String: URL]()
         var missingModelFileURLs = Set<String>()
-        return map.compactMap { id, item -> HorizontalPlacement? in
+        return map.inKeyOrder.compactMap { id, item -> HorizontalPlacement? in
             guard let placement = item.dictionary("placement"),
                   let position = placement.point("shift") else {
                 return nil
@@ -1649,7 +1649,7 @@ struct HorizontalBoard {
         packagePadPositions: [String: HorizontalPoint],
         packagePadNetIDs: [String: String]
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let from = endpointPoint(
                 item.dictionary("from"),
                 junctions: junctions,
@@ -2340,7 +2340,7 @@ struct HorizontalBoard {
         junctions: [String: HorizontalPoint],
         junctionNetIDs: [String: String]
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let from = junctions[fromID],
@@ -2368,7 +2368,7 @@ struct HorizontalBoard {
         from map: [String: JSONDictionary],
         junctions: [String: HorizontalPoint]
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item -> HorizontalSegment? in
+        map.inKeyOrder.compactMap { id, item -> HorizontalSegment? in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let from = junctions[fromID],
@@ -2390,7 +2390,7 @@ struct HorizontalBoard {
         from map: [String: JSONDictionary],
         junctions: [String: HorizontalPoint]
     ) -> [HorizontalArc] {
-        map.compactMap { id, item -> HorizontalArc? in
+        map.inKeyOrder.compactMap { id, item -> HorizontalArc? in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let centerID = item.string("center"),
@@ -2419,7 +2419,7 @@ struct HorizontalBoard {
         packagePadPositions: [String: HorizontalPoint],
         packagePadNetIDs: [String: String]
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let from = endpointPoint(
                 item.dictionary("from"),
                 junctions: junctions,
@@ -2450,7 +2450,7 @@ struct HorizontalBoard {
     }
 
     private static func parseDimensions(from map: [String: JSONDictionary]) -> [HorizontalDimension] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let p0 = item.point("p0"),
                   let p1 = item.point("p1"),
                   let labelDistance = item.double("label_distance"),
@@ -2487,7 +2487,7 @@ struct HorizontalBoard {
 
         var cache = [String: JSONDictionary]()
         var missingIDs = Set<String>()
-        let decals = map.compactMap { id, item -> HorizontalBoardDecal? in
+        let decals = map.inKeyOrder.compactMap { id, item -> HorizontalBoardDecal? in
             guard let decalID = item.string("decal").map(normalizedID),
                   let placement = HorizontalPlacementTransform(json: item.dictionary("placement"), mirrorOverride: item.bool("flip")) else {
                 return nil
@@ -2623,7 +2623,7 @@ struct HorizontalBoard {
         flipsArcReverse: Bool,
         layerTransform: (Int?) -> Int?
     ) -> [HorizontalPolygon] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             let vertices = parsePolygonVertexList(
                 from: item.dictionaryArray("vertices"),
                 transform: transform,
@@ -2644,7 +2644,7 @@ struct HorizontalBoard {
         scale: Double,
         layerTransform: (Int?) -> Int?
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item -> HorizontalSegment? in
+        map.inKeyOrder.compactMap { id, item -> HorizontalSegment? in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let from = junctions[fromID],
@@ -2670,7 +2670,7 @@ struct HorizontalBoard {
         reverse: Bool,
         layerTransform: (Int?) -> Int?
     ) -> [HorizontalArc] {
-        map.compactMap { id, item -> HorizontalArc? in
+        map.inKeyOrder.compactMap { id, item -> HorizontalArc? in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let centerID = item.string("center"),
@@ -2699,7 +2699,7 @@ struct HorizontalBoard {
         scale: Double,
         layerTransform: (Int?) -> Int?
     ) -> [HorizontalText] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let text = item.string("text"),
                   let textTransform = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
                 return nil
@@ -2728,7 +2728,7 @@ struct HorizontalBoard {
     }
 
     private static func parsePolygons(from map: [String: JSONDictionary]) -> [HorizontalPolygon] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             let vertices = parsePolygonVertexList(from: item.dictionaryArray("vertices"))
             guard vertices.count >= 2 else {
                 return nil
@@ -2763,7 +2763,7 @@ struct HorizontalBoard {
             diagnostics.append(HorizontalDiagnostic(message: "Project does not declare planes_filename; showing plane source polygons."))
         }
 
-        return map.compactMap { id, item in
+        return map.inKeyOrder.compactMap { id, item in
             guard let polygonID = item.string("polygon") else {
                 return nil
             }
@@ -2916,7 +2916,7 @@ struct HorizontalBoard {
         diagnostics: inout [HorizontalDiagnostic]
     ) -> [HorizontalKeepout] {
         var missingPolygonIDs = Set<String>()
-        let keepouts = map.compactMap { id, item -> HorizontalKeepout? in
+        let keepouts = map.inKeyOrder.compactMap { id, item -> HorizontalKeepout? in
             guard let polygonID = item.string("polygon") else {
                 return nil
             }
@@ -2945,7 +2945,7 @@ struct HorizontalBoard {
     }
 
     private static func parseBoardHoles(from map: [String: JSONDictionary], poolURL: URL?) -> [HorizontalHole] {
-        map.flatMap { id, item -> [HorizontalHole] in
+        map.inKeyOrder.flatMap { id, item -> [HorizontalHole] in
             guard let placement = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
                 return []
             }
@@ -3014,7 +3014,7 @@ struct HorizontalBoard {
         boardParameterSet: JSONDictionary
     ) -> [HorizontalMarker] {
         var maskCache = [String: (top: Double?, bottom: Double?)]()
-        return map.compactMap { id, item in
+        return map.inKeyOrder.compactMap { id, item in
             guard let junctionID = item.string("junction"),
                   let position = junctions[junctionID] else {
                 return nil
@@ -3226,7 +3226,7 @@ struct HorizontalBoard {
         viaDefinitions: [String: JSONDictionary],
         padstackDefaults: [String: JSONDictionary] = [:]
     ) -> [HorizontalHole] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             let parameterSet = viaEffectiveParameters(
                 viaParameterSet(for: item, viaDefinitions: viaDefinitions), item: item, padstackDefaults: padstackDefaults)
             guard let junctionID = item.string("junction"),
@@ -3364,7 +3364,7 @@ struct HorizontalBoard {
         excluding excludedIDs: Set<String> = [],
         context: BoardTextContext = BoardTextContext()
     ) -> [HorizontalText] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard !excludedIDs.contains(normalizedID(id)) else {
                 return nil
             }
@@ -3449,7 +3449,7 @@ struct HorizontalBoard {
         var missingPartPackageIDs = Set<String>()
         var missingPackageIDs = Set<String>()
 
-        for (boardPackageID, boardPackage) in packageMap {
+        for (boardPackageID, boardPackage) in packageMap.inKeyOrder {
             guard let componentID = boardPackage.string("component").map(normalizedID),
                   let component = componentInfo[componentID],
                   let partID = component.partID else {
@@ -3601,7 +3601,7 @@ struct HorizontalBoard {
         // Each net's partner: the board routes and tunes a pair together.
         HorizontalDiffpairs.annotate(&netDetails, nets: json.dictionaryMap("nets"))
 
-        let netTies = json.dictionaryMap("net_ties").map { id, item -> HorizontalNetTieDetails in
+        let netTies = json.dictionaryMap("net_ties").inKeyOrder.map { id, item -> HorizontalNetTieDetails in
             let primary = item.string("net_primary").map(normalizedID)
             let secondary = item.string("net_secondary").map(normalizedID)
             func name(_ net: String?) -> String {
@@ -4556,7 +4556,7 @@ struct HorizontalBoard {
         nInnerLayers: Int,
         excludingPolygonIDs excludedPolygonIDs: Set<String> = []
     ) -> [HorizontalPolygon] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard !excludedPolygonIDs.contains(normalizedID(id)),
                   let polygon = placedPackagePolygon(
                       id: id,
@@ -4598,7 +4598,7 @@ struct HorizontalBoard {
         let polygonsByID = polygons.reduce(into: [String: (id: String, item: JSONDictionary)]()) { result, entry in
             result[normalizedID(entry.key)] = (entry.key, entry.value)
         }
-        return map.compactMap { keepoutID, item in
+        return map.inKeyOrder.compactMap { keepoutID, item in
             guard let polygonRef = item.string("polygon"),
                   let source = polygonsByID[normalizedID(polygonRef)],
                   let polygon = placedPackagePolygon(
@@ -4633,7 +4633,7 @@ struct HorizontalBoard {
         omitSilkscreen: Bool,
         nInnerLayers: Int
     ) -> [HorizontalSegment] {
-        map.compactMap { id, item -> HorizontalSegment? in
+        map.inKeyOrder.compactMap { id, item -> HorizontalSegment? in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let from = junctions[fromID],
@@ -4663,7 +4663,7 @@ struct HorizontalBoard {
         omitSilkscreen: Bool,
         nInnerLayers: Int
     ) -> [HorizontalArc] {
-        map.compactMap { id, item -> HorizontalArc? in
+        map.inKeyOrder.compactMap { id, item -> HorizontalArc? in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let centerID = item.string("center"),
@@ -4698,7 +4698,7 @@ struct HorizontalBoard {
         omitSilkscreen: Bool,
         nInnerLayers: Int
     ) -> [HorizontalText] {
-        map.compactMap { id, item in
+        map.inKeyOrder.compactMap { id, item in
             guard let text = item.string("text"),
                   let textTransform = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
                 return nil
@@ -4881,7 +4881,7 @@ struct HorizontalBoard {
         var netIDs = [String: String]()
         var padMetadataParameterCache = [String: [String: String]]()
 
-        for (padID, item) in map {
+        for (padID, item) in map.inKeyOrder {
             guard let padTransform = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
                 continue
             }
@@ -5197,7 +5197,7 @@ struct HorizontalBoard {
             return []
         }
 
-        return padstackJSON.dictionaryMap("holes").compactMap { holeID, hole in
+        return padstackJSON.dictionaryMap("holes").inKeyOrder.compactMap { holeID, hole in
             guard let holeTransform = HorizontalPlacementTransform(json: hole.dictionary("placement")),
                   let diameter = holeDiameter(for: hole, parameterSet: parameterSet) else {
                 return nil
@@ -5427,7 +5427,7 @@ struct HorizontalBoard {
 
         let shapes = padstackJSON.dictionaryMap("shapes")
         let templates: [PadstackShapeTemplate] = BoardLoadTimer.measure("package pads: shape templates") {
-            shapes.flatMap { shapeID, shape in
+            shapes.inKeyOrder.flatMap { shapeID, shape in
             let rawLayer = shape.int("layer")
             let layers = packageShapeLayers(
                 rawLayer,
@@ -5504,7 +5504,7 @@ struct HorizontalBoard {
             }
         }
 
-        for (_, shape) in padstackJSON.dictionaryMap("shapes") {
+        for (_, shape) in padstackJSON.dictionaryMap("shapes").inKeyOrder {
             guard let shapeTransform = HorizontalPlacementTransform(json: shape.dictionary("placement")) else {
                 continue
             }
@@ -5514,7 +5514,7 @@ struct HorizontalBoard {
             )
         }
 
-        for (_, polygon) in padstackJSON.dictionaryMap("polygons") {
+        for (_, polygon) in padstackJSON.dictionaryMap("polygons").inKeyOrder {
             accumulate(
                 parsePolygonVertices(from: polygon.dictionaryArray("vertices")),
                 rawLayer: polygon.int("layer")
@@ -5528,7 +5528,7 @@ struct HorizontalBoard {
             }
         }
 
-        for (_, hole) in padstackJSON.dictionaryMap("holes") {
+        for (_, hole) in padstackJSON.dictionaryMap("holes").inKeyOrder {
             guard let holeTransform = HorizontalPlacementTransform(json: hole.dictionary("placement")),
                   let diameter = holeDiameter(for: hole, parameterSet: parameterSet) else {
                 continue

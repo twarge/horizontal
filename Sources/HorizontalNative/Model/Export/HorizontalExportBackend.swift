@@ -41,7 +41,9 @@ enum HorizontalExportBackend {
 
         var messages = [String]()
         var outputs = [URL]()
+        var sectionOutputs = [HorizontalExportSection: [URL]]()
         for section in sections {
+            let written = outputs.count
             do {
                 switch section {
                 case .schematicPDF:
@@ -85,9 +87,12 @@ enum HorizontalExportBackend {
             } catch {
                 return HorizontalExportStatus(kind: .error, message: "\(section.title): \(error.localizedDescription)")
             }
+            sectionOutputs[section] = Array(outputs[written...])
         }
 
-        return HorizontalExportStatus(kind: .success, message: messages.joined(separator: " "), outputs: outputs)
+        return HorizontalExportStatus(
+            kind: .success, message: messages.joined(separator: " "), outputs: outputs, sectionOutputs: sectionOutputs
+        )
     }
 
     private static func exportBOM(
@@ -1053,6 +1058,7 @@ enum HorizontalExportBackend {
         guard success else {
             throw HorizontalExportError("OCCT could not write the board STEP file.")
         }
+        try HorizontalReproducibleExport.settleSTEP(at: url)
         return STEPExportReport(omittedComponentCount: Int(report.omittedModelCount))
     }
 
@@ -1201,6 +1207,7 @@ enum HorizontalExportBackend {
         }
         try render(context, mediaBox.size)
         context.closePDF()
+        try HorizontalReproducibleExport.settlePDF(at: url)
     }
 
     private static func pdfPageInfo(pageSize: CGSize) -> CFDictionary {
@@ -2414,18 +2421,13 @@ enum HorizontalExportBackend {
         try writeODBText(lines.joined(), to: url)
     }
 
+    /// The job's `misc/info`. It carries no creation or save date: with one,
+    /// two exports of the same design were never the same file.
     private static func writeODBInfo(project: HorizontalProject, jobName: String, to url: URL) throws {
-        let now = Date()
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd.HHmmss"
-        let stamp = formatter.string(from: now)
         let text = [
             "UNITS=MM",
             "ODB_VERSION_MAJOR=8",
             "ODB_VERSION_MINOR=1",
-            "CREATION_DATE=\(stamp)",
-            "SAVE_DATE=\(stamp)",
             "ODB_SOURCE=Horizontal",
             "JOB_NAME=\(jobName)",
             "SAVE_APP=Horizontal",
@@ -2585,7 +2587,12 @@ enum HorizontalExportBackend {
             "# Native Horizontal ODB++ first-pass EDA data",
             "# Nets"
         ]
-        for net in board.netDetails.values.sorted(by: { HorizontalNetNameOrder.precedes($0.name, $1.name) }) {
+        // By name, and nets of one name (the unnamed ones) by id, so the
+        // list is the same one at every export.
+        let nets = board.netDetails.values.sorted {
+            $0.name == $1.name ? $0.id < $1.id : HorizontalNetNameOrder.precedes($0.name, $1.name)
+        }
+        for net in nets {
             lines.append("NET \(odbLegalName(net.name.isEmpty ? net.id : net.name))")
         }
         try writeODBText(lines.joined(separator: "\r\n") + "\r\n", to: url)

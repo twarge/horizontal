@@ -236,24 +236,24 @@ struct HorizontalPoolPackage: HorizontalPoolItemDocumentModel {
         parametersFixed = HorizontalPoolJSON.stringArray(json, "parameters_fixed")
         alternateForID = json.string("alternate_for")
         var models = [String: HorizontalPackageModel3D]()
-        for (id, model) in json.dictionaryMap("models") {
+        for (id, model) in json.dictionaryMap("models").inKeyOrder {
             models[id] = try HorizontalPackageModel3D(id: id, json: model)
         }
         self.models = models
         defaultModelID = json.string("default_model") ?? ""
         drawing = try HorizontalPoolDrawing(json: json)
         var pads = [String: HorizontalPad]()
-        for (id, pad) in json.dictionaryMap("pads") {
+        for (id, pad) in json.dictionaryMap("pads").inKeyOrder {
             pads[id] = try HorizontalPad(id: id, json: pad)
         }
         self.pads = pads
         var keepouts = [String: HorizontalPoolKeepout]()
-        for (id, keepout) in json.dictionaryMap("keepouts") {
+        for (id, keepout) in json.dictionaryMap("keepouts").inKeyOrder {
             keepouts[id] = try HorizontalPoolKeepout(id: id, json: keepout)
         }
         self.keepouts = keepouts
         var dimensions = [String: HorizontalPoolDimension]()
-        for (id, dimension) in json.dictionaryMap("dimensions") {
+        for (id, dimension) in json.dictionaryMap("dimensions").inKeyOrder {
             dimensions[id] = try HorizontalPoolDimension(id: id, json: dimension)
         }
         self.dimensions = dimensions

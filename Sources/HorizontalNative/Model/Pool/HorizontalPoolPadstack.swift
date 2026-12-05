@@ -184,7 +184,7 @@ struct HorizontalPoolPadstack: HorizontalPoolItemDocumentModel {
         parameterSet = HorizontalPoolJSON.parameterSet(json.dictionary("parameter_set"))
         parametersRequired = HorizontalPoolJSON.stringArray(json, "parameters_required")
         var polygons = [String: HorizontalPoolPolygon]()
-        for (id, polygon) in json.dictionaryMap("polygons") {
+        for (id, polygon) in json.dictionaryMap("polygons").inKeyOrder {
             let parsed = HorizontalPoolPolygon(id: id, json: polygon)
             if !parsed.vertices.isEmpty {
                 polygons[id] = parsed
@@ -192,12 +192,12 @@ struct HorizontalPoolPadstack: HorizontalPoolItemDocumentModel {
         }
         self.polygons = polygons
         var holes = [String: HorizontalPadstackHole]()
-        for (id, hole) in json.dictionaryMap("holes") {
+        for (id, hole) in json.dictionaryMap("holes").inKeyOrder {
             holes[id] = try HorizontalPadstackHole(id: id, json: hole)
         }
         self.holes = holes
         var shapes = [String: HorizontalPadstackShape]()
-        for (id, shape) in json.dictionaryMap("shapes") {
+        for (id, shape) in json.dictionaryMap("shapes").inKeyOrder {
             shapes[id] = try HorizontalPadstackShape(id: id, json: shape)
         }
         self.shapes = shapes

@@ -18,6 +18,12 @@ final class HorizontalNativeAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Quitting closes every project, so it does what closing one does:
+    /// updates exported files that are out of date, where Settings says to.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        HorizontalExportCloseGuard.mayTerminate() ? .terminateNow : .terminateCancel
+    }
+
     func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
         openProject()
         return true

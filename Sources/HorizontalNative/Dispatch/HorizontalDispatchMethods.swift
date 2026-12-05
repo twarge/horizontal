@@ -1825,13 +1825,34 @@ enum HorizontalDispatchMethods {
         // export, as the app's own Export All pours them.
         let source = HorizontalExportPreflight.pouringClearedPlanes(in: try entry.snapshot?.materializedProject() ?? entry.project)
         let status = HorizontalExportBackend.export(sections: sections, settings: settings, project: source)
-        let files = (try? FileManager.default.contentsOfDirectory(atPath: targetURL.path))?.sorted() ?? []
+        // The record the app's own Export All leaves, so that closing the
+        // project there knows these files (`HorizontalExportRecord`). The
+        // sections written join whatever the folder's record held.
+        var recordFailure: String?
+        if let archive = entry.snapshot?.archive {
+            do {
+                try HorizontalExportRecord.record(
+                    status,
+                    design: HorizontalExportDesignFingerprint(archive: archive, project: entry.project),
+                    in: targetURL,
+                    replacing: false
+                )
+            } catch {
+                recordFailure = error.localizedDescription
+            }
+        }
+        // The record is the app's, not an export: `files` leaves it out.
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: targetURL.path))?
+            .filter { $0 != HorizontalExportRecord.filename }.sorted() ?? []
         var reply: JSONDictionary = [
             "status": exportStatusName(status.kind),
             "message": status.message,
             "target_directory": targetURL.path,
             "files": files
         ]
+        if let recordFailure {
+            reply["record_error"] = "The export's record (\(HorizontalExportRecord.filename)) could not be written: \(recordFailure)"
+        }
         // What `check` finds in the design the files were made from, counted
         // as it counts them: the files are written either way, and a client
         // about to send them on is told without having to ask.

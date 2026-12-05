@@ -13,6 +13,9 @@ struct HorizontalExportStatus: Equatable {
     /// The files and folders a successful export wrote, which the sidebar's
     /// Reveal in Finder selects.
     var outputs: [URL] = []
+    /// The same outputs by the section that wrote them, which the record an
+    /// export leaves in its folder keeps (`HorizontalExportRecord`).
+    var sectionOutputs: [HorizontalExportSection: [URL]] = [:]
     /// What the rules checks found in the design a successful export wrote
     /// (`HorizontalExportPreflight`); nil where they found nothing, or
     /// weren't run.
