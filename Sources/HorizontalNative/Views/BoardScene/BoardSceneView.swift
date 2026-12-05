@@ -1132,9 +1132,7 @@ extension BoardSceneHostView: UIViewRepresentable {
 
 /// The iPad's 3D view, drawn by `BoardSceneRenderSurface` when something
 /// changes: one finger turns the camera about what it looks at, two pan, a
-/// pinch zooms about its middle, and a tap picks a part. A trackpad's two
-/// fingers do what they do on a Mac (`BoardSceneGestures`): they turn the
-/// camera, and pan it with Shift held.
+/// pinch zooms, and a tap picks a part.
 final class BoardSceneTouchRenderView: UIView {
     override class var layerClass: AnyClass {
         CAMetalLayer.self
@@ -1154,7 +1152,6 @@ final class BoardSceneTouchRenderView: UIView {
     var onPick: ((String?, Bool) -> Void)?
     private var lastOrbitTranslation = CGPoint.zero
     private var lastPanTranslation = CGPoint.zero
-    private var lastScrollTranslation = CGPoint.zero
     private let twoFingerGestures = TwoFingerGestures()
 
     override init(frame frameRect: CGRect) {
@@ -1192,13 +1189,6 @@ final class BoardSceneTouchRenderView: UIView {
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
         pinch.delegate = twoFingerGestures
         addGestureRecognizer(pinch)
-        #if !os(visionOS)
-        // A trackpad's two-finger scroll, which no touch recognizer hears.
-        let scroll = UIPanGestureRecognizer(target: self, action: #selector(handleScroll(_:)))
-        scroll.allowedScrollTypesMask = .continuous
-        scroll.allowedTouchTypes = []
-        addGestureRecognizer(scroll)
-        #endif
     }
 
     func show(_ scene: BoardSceneEntities) {
@@ -1272,29 +1262,9 @@ final class BoardSceneTouchRenderView: UIView {
         }
     }
 
-    @objc private func handleScroll(_ recognizer: UIPanGestureRecognizer) {
-        let translation = recognizer.translation(in: self)
-        if recognizer.state == .began {
-            lastScrollTranslation = .zero
-        }
-        let move = BoardSceneGestures.scroll(
-            dx: translation.x - lastScrollTranslation.x, dy: translation.y - lastScrollTranslation.y,
-            precise: true, modifiers: HorizontalCanvasInputModifiers(recognizer.modifierFlags)
-        )
-        lastScrollTranslation = translation
-        if let move {
-            rig.apply(move, at: recognizer.location(in: self), in: bounds.size)
-        }
-        if recognizer.state == .ended || recognizer.state == .cancelled {
-            onCameraStateChange?(rig.state)
-        }
-    }
-
     @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
         if recognizer.state == .changed, recognizer.scale > 0 {
-            if let move = BoardSceneGestures.pinch(magnification: log(recognizer.scale)) {
-                rig.apply(move, at: recognizer.location(in: self), in: bounds.size)
-            }
+            rig.zoom(magnification: Float(log(recognizer.scale)))
             recognizer.scale = 1
         }
         if recognizer.state == .ended || recognizer.state == .cancelled {

@@ -103,13 +103,4 @@ extension HorizontalCanvasInputModifiers {
                   control: flags.contains(.control), shift: flags.contains(.shift))
     }
 }
-#elseif canImport(UIKit)
-import UIKit
-
-extension HorizontalCanvasInputModifiers {
-    init(_ flags: UIKeyModifierFlags) {
-        self.init(command: flags.contains(.command), option: flags.contains(.alternate),
-                  control: flags.contains(.control), shift: flags.contains(.shift))
-    }
-}
 #endif
