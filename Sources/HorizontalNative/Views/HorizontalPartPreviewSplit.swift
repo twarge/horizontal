@@ -63,7 +63,7 @@ struct HorizontalPartPreviewSplit<Data: View, Drawings: View>: View {
 
 enum HorizontalPartPreviewSplitMetrics {
     static let defaultsKey = "poolPreview.partDrawingsHeight"
-    static let defaultDrawingsHeight: CGFloat = 200
+    static let defaultDrawingsHeight: CGFloat = 400
     static let minimumDrawingsHeight: CGFloat = 80
     /// What the data above is always left.
     static let minimumDataHeight: CGFloat = 60
