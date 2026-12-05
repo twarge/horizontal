@@ -164,6 +164,8 @@ struct HorizontalPoolBrowserView: View {
     @State private var scrollToken = 0
     @State private var scrollCenters = false
     @State private var creationError: String?
+    /// The Duplicate dialog of a part, an entity or a unit.
+    @State private var duplication: HorizontalPoolDuplicationRequest?
     @State private var pickerRequest: PoolItemPickerRequest?
     /// Pools > View: one browsed pool's own items (its `BrowsedPool.id`), or
     /// nil for all of them, one row per item.
@@ -597,6 +599,11 @@ struct HorizontalPoolBrowserView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(creationError ?? "")
+        }
+        .sheet(item: $duplication) { request in
+            HorizontalPoolDuplicateSheet(duplication: request.duplication, poolName: request.pool.name) { written in
+                finishDuplication(written, in: request.pool)
+            }
         }
         .sheet(item: $pickerRequest) { request in
             HorizontalPoolItemPickerSheet(
@@ -1773,12 +1780,25 @@ struct HorizontalPoolBrowserView: View {
 
     /// `handle_duplicate_*`: the same item under a fresh uuid, " (Copy)"
     /// appended, saved next to the original; a package's directory is copied
-    /// whole with its local padstacks re-identified.
+    /// whole with its local padstacks re-identified. A part, an entity and a
+    /// unit ask first how deep the copy goes, as Horizon's Duplicate window
+    /// does.
     private func duplicateItem(_ item: HorizontalPoolLibraryItem) {
+        let pool = pool(for: item)
+        if HorizontalPoolDuplication.hasLevels(item.category) {
+            do {
+                duplication = HorizontalPoolDuplicationRequest(
+                    duplication: try HorizontalPoolDuplication(of: item, index: index, poolURL: pool.url),
+                    pool: pool
+                )
+            } catch {
+                creationError = "“\(item.name)” could not be read: \(error.localizedDescription)"
+            }
+            return
+        }
         guard let model = loadModel(of: item) else {
             return
         }
-        let pool = pool(for: item)
         let copy = HorizontalPoolItemFactory.duplicate(model)
         let suggested = HorizontalPoolItemFactory.suggestedDuplicateURL(of: item.url)
         if case .package = copy {
@@ -1861,19 +1881,31 @@ struct HorizontalPoolBrowserView: View {
     /// the project package, whose in-memory archive must learn the new
     /// file), rescan the pools and open the editor on it.
     private func finishCreation(_ model: HorizontalPoolItemModel, at url: URL, data: Data, in pool: BrowsedPool) {
+        finishDuplication([HorizontalPoolDuplication.Written(model: model, url: url, data: data)], in: pool)
+    }
+
+    /// The same for several files written together, the first of them the
+    /// one to show and open.
+    private func finishDuplication(_ written: [HorizontalPoolDuplication.Written], in pool: BrowsedPool) {
+        guard let first = written.first else {
+            return
+        }
+        let model = first.model, url = first.url
         HorizontalPoolLibrary.invalidateCache()
         HorizontalPoolPadstacks.invalidateCaches()
-        let payload = HorizontalPoolLibrary.ItemDidSavePayload(
-            url: url,
-            category: model.category,
-            uuid: model.uuid,
-            data: data
-        )
-        NotificationCenter.default.post(
-            name: HorizontalPoolLibrary.itemDidSaveNotification,
-            object: nil,
-            userInfo: [HorizontalPoolLibrary.itemDidSavePayloadKey: payload]
-        )
+        for file in written {
+            let payload = HorizontalPoolLibrary.ItemDidSavePayload(
+                url: file.url,
+                category: file.model.category,
+                uuid: file.model.uuid,
+                data: file.data
+            )
+            NotificationCenter.default.post(
+                name: HorizontalPoolLibrary.itemDidSaveNotification,
+                object: nil,
+                userInfo: [HorizontalPoolLibrary.itemDidSavePayloadKey: payload]
+            )
+        }
         requestRescan()
         category = model.category
         let item = HorizontalPoolItemFactory.libraryItem(for: model, at: url, poolURL: pool.url, poolName: pool.name)
