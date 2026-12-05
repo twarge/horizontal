@@ -21,7 +21,11 @@ struct BoardAirwireFilterToolButton: View {
     }
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Filter airwires") {
+        HorizontalRailHelpLabel(
+            title: "Filter airwires",
+            subtitle: isFiltering ? "Some nets hidden" : nil,
+            isOn: isPresented
+        ) {
             Button {
                 isPresented.toggle()
             } label: {

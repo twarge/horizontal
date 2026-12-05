@@ -44,7 +44,7 @@ struct ManageBusesToolButton: View {
     @State private var isPresented = false
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Manage buses") {
+        HorizontalRailHelpLabel(title: "Manage buses", isOn: isPresented) {
             Button {
                 isPresented.toggle()
             } label: {

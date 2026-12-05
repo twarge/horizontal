@@ -37,6 +37,10 @@ struct HorizontalSettingsView: View {
                     "Swap View Controls and Unplaced References",
                     isOn: appearanceSettings.swapViewControlsAndUnplacedReferencesBinding()
                 )
+
+                // Off, the names and keys beside a canvas's buttons always
+                // show; on, they come up while the pointer is over the rail.
+                Toggle("Hide the Names Beside Tool Buttons", isOn: appearanceSettings.hidesRailNamesBinding())
             }
 
             Section("Canvas") {

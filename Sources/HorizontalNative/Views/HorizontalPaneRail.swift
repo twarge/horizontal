@@ -15,6 +15,7 @@ struct PaneOverlayContainer<
     ToolsContent: View
 >: View {
     @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @Environment(\.colorScheme) private var colorScheme
 
     var pane: HorizontalPane
     var safeAreaInsets: EdgeInsets
@@ -82,7 +83,9 @@ struct PaneOverlayContainer<
                     showsLayerButton: showsLayerButton,
                     showsGridButton: showsGridButton,
                     selectionToolSettings: selectionToolSettings,
-                    labelSide: appearanceSettings.shouldSwapViewControlsAndUnplacedReferences ? .trailing : .leading
+                    labelSide: appearanceSettings.shouldSwapViewControlsAndUnplacedReferences ? .trailing : .leading,
+                    hidesNames: appearanceSettings.shouldHideRailNames,
+                    namesOnLight: appearanceSettings.isCanvasBackgroundLight(for: pane, colorScheme: colorScheme)
                 ) {
                     info
                 } layers: {
@@ -173,6 +176,10 @@ struct PaneToolColumn<
     var showsGridButton = true
     var selectionToolSettings: Binding<HorizontalSelectionToolSettings>? = nil
     var labelSide = HorizontalRailHelpLabelSide.trailing
+    /// Whether the names beside the tiles wait for the pointer.
+    var hidesNames = true
+    /// The canvas under the rail is a light one.
+    var namesOnLight = false
     @ViewBuilder var info: InfoContent
     @ViewBuilder var layers: LayersContent
     @ViewBuilder var grid: GridContent
@@ -181,10 +188,9 @@ struct PaneToolColumn<
     @State private var isInfoPopoverPresented = false
     @State private var isLayerPopoverPresented = false
     @State private var isGridPopoverPresented = false
-    @State private var isRailHovered = false
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: HorizontalRailMetrics.spacing) {
             infoButton
             if pane == .board {
                 gridButton
@@ -201,18 +207,16 @@ struct PaneToolColumn<
         .buttonStyle(PaneToolButtonStyle())
         .controlSize(.large)
         .labelStyle(.iconOnly)
-        .environment(\.horizonRailHelpLabelsVisible, isRailHovered)
         .environment(\.horizonRailHelpLabelSide, labelSide)
+        .environment(\.horizonRailNamesOnLight, namesOnLight)
         .contentShape(Rectangle())
-        #if os(macOS)
-        .onHover { isRailHovered = $0 }
-        #endif
+        .modifier(HorizontalRailNameVisibility(hidesNames: hidesNames))
     }
 
     @ViewBuilder
     private var infoButton: some View {
         if showsInfoButton {
-            HorizontalRailHelpLabel(title: "\(pane.title) information") {
+            HorizontalRailHelpLabel(title: "\(pane.title) information", isOn: isInfoPopoverPresented) {
                 Button {
                     isInfoPopoverPresented.toggle()
                 } label: {
@@ -230,7 +234,7 @@ struct PaneToolColumn<
     @ViewBuilder
     private var layerButton: some View {
         if showsLayerButton {
-            HorizontalRailHelpLabel(title: "\(pane.title) layers") {
+            HorizontalRailHelpLabel(title: "\(pane.title) layers", isOn: isLayerPopoverPresented) {
                 Button {
                     isLayerPopoverPresented.toggle()
                 } label: {
@@ -247,7 +251,7 @@ struct PaneToolColumn<
     @ViewBuilder
     private var gridButton: some View {
         if showsGridButton {
-            HorizontalRailHelpLabel(title: "\(pane.title) grid") {
+            HorizontalRailHelpLabel(title: "\(pane.title) grid", isOn: isGridPopoverPresented) {
                 Button {
                     isGridPopoverPresented.toggle()
                 } label: {
@@ -269,30 +273,12 @@ struct PaneToolColumn<
     }
 }
 
+/// Draws a rail's buttons as tiles (`HorizontalRailTile`), which take their
+/// state from the `HorizontalRailHelpLabel` round the button.
 struct PaneToolButtonStyle: ButtonStyle {
-    // Rail buttons are 25% larger on iOS for finger-friendly targets (≈42pt, toward
-    // the 44pt HIG minimum); macOS keeps the tighter mouse-sized rail.
-    #if os(iOS) || os(visionOS)
-    private let buttonSize: CGFloat = 42.5
-    private let iconSize: CGFloat = 20
-    private let cornerRadius: CGFloat = 10
-    #else
-    private let buttonSize: CGFloat = 34
-    private let iconSize: CGFloat = 16
-    private let cornerRadius: CGFloat = 8
-    #endif
-
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: iconSize, weight: .semibold))
-            .foregroundStyle(configuration.isPressed ? .secondary : .primary)
-            .frame(width: buttonSize, height: buttonSize)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(.primary.opacity(configuration.isPressed ? 0.16 : 0.08), lineWidth: 0.7)
-            }
-            .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
-            .opacity(configuration.isPressed ? 0.78 : 1)
+        HorizontalRailTile(isPressed: configuration.isPressed) {
+            configuration.label
+        }
     }
 }

@@ -244,7 +244,7 @@ struct HorizontalBlockSymbolEditorPane: View {
                 AddTextToolButton {
                     canvasActions?.dispatch(.addText)
                 }
-                HorizontalRailHelpLabel(title: "Port nets") {
+                HorizontalRailHelpLabel(title: "Port nets", isOn: portsPopoverPresented) {
                     Button {
                         portsPopoverPresented.toggle()
                     } label: {

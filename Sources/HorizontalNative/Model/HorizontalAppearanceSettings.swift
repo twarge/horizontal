@@ -469,6 +469,7 @@ final class HorizontalAppearanceSettings: ObservableObject {
     @Published private var displaysCanvasWarnings: Bool
     @Published private var fillsClosedSymbolBackground: Bool
     @Published private var swapsViewControlsAndUnplacedReferences: Bool
+    @Published private var hidesRailNames: Bool
     @Published private var transparentToolbar: Bool
     @Published private var readOnlyOperation: Bool
     @Published private var liveServerEnabled: Bool
@@ -497,6 +498,7 @@ final class HorizontalAppearanceSettings: ObservableObject {
         displaysCanvasWarnings = defaults.object(forKey: Self.canvasWarningsDefaultsKey) as? Bool ?? true
         fillsClosedSymbolBackground = defaults.bool(forKey: Self.closedSymbolBackgroundDefaultsKey)
         swapsViewControlsAndUnplacedReferences = Self.loadSwapsViewControlsAndUnplacedReferences(defaults: defaults)
+        hidesRailNames = Self.loadHidesRailNames(defaults: defaults)
         transparentToolbar = Self.loadTransparentToolbar(defaults: defaults)
         readOnlyOperation = HorizontalOperationDefaults.readOnlyOperation(defaults: defaults)
         liveServerEnabled = HorizontalLiveServer.isEnabled(defaults: defaults)
@@ -544,6 +546,7 @@ final class HorizontalAppearanceSettings: ObservableObject {
             canvasWarningsDefaultsKey,
             closedSymbolBackgroundDefaultsKey,
             swapViewControlsAndUnplacedReferencesDefaultsKey,
+            hidesRailNamesDefaultsKey,
             transparentToolbarDefaultsKey,
             boardSceneBackgroundColorDefaultsKey,
             boardSceneSubstrateColorDefaultsKey,
@@ -584,6 +587,7 @@ final class HorizontalAppearanceSettings: ObservableObject {
         displaysCanvasWarnings = defaults.object(forKey: Self.canvasWarningsDefaultsKey) as? Bool ?? true
         fillsClosedSymbolBackground = defaults.bool(forKey: Self.closedSymbolBackgroundDefaultsKey)
         swapsViewControlsAndUnplacedReferences = Self.loadSwapsViewControlsAndUnplacedReferences(defaults: defaults)
+        hidesRailNames = Self.loadHidesRailNames(defaults: defaults)
         transparentToolbar = Self.loadTransparentToolbar(defaults: defaults)
         boardSceneBackgroundColor = Self.loadBoardSceneBackgroundColor(defaults: defaults)
         boardSceneSubstrateColor = Self.loadBoardSceneSubstrateColor(defaults: defaults)
@@ -646,6 +650,24 @@ final class HorizontalAppearanceSettings: ObservableObject {
 
     var shouldSwapViewControlsAndUnplacedReferences: Bool {
         swapsViewControlsAndUnplacedReferences
+    }
+
+    /// Whether the names beside a canvas rail's buttons wait for the
+    /// pointer to be over the rail; off, they always show.
+    var shouldHideRailNames: Bool {
+        hidesRailNames
+    }
+
+    /// Whether the canvas a pane draws on is a light one, which decides the
+    /// colour of what is written straight onto it.
+    func isCanvasBackgroundLight(for pane: HorizontalPane, colorScheme: ColorScheme) -> Bool {
+        let background: Color = switch pane {
+        case .threeD: boardSceneBackgroundColor
+        case .board: palette(for: .board, colorScheme: colorScheme).background
+        case .schematic, .library, .parts: palette(for: .schematic, colorScheme: colorScheme).background
+        }
+        let components = Self.colorComponents(from: background)
+        return 0.2126 * components.red + 0.7152 * components.green + 0.0722 * components.blue > 0.5
     }
 
     var isToolbarTransparent: Bool {
@@ -799,6 +821,14 @@ final class HorizontalAppearanceSettings: ObservableObject {
         } set: { fills in
             self.fillsClosedSymbolBackground = fills
             self.defaults.set(fills, forKey: Self.closedSymbolBackgroundDefaultsKey)
+        }
+    }
+
+    func hidesRailNamesBinding() -> Binding<Bool> {
+        Binding {
+            self.hidesRailNames
+        } set: { hides in
+            self.setHidesRailNames(hides)
         }
     }
 
@@ -1047,6 +1077,12 @@ final class HorizontalAppearanceSettings: ObservableObject {
         defaults.set(newValue, forKey: Self.netLabelBackgroundDefaultsKey)
     }
 
+    private func setHidesRailNames(_ newValue: Bool) {
+        objectWillChange.send()
+        hidesRailNames = newValue
+        defaults.set(newValue, forKey: Self.hidesRailNamesDefaultsKey)
+    }
+
     private func setSwapsViewControlsAndUnplacedReferences(_ newValue: Bool) {
         objectWillChange.send()
         swapsViewControlsAndUnplacedReferences = newValue
@@ -1210,6 +1246,13 @@ final class HorizontalAppearanceSettings: ObservableObject {
         return defaults.bool(forKey: netLabelBackgroundDefaultsKey)
     }
 
+    private static func loadHidesRailNames(defaults: UserDefaults) -> Bool {
+        guard defaults.object(forKey: hidesRailNamesDefaultsKey) != nil else {
+            return true
+        }
+        return defaults.bool(forKey: hidesRailNamesDefaultsKey)
+    }
+
     private static func loadSwapsViewControlsAndUnplacedReferences(defaults: UserDefaults) -> Bool {
         guard defaults.object(forKey: swapViewControlsAndUnplacedReferencesDefaultsKey) != nil else {
             return false
@@ -1295,6 +1338,7 @@ final class HorizontalAppearanceSettings: ObservableObject {
     private static let canvasWarningsDefaultsKey = "appearance.displaysCanvasWarnings"
     private static let closedSymbolBackgroundDefaultsKey = "appearance.fillClosedSymbolBackground"
     private static let swapViewControlsAndUnplacedReferencesDefaultsKey = "appearance.swapViewControlsAndUnplacedReferences"
+    private static let hidesRailNamesDefaultsKey = "appearance.hidesRailNames"
     private static let transparentToolbarDefaultsKey = "appearance.transparentToolbar"
     private static let boardSceneBackgroundColorDefaultsKey = "appearance.boardScene.backgroundColor"
     private static let boardSceneSubstrateColorDefaultsKey = "appearance.boardScene.substrateColor"

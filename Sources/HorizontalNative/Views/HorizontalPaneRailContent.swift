@@ -216,7 +216,12 @@ struct SelectionToolButton: View {
     }
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Selection tools") {
+        HorizontalRailHelpLabel(
+            title: "Selection tools",
+            subtitle: showsBoardFilter && settings.boardFilter.isFiltering
+                ? "\(settings.tool.title), filtered" : settings.tool.title,
+            isOn: isPopoverPresented
+        ) {
             Button {
                 isPopoverPresented.toggle()
             } label: {
@@ -337,6 +342,13 @@ struct BoardUpdatePlanesToolButton: View {
     /// button out while it is on.
     var updatesAutomatically: Binding<Bool>?
 
+    /// The state under the button's name.
+    private var state: String? {
+        if isUpdating { return "Updating…" }
+        if needsUpdate { return "Out of date" }
+        return nil
+    }
+
     private var title: String {
         if isUpdating { return "Updating plane fills..." }
         if needsUpdate { return "Plane fills are out of date" }
@@ -344,13 +356,15 @@ struct BoardUpdatePlanesToolButton: View {
     }
 
     var body: some View {
-        HorizontalRailHelpLabel(title: title) {
+        HorizontalRailHelpLabel(title: "Update plane fills", keys: ["Q"], subtitle: state) {
             Button(action: action) {
                 if isUpdating {
                     if let progress {
-                        CanvasProgressRing(progress: progress, diameter: 17, showsPercentage: false)
+                        CanvasProgressRing(
+                            progress: progress, diameter: HorizontalRailMetrics.drawnIconSide, showsPercentage: false
+                        )
                     } else {
-                        CanvasIndeterminateRing(diameter: 17)
+                        CanvasIndeterminateRing(diameter: HorizontalRailMetrics.drawnIconSide)
                     }
                 } else {
                     Image(systemName: "square.stack.3d.up.badge.automatic")
@@ -380,6 +394,8 @@ struct RailToolChoice {
     var title: String
     var help: String
     var systemImage: String
+    /// The keys that start it from the canvas.
+    var keys: [String] = []
     var isEnabled = true
     var action: () -> Void
 }
@@ -397,7 +413,7 @@ struct ShiftAlternateToolButton: View {
 
     var body: some View {
         let shown = isShiftDown ? alternate : primary
-        HorizontalRailHelpLabel(title: shown.title) {
+        HorizontalRailHelpLabel(title: shown.title, keys: shown.keys, subtitle: alternateHint) {
             Button(action: run) {
                 Image(systemName: shown.systemImage)
             }
@@ -418,6 +434,16 @@ struct ShiftAlternateToolButton: View {
         .onModifierKeysChanged(mask: .shift, initial: false) { _, keys in
             isShiftDown = keys.contains(.shift)
         }
+        #endif
+    }
+
+    /// Under the first tool's name, the one Shift gives; an iPad has no
+    /// Shift to hold.
+    private var alternateHint: String? {
+        #if os(macOS)
+        isShiftDown ? nil : "⇧ \(alternate.title)"
+        #else
+        nil
         #endif
     }
 
@@ -449,6 +475,7 @@ struct DrawNetToolButton: View {
                 title: "Draw net",
                 help: "Draw net line (N). Hold Shift for a bus ripper",
                 systemImage: "point.topleft.down.curvedto.point.bottomright.up",
+                keys: ["N"],
                 action: onDrawNet
             ),
             alternate: RailToolChoice(
@@ -475,6 +502,7 @@ struct LabelNetToolButton: View {
                 title: "Label net",
                 help: "Place net labels (B). Hold Shift to label a bus",
                 systemImage: "tag",
+                keys: ["B"],
                 isEnabled: canLabelNet,
                 action: onLabelNet
             ),
@@ -497,7 +525,7 @@ struct PlacePowerSymbolToolButton: View {
             Button(action: action) {
                 GroundSymbolShape()
                     .stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                    .frame(width: 19, height: 19)
+                    .frame(width: HorizontalRailMetrics.drawnIconSide, height: HorizontalRailMetrics.drawnIconSide)
                     .accessibilityLabel("Power symbol")
             }
             .help("Place a power symbol (ground, supply)")
@@ -531,7 +559,7 @@ struct DrawTrackToolButton: View {
     var action: () -> Void
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Draw track") {
+        HorizontalRailHelpLabel(title: "Draw track", keys: ["X"]) {
             Button(action: action) {
                 Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
             }
@@ -641,7 +669,7 @@ struct PlacePadToolButton: View {
     var action: () -> Void
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Place pad") {
+        HorizontalRailHelpLabel(title: "Place pad", keys: ["P"]) {
             Button(action: action) {
                 Image(systemName: "circle.grid.2x2")
             }
@@ -654,8 +682,8 @@ struct PlaceShapeToolButtonGroup: View {
     var action: (HorizontalPadstackShapeForm) -> Void
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Place shape") {
-            Menu {
+        HorizontalRailHelpLabel(title: "Place shape", opensMenu: true) {
+            HorizontalRailMenu {
                 ForEach(HorizontalPadstackShapeForm.allCases, id: \.self) { form in
                     Button(form.displayName) {
                         action(form)
@@ -673,8 +701,8 @@ struct PlaceHoleToolButtonGroup: View {
     var action: (HorizontalHoleShape) -> Void
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Place hole") {
-            Menu {
+        HorizontalRailHelpLabel(title: "Place hole", opensMenu: true) {
+            HorizontalRailMenu {
                 Button("Round") {
                     action(.round)
                 }
@@ -693,7 +721,7 @@ struct PlacePinToolButton: View {
     var action: () -> Void
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Place pin") {
+        HorizontalRailHelpLabel(title: "Place pin", keys: ["P"]) {
             Button(action: action) {
                 Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
             }
@@ -749,7 +777,7 @@ struct BoardStackupToolButton: View {
     @State private var isPopoverPresented = false
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Board stackup") {
+        HorizontalRailHelpLabel(title: "Board stackup", isOn: isPopoverPresented) {
             Button {
                 isPopoverPresented.toggle()
             } label: {
@@ -1479,7 +1507,7 @@ struct DrawingToolButtonGroup: View {
     var onSelect: (HorizontalDrawingPrimitive) -> Void
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: HorizontalRailMetrics.spacing) {
             ForEach(primitives) { primitive in
                 HorizontalRailHelpLabel(title: "Draw \(primitive.title.lowercased())") {
                     Button {
@@ -1537,7 +1565,7 @@ struct DrawingPrimitiveIcon: View {
                 style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
             )
         }
-        .frame(width: 19, height: 19)
+        .frame(width: HorizontalRailMetrics.drawnIconSide, height: HorizontalRailMetrics.drawnIconSide)
         .accessibilityLabel(primitive.title)
     }
 }
@@ -1548,7 +1576,7 @@ struct NetClassToolButton: View {
     @State private var isPopoverPresented = false
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Schematic net classes") {
+        HorizontalRailHelpLabel(title: "Schematic net classes", isOn: isPopoverPresented) {
             Button {
                 isPopoverPresented.toggle()
             } label: {
@@ -2203,7 +2231,7 @@ struct ThreeDViewPresetRailButtons: View {
     @Binding var cameraState: HorizontalSceneCameraState?
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: HorizontalRailMetrics.spacing) {
             ForEach(HorizontalBoard3DViewPreset.allCases) { preset in
                 HorizontalRailHelpLabel(title: preset.title) {
                     Button {
@@ -2235,7 +2263,7 @@ struct ThreeDViewControlsButton: View {
     @State private var isControlsPresented = false
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "3D Board controls") {
+        HorizontalRailHelpLabel(title: "3D Board controls", isOn: isControlsPresented) {
             Button {
                 isControlsPresented.toggle()
             } label: {
@@ -2464,8 +2492,8 @@ struct PlaceBlockToolButton: View {
     var onNewBlock: () -> Void
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Place block") {
-            Menu {
+        HorizontalRailHelpLabel(title: "Place block", opensMenu: true) {
+            HorizontalRailMenu {
                 ForEach(choices) { choice in
                     Button(choice.name) { onPlace(choice.id) }
                         .disabled(!choice.isEnabled)
@@ -2477,7 +2505,6 @@ struct PlaceBlockToolButton: View {
             } label: {
                 Image(systemName: "cube")
             }
-            .menuIndicator(.hidden)
             .help("Place an instance of a block on this sheet")
         }
     }

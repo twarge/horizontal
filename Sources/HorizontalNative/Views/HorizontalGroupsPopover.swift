@@ -15,7 +15,7 @@ struct GroupsToolButton: View {
     @State private var isPresented = false
 
     var body: some View {
-        HorizontalRailHelpLabel(title: "Groups and tags") {
+        HorizontalRailHelpLabel(title: "Groups and tags", isOn: isPresented) {
             Button {
                 isPresented.toggle()
             } label: {
