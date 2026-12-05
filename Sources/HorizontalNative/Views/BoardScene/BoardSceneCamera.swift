@@ -161,13 +161,31 @@ struct BoardSceneOrbitCamera: Equatable {
         simd_length(position - target)
     }
 
+    /// How near straight down or straight up a turn may bring the camera,
+    /// in radians: at the pole itself the scene's up says nothing of which
+    /// way the view is turned, and a drag let through would roll the board
+    /// over.
+    static let poleMargin: Float = 1e-3
+
     /// Turns the camera about its target: across about the scene's up,
     /// up and down about its own right. `dx` and `dy` are points dragged,
-    /// y down, and the board follows the drag.
+    /// y down, and the board follows the drag. The camera stops just short
+    /// of looking straight down or up rather than going over the top; one
+    /// already upside down, or put at the pole by a preset, is left as it is
+    /// and turned from there.
     mutating func orbit(dx: Float, dy: Float) {
         let yaw = simd_quatf(angle: -dx * Self.orbitRate, axis: SIMD3(0, 1, 0))
         let right = BoardSceneCameraMath.right(of: matrix)
-        let pitch = simd_quatf(angle: -dy * Self.orbitRate, axis: right)
+        var pitchAngle = -dy * Self.orbitRate
+        if BoardSceneCameraMath.up(of: matrix).y >= -1e-4 {
+            // An upright camera's elevation falls by the angle it pitches.
+            let back = -BoardSceneCameraMath.forward(of: matrix)
+            let elevation = atan2(back.y, hypot(back.x, back.z))
+            let limit = Float.pi / 2 - Self.poleMargin
+            let wanted = elevation - pitchAngle
+            pitchAngle = elevation - min(max(wanted, min(-limit, elevation)), max(limit, elevation))
+        }
+        let pitch = simd_quatf(angle: pitchAngle, axis: right)
         let rotation = yaw * pitch
         let offset = rotation.act(position - target)
         var rotated = simd_float4x4(rotation) * matrix
@@ -204,6 +222,29 @@ struct BoardSceneOrbitCamera: Equatable {
             return
         }
         matrix.columns.3 = SIMD4(target + offset / length * newLength, 1)
+    }
+
+    /// Zooms as `zoom(magnification:)` does, about a point of the view
+    /// rather than its middle: what lies under `point` on the plane through
+    /// the target that faces the camera stays under it, so a detail can be
+    /// zoomed into without first panning it to the centre. `point` runs from
+    /// -1 to 1 on both axes, y up; `aspect` is the view's width over its
+    /// height.
+    mutating func zoom(magnification: Float, about point: SIMD2<Float>, aspect: Float) {
+        // The plane's visible half-height: zooming scales exactly this.
+        func reach() -> Float {
+            orthographicScale.map { Float($0) } ?? distance * tan(BoardSceneCameraMath.fieldOfView * .pi / 360)
+        }
+        let before = reach()
+        let offset = BoardSceneCameraMath.right(of: matrix) * (point.x * before * aspect)
+            + BoardSceneCameraMath.up(of: matrix) * (point.y * before)
+        zoom(magnification: magnification)
+        guard before > 0 else {
+            return
+        }
+        let move = offset * (1 - reach() / before)
+        matrix.columns.3 += SIMD4(move, 0)
+        target += move
     }
 }
 

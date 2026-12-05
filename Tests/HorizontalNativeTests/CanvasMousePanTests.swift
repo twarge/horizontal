@@ -58,12 +58,15 @@ final class CanvasMousePanTests: XCTestCase {
     }
 
     func testAShiftDragPansThe3DViewWhereAPlainDragOrbits() {
-        XCTAssertFalse(BoardSceneRenderView.leftDragPans([]))
-        XCTAssertTrue(BoardSceneRenderView.leftDragPans(.shift))
-        XCTAssertTrue(BoardSceneRenderView.leftDragPans(.option), "as it always has")
-        XCTAssertTrue(BoardSceneRenderView.leftDragPans([.option, .shift]))
-        XCTAssertFalse(BoardSceneRenderView.leftDragPans([.shift, .command]), "Shift with another key isn't the pan")
-        XCTAssertFalse(BoardSceneRenderView.leftDragPans(.command))
+        func drag(_ modifiers: HorizontalCanvasInputModifiers) -> BoardSceneDrag {
+            BoardSceneGestures.drag(button: .primary, modifiers: modifiers)
+        }
+        XCTAssertEqual(drag([]), .orbit)
+        XCTAssertEqual(drag(.shift), .pan)
+        XCTAssertEqual(drag(.option), .pan, "as it always has")
+        XCTAssertEqual(drag([.option, .shift]), .pan)
+        XCTAssertEqual(drag([.shift, .command]), .orbit, "Shift with another key isn't the pan")
+        XCTAssertEqual(drag(.command), .orbit)
     }
 
     func testAMiddleButtonDragPansTheCanvasItBeganOn() throws {

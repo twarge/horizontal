@@ -521,6 +521,16 @@ final class BoardSceneCameraRig {
         updateCamera()
     }
 
+    /// Zooms about a point of a view `size` big, which stays where it is:
+    /// the point in that view's coordinates with y down.
+    func zoom(magnification: Float, at point: CGPoint, in size: CGSize) {
+        let width = max(Float(size.width), 1)
+        let height = max(Float(size.height), 1)
+        let normalized = SIMD2(Float(point.x) / width * 2 - 1, 1 - Float(point.y) / height * 2)
+        orbit.zoom(magnification: magnification, about: normalized, aspect: width / height)
+        updateCamera()
+    }
+
     /// The camera's ray through a point of a view `size` big, the point in
     /// that view's coordinates with y down.
     func ray(through point: CGPoint, in size: CGSize) -> (origin: SIMD3<Float>, direction: SIMD3<Float>) {
@@ -747,11 +757,7 @@ final class BoardSceneRenderView: NSView {
     /// space or the board) and whether shift or command was down.
     var onPick: ((String?, Bool) -> Void)?
 
-    private enum Drag {
-        case orbit
-        case pan
-    }
-    private var drag: Drag?
+    private var drag: BoardSceneDrag?
     private var clickStart: NSPoint?
     private var lastDragPoint: NSPoint?
     private var requestedBackgroundColor: Color = HorizontalDefaultTheme.background
@@ -941,28 +947,21 @@ final class BoardSceneRenderView: NSView {
         return nil
     }
 
-    /// A scroll or a pinch over the view: a trackpad's two-finger scroll
-    /// pans, a mouse wheel and a pinch zoom.
+    /// A scroll or a pinch over the view, as `BoardSceneGestures` reads it:
+    /// a trackpad's two fingers turn the camera and pan it with Shift held,
+    /// a mouse wheel and a pinch zoom about the pointer.
     private func apply(_ event: NSEvent) {
-        if event.type == .magnify {
-            guard event.magnification != 0 else {
-                return
-            }
-            rig.zoom(magnification: Float(event.magnification))
-            scheduleCameraStateReport()
+        let move = event.type == .magnify
+            ? BoardSceneGestures.pinch(magnification: event.magnification)
+            : BoardSceneGestures.scroll(
+                dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
+                precise: event.hasPreciseScrollingDeltas,
+                modifiers: HorizontalCanvasInputModifiers(event.modifierFlags)
+            )
+        guard let move else {
             return
         }
-
-        let deltaX = event.scrollingDeltaX
-        let deltaY = event.scrollingDeltaY
-        guard deltaX != 0 || deltaY != 0 else {
-            return
-        }
-        if event.hasPreciseScrollingDeltas {
-            rig.pan(dx: Float(deltaX), dy: Float(deltaY))
-        } else {
-            rig.zoom(magnification: Float(deltaY * 0.01))
-        }
+        rig.apply(move, at: viewPoint(event), in: bounds.size)
         scheduleCameraStateReport()
     }
 
@@ -988,7 +987,7 @@ final class BoardSceneRenderView: NSView {
         return isFlipped ? point : NSPoint(x: point.x, y: bounds.height - point.y)
     }
 
-    private func beginDrag(_ mode: Drag, with event: NSEvent) {
+    private func beginDrag(_ mode: BoardSceneDrag, with event: NSEvent) {
         drag = mode
         let point = viewPoint(event)
         lastDragPoint = point
@@ -1033,30 +1032,21 @@ final class BoardSceneRenderView: NSView {
         guard !ignoresSceneMouseEvents else {
             return
         }
-        beginDrag(Self.leftDragPans(event.modifierFlags) ? .pan : .orbit, with: event)
-    }
-
-    /// Whether a left-button drag begun with `flags` held pans the camera
-    /// where it would otherwise orbit: Option, as it always has, or Shift
-    /// alone, as on the flat canvases (`HorizontalCanvasInputCore.dragPans`).
-    /// A Shift-click that doesn't drag still extends the selection.
-    static func leftDragPans(_ flags: NSEvent.ModifierFlags) -> Bool {
-        flags.contains(.option) || HorizontalCanvasInputCore.dragPans(modifiers: HorizontalCanvasInputModifiers(
-            command: flags.contains(.command), option: false, control: flags.contains(.control), shift: flags.contains(.shift)))
+        beginDrag(BoardSceneGestures.drag(button: .primary, modifiers: HorizontalCanvasInputModifiers(event.modifierFlags)), with: event)
     }
 
     override func rightMouseDown(with event: NSEvent) {
         guard !ignoresSceneMouseEvents else {
             return
         }
-        beginDrag(.pan, with: event)
+        beginDrag(BoardSceneGestures.drag(button: .secondary, modifiers: HorizontalCanvasInputModifiers(event.modifierFlags)), with: event)
     }
 
     override func otherMouseDown(with event: NSEvent) {
         guard !ignoresSceneMouseEvents else {
             return
         }
-        beginDrag(.pan, with: event)
+        beginDrag(BoardSceneGestures.drag(button: .middle, modifiers: HorizontalCanvasInputModifiers(event.modifierFlags)), with: event)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -1142,7 +1132,9 @@ extension BoardSceneHostView: UIViewRepresentable {
 
 /// The iPad's 3D view, drawn by `BoardSceneRenderSurface` when something
 /// changes: one finger turns the camera about what it looks at, two pan, a
-/// pinch zooms, and a tap picks a part.
+/// pinch zooms about its middle, and a tap picks a part. A trackpad's two
+/// fingers do what they do on a Mac (`BoardSceneGestures`): they turn the
+/// camera, and pan it with Shift held.
 final class BoardSceneTouchRenderView: UIView {
     override class var layerClass: AnyClass {
         CAMetalLayer.self
@@ -1162,6 +1154,7 @@ final class BoardSceneTouchRenderView: UIView {
     var onPick: ((String?, Bool) -> Void)?
     private var lastOrbitTranslation = CGPoint.zero
     private var lastPanTranslation = CGPoint.zero
+    private var lastScrollTranslation = CGPoint.zero
     private let twoFingerGestures = TwoFingerGestures()
 
     override init(frame frameRect: CGRect) {
@@ -1199,6 +1192,13 @@ final class BoardSceneTouchRenderView: UIView {
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
         pinch.delegate = twoFingerGestures
         addGestureRecognizer(pinch)
+        #if !os(visionOS)
+        // A trackpad's two-finger scroll, which no touch recognizer hears.
+        let scroll = UIPanGestureRecognizer(target: self, action: #selector(handleScroll(_:)))
+        scroll.allowedScrollTypesMask = .continuous
+        scroll.allowedTouchTypes = []
+        addGestureRecognizer(scroll)
+        #endif
     }
 
     func show(_ scene: BoardSceneEntities) {
@@ -1272,9 +1272,29 @@ final class BoardSceneTouchRenderView: UIView {
         }
     }
 
+    @objc private func handleScroll(_ recognizer: UIPanGestureRecognizer) {
+        let translation = recognizer.translation(in: self)
+        if recognizer.state == .began {
+            lastScrollTranslation = .zero
+        }
+        let move = BoardSceneGestures.scroll(
+            dx: translation.x - lastScrollTranslation.x, dy: translation.y - lastScrollTranslation.y,
+            precise: true, modifiers: HorizontalCanvasInputModifiers(recognizer.modifierFlags)
+        )
+        lastScrollTranslation = translation
+        if let move {
+            rig.apply(move, at: recognizer.location(in: self), in: bounds.size)
+        }
+        if recognizer.state == .ended || recognizer.state == .cancelled {
+            onCameraStateChange?(rig.state)
+        }
+    }
+
     @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
         if recognizer.state == .changed, recognizer.scale > 0 {
-            rig.zoom(magnification: Float(log(recognizer.scale)))
+            if let move = BoardSceneGestures.pinch(magnification: log(recognizer.scale)) {
+                rig.apply(move, at: recognizer.location(in: self), in: bounds.size)
+            }
             recognizer.scale = 1
         }
         if recognizer.state == .ended || recognizer.state == .cancelled {
