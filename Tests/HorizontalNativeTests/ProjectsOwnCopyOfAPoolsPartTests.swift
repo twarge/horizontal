@@ -209,10 +209,19 @@ final class ProjectsOwnCopyOfAPoolsPartTests: XCTestCase {
         try edit(stock.appendingPathComponent("parts/mcu.json")) { $0["description"] = [false, "A better microcontroller"] }
         XCTAssertEqual(try row(files: taken).status, .updateAvailable, "Stock's change reaches the project as an update")
 
-        // Cached from the pool, it is the pool's to update, not to copy again.
-        XCTAssertThrowsError(try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: taken, projectPoolURL: projectPool, into: stock)) {
-            XCTAssertTrue(HorizontalCanvasProjectEdit.message(for: $0).contains("already"), HorizontalCanvasProjectEdit.message(for: $0))
-        }
+        // Cached from the pool, it is the pool's to update: a copy offered
+        // again finds nothing to write, and doesn't put the project's older
+        // part over Stock's newer one.
+        let review = try HorizontalPoolCacheUpdater.review(poolURL: projectPool, files: taken, sourcePools: [stock],
+                                                           references: ["part-mcu": ["U1"]])
+        XCTAssertEqual(Array(review.newerInPool.keys), ["parts/cache/part-mcu.json"])
+        let again = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: taken, projectPoolURL: projectPool, into: stock,
+                                                      newerInPool: review.newerInPool)
+        XCTAssertTrue(again.isUpToDate)
+        XCTAssertFalse(again.changesProject)
+        XCTAssertEqual(again.title, "Stock has MCU-1 already")
+        XCTAssertEqual(again.rows.map(\.state), Array(repeating: .unchanged, count: 6))
+        XCTAssertEqual(again.existing.first, HorizontalPoolCopyItem(kind: "Part", name: "MCU-1", note: "newer than the project’s; not replaced"))
     }
 
     /// Edited in the project since, the part is not the pool's any more:
@@ -224,11 +233,44 @@ final class ProjectsOwnCopyOfAPoolsPartTests: XCTestCase {
         XCTAssertEqual(mcu.sourcePool, "Stock")
         XCTAssertEqual(mcu.message, "Stock has this part too, with other contents than the project’s own copy.")
 
-        XCTAssertThrowsError(try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: try files(in: projectPool),
-                                                               projectPoolURL: projectPool, into: stock)) {
-            let message = HorizontalCanvasProjectEdit.message(for: $0)
-            XCTAssertTrue(message.contains("same uuid") && message.contains("parts/mcu.json"), message)
-        }
+        // A copy to the pool is the way to make them agree: its dialog
+        // lists the part as replaced there, and the rest as there already.
+        let copy = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: try files(in: projectPool),
+                                                     projectPoolURL: projectPool, into: stock)
+        XCTAssertEqual(copy.title, "Copy MCU-1 to Stock?")
+        XCTAssertEqual(copy.poolFiles.map(\.path), [])
+        XCTAssertEqual(copy.updated, [HorizontalPoolCopyItem(kind: "Part", name: "MCU-1")])
+        XCTAssertEqual(copy.rows.map { "\(HorizontalPoolCopySheet.title($0.state)) \($0.item.kind)" },
+                       ["Update Part", "In pool Entity", "In pool Unit", "In pool Symbol", "In pool Package", "In pool Padstack"])
+        XCTAssertTrue(copy.summary.hasPrefix("Replaces in Stock:\n• Part: MCU-1"), copy.summary)
+        XCTAssertTrue(copy.changesProject)
+
+        // Stock changing meanwhile stops the copy with nothing written.
+        let stockPart = stock.appendingPathComponent("parts/mcu.json")
+        let before = try Data(contentsOf: stockPart)
+        try edit(stockPart) { $0["datasheet"] = [false, "https://example.com"] }
+        XCTAssertThrowsError(try HorizontalPoolPartCopier.writePoolFiles(copy))
+        try before.write(to: stockPart)
+        HorizontalPoolLibrary.invalidateCache()
+
+        try HorizontalPoolPartCopier.writePoolFiles(copy)
+        XCTAssertEqual((try JSONHelper.loadDictionary(from: stockPart)["value"] as? [Any])?.last as? String, "edited here")
+        var archive = try HorizontalProjectArchive.snapshot(from: root.appendingPathComponent("project"))
+        try HorizontalPoolPartCopier.track(copy, in: &archive, poolDirectory: "pool", projectPoolURL: projectPool)
+        let current = try row(files: HorizontalPoolCacheUpdater.files(in: archive, poolDirectory: "pool"))
+        XCTAssertEqual(current.status, .current, current.message)
+        XCTAssertEqual(current.sourcePool, "Stock")
+    }
+
+    /// A package edited here goes over the pool's with its own padstack.
+    func testAPackageThatDiffersIsReplacedWithItsPadstacks() throws {
+        try edit(projectPool.appendingPathComponent("packages/lqfp/padstacks/pad.json")) { $0["name"] = "Pad 2, wider" }
+        let copy = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: try files(in: projectPool),
+                                                     projectPoolURL: projectPool, into: stock)
+        XCTAssertEqual(copy.updated, [HorizontalPoolCopyItem(kind: "Package", name: "LQFP", note: "with 1 padstack")])
+        XCTAssertEqual(copy.poolFiles.map(\.path), [])
+        try HorizontalPoolPartCopier.writePoolFiles(copy)
+        XCTAssertEqual(try JSONHelper.loadDictionary(from: stock.appendingPathComponent("packages/lqfp/padstacks/pad.json")).string("name"), "Pad 2, wider")
     }
 
     /// A package the pool lacks goes into it as before, with the part

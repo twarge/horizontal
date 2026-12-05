@@ -1158,20 +1158,16 @@ struct ProjectWorkspaceView: View {
             .alert("Library Review", isPresented: Binding(get: { partLibrary.error != nil }, set: { if !$0 { partLibrary.error = nil } })) {
                 Button("OK") { partLibrary.error = nil }
             } message: { Text(partLibrary.error ?? "") }
-            .alert(pendingPoolCopy?.title ?? "",
-                   isPresented: Binding(get: { pendingPoolCopy != nil }, set: { if !$0 { pendingPoolCopy = nil } }),
-                   presenting: pendingPoolCopy) { copy in
-                Button(copy.confirmLabel) { commitPoolCopy(copy) }
-                Button("Cancel", role: .cancel) {}
-            } message: { copy in
-                Text(copy.summary)
+            .sheet(item: $pendingPoolCopy) { copy in
+                HorizontalPoolCopySheet(copy: copy) { commitPoolCopy(copy) }
             }
     }
 
-    /// The attached pools a part can go to, for one no attached pool has.
+    /// The attached pools a part of the project's can go to: any of them,
+    /// whether or not it has the part, since the copy's dialog says what
+    /// each would get.
     private func poolCopyTargets(forPart partID: String) -> [HorizontalPoolCopyTarget] {
-        guard !isReadOnly, let directory = project.poolDirectory,
-              partLibrary.review?.parts.first(where: { $0.id.caseInsensitiveCompare(partID) == .orderedSame })?.isInNoAttachedPool == true else {
+        guard !isReadOnly, let directory = project.poolDirectory else {
             return []
         }
         return HorizontalPoolPartCopier.targets(forProjectPool: project.baseURL.appendingPathComponent(directory))
@@ -1183,7 +1179,8 @@ struct ProjectWorkspaceView: View {
         do {
             pendingPoolCopy = try HorizontalPoolPartCopier.plan(
                 partID: partID, projectFiles: HorizontalPoolCacheUpdater.files(in: document.archive, poolDirectory: directory),
-                projectPoolURL: project.baseURL.appendingPathComponent(directory), into: target)
+                projectPoolURL: project.baseURL.appendingPathComponent(directory), into: target,
+                newerInPool: partLibrary.review?.newerInPool ?? [:])
         } catch {
             partLibrary.error = HorizontalCanvasProjectEdit.message(for: error)
         }
@@ -1195,6 +1192,12 @@ struct ProjectWorkspaceView: View {
         guard !isReadOnly, let directory = project.poolDirectory else { return }
         do {
             try HorizontalPoolPartCopier.writePoolFiles(copy)
+            // A part the project takes from another pool stays that pool's:
+            // only the target was written, and the project is as it was.
+            guard copy.changesProject else {
+                partLibrary.recheck()
+                return
+            }
             var archive = document.archive
             try HorizontalPoolPartCopier.track(copy, in: &archive, poolDirectory: directory,
                                                projectPoolURL: project.baseURL.appendingPathComponent(directory))
@@ -6124,7 +6127,7 @@ struct ProjectWorkspaceView: View {
                 replacePartsFromLibrary(item, replacement)
             },
             copyTargets: { item in
-                // A part of this project's pool, which no attached pool has.
+                // A part of this project's pool.
                 guard let directory = project.poolDirectory,
                       HorizontalPoolLibrary.canonicalURL(item.poolURL) == HorizontalPoolLibrary.canonicalURL(project.baseURL.appendingPathComponent(directory)) else {
                     return []

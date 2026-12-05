@@ -349,10 +349,11 @@ final class HorizontalPoolCacheImporterTests: XCTestCase {
         XCTAssertEqual(row.statusTitle, "Not in an attached pool")
         XCTAssertTrue(row.isInNoAttachedPool)
         XCTAssertEqual(review.notInAttachedPoolInUse.map(\.id), ["part-1"])
-        XCTAssertEqual(HorizontalPartLibraryMonitor.noticeText(for: review), "1 part isn't in any attached pool (R1, R2)")
-        XCTAssertNotEqual(HorizontalPartLibraryMonitor.noticeSignature(for: review),
-                          HorizontalPartLibraryMonitor.noticeSignature(for: try cachedReview(references: used)),
-                          "a dismissed notice comes back when what it is about changes")
+        // The Parts pane says so on its row; the info bar never does.
+        XCTAssertEqual(HorizontalPartLibraryMonitor.noticeText(for: review), "")
+        XCTAssertEqual(HorizontalPartLibraryMonitor.noticeSignature(for: review), "")
+        XCTAssertNotEqual(HorizontalPartLibraryMonitor.noticeSignature(for: try cachedReview(references: used)), "",
+                          "a part out of date is still what the bar is about")
 
         // A pool that has the part but can't update it is a different trouble.
         try FileManager.default.removeItem(at: poolURL.appendingPathComponent("units/passive/resistor.json"))
@@ -436,10 +437,22 @@ final class HorizontalPoolCacheImporterTests: XCTestCase {
         XCTAssertEqual(made.sourcePool, "Mine")
         XCTAssertEqual(made.sourcePoolURLs.map(\.path), [HorizontalPoolLibrary.canonicalURL(mine).path])
         XCTAssertEqual(review.parts.first { $0.id == "part-1" }?.sourcePool, "Stock")
-        XCTAssertThrowsError(try HorizontalPoolPartCopier.plan(partID: "part-new", projectFiles: HorizontalPoolCacheUpdater.files(in: archive, poolDirectory: "pool"),
-                                                               projectPoolURL: projectPoolURL, into: mine)) {
-            XCTAssertTrue(HorizontalCanvasProjectEdit.message(for: $0).contains("already"), HorizontalCanvasProjectEdit.message(for: $0))
-        }
+        // Offered again, the copy finds Mine has it all and changes nothing.
+        let again = try HorizontalPoolPartCopier.plan(partID: "part-new", projectFiles: HorizontalPoolCacheUpdater.files(in: archive, poolDirectory: "pool"),
+                                                      projectPoolURL: projectPoolURL, into: mine)
+        XCTAssertTrue(again.isUpToDate, again.summary)
+        XCTAssertEqual(again.recached, [])
+
+        // A part the project takes from Stock can go to Mine as well, and
+        // stays Stock's for the project.
+        try FileManager.default.removeItem(at: mine.appendingPathComponent("parts/NEW-1.json"))
+        HorizontalPoolLibrary.invalidateCache()
+        let fromStock = try HorizontalPoolPartCopier.plan(partID: "part-1", projectFiles: try cachedFiles(), projectPoolURL: projectPoolURL, into: mine)
+        XCTAssertFalse(fromStock.changesProject)
+        // The part and the base it derives from.
+        XCTAssertEqual(fromStock.copied.map(\.kind), ["Part", "Part"])
+        XCTAssertEqual(fromStock.existing.map(\.kind), ["Entity", "Unit", "Symbol", "Package", "Padstack"])
+        XCTAssertTrue(fromStock.footnote.hasPrefix("The project goes on taking the part from the pool it came from."), fromStock.footnote)
     }
 
     func testAPoolThatIncludesThePartsSourcesGetsThePartAlone() throws {
@@ -458,7 +471,8 @@ final class HorizontalPoolCacheImporterTests: XCTestCase {
         ])
         XCTAssertTrue(copy.summary.contains("Already in Mine, not copied:\n• Entity: Resistor (in Stock)"), copy.summary)
 
-        // A project-local item the pool has under its uuid, differently, stops it.
+        // A project-local item the pool has under its uuid, differently, is
+        // replaced there by the project's.
         var entity = try JSONHelper.loadDictionary(from: projectPoolURL.appendingPathComponent("entities/cache/ent-1.json"))
         entity["uuid"] = "ent-x"
         try write(entity, to: "project/pool/entities/local.json")
@@ -467,9 +481,10 @@ final class HorizontalPoolCacheImporterTests: XCTestCase {
         var part = try JSONHelper.loadDictionary(from: projectPoolURL.appendingPathComponent("parts/cache/part-new.json"))
         part["entity"] = "ent-x"
         try write(part, to: "project/pool/parts/cache/part-new.json")
-        XCTAssertThrowsError(try HorizontalPoolPartCopier.plan(partID: "part-new", projectFiles: try cachedFiles(), projectPoolURL: projectPoolURL, into: mine)) {
-            XCTAssertTrue(HorizontalCanvasProjectEdit.message(for: $0).contains("same uuid"), HorizontalCanvasProjectEdit.message(for: $0))
-        }
+        let replacing = try HorizontalPoolPartCopier.plan(partID: "part-new", projectFiles: try cachedFiles(), projectPoolURL: projectPoolURL, into: mine)
+        XCTAssertEqual(replacing.updated, [HorizontalPoolCopyItem(kind: "Entity", name: "Resistor")])
+        XCTAssertEqual(replacing.updates.map(\.url.lastPathComponent), ["theirs.json"])
+        XCTAssertEqual(replacing.copied.map(\.kind), ["Part"])
     }
 
     /// An edit of one of the project pool's files, saved as its editor saves it.
@@ -489,6 +504,22 @@ final class HorizontalPoolCacheImporterTests: XCTestCase {
         try HorizontalPoolEditCopier.track(copy, in: &archive, poolDirectory: "pool")
         try HorizontalPoolEditCopier.writePoolFiles(copy)
         return archive
+    }
+
+    /// Copy to Pool, to the pool a part came from, takes an edit made here
+    /// there too: the symbol is replaced, and the part reads as current.
+    func testCopyingAnEditedPartToItsOwnPoolReplacesWhatWasEdited() throws {
+        try importFixture()
+        XCTAssertTrue(HorizontalPoolRegistryStore.addPool(at: poolURL))
+        try editProjectCopy("symbols/cache/sym-1.json") { $0["name"] = "Resistor, redrawn here" }
+        let copy = try HorizontalPoolPartCopier.plan(partID: "part-1", projectFiles: try cachedFiles(), projectPoolURL: projectPoolURL, into: poolURL)
+        XCTAssertEqual(copy.updated, [HorizontalPoolCopyItem(kind: "Symbol", name: "Resistor, redrawn here")])
+        XCTAssertEqual(copy.copied, [])
+        XCTAssertFalse(copy.changesProject)
+        try HorizontalPoolPartCopier.writePoolFiles(copy)
+        XCTAssertEqual(try stockName("symbols/passive/resistor.json"), "Resistor, redrawn here")
+        let row = try XCTUnwrap(try cachedReview(references: ["part-1": ["R1"]]).parts.first)
+        XCTAssertEqual(row.status, .current, row.message)
     }
 
     func testAnEditMadeInTheProjectIsOfferedToItsPoolAndCopiesThere() throws {

@@ -18,9 +18,19 @@ struct HorizontalPoolCopyItem: Hashable {
     var note: String = ""
 }
 
-/// A part of the project's pool that no attached pool has, and what copying
-/// it into one takes: the files to write there, and the project's copies the
-/// pool then supplies.
+/// What a copy does with one item, as the copy's dialog marks its row.
+enum HorizontalPoolCopyState: Hashable {
+    /// The pool has no such item: it is written there.
+    case new
+    /// The pool has another version: the project's replaces it.
+    case update
+    /// The pool has it already, or is left as it is.
+    case unchanged
+}
+
+/// A part of the project's pool, and what copying it into an attached pool
+/// takes: the files to write there, those of the pool's it replaces, and the
+/// project's copies the pool then supplies.
 struct HorizontalPoolPartCopy: Identifiable {
     var id: String { partID + "|" + target.path }
     var partID: String
@@ -35,6 +45,16 @@ struct HorizontalPoolPartCopy: Identifiable {
     var recached: Set<String>
     /// What goes into the pool, item by item, part first.
     var copied: [HorizontalPoolCopyItem]
+    /// The pool's own files the project's version goes over: an item the
+    /// pool has under the same uuid with other contents. The copy stops if
+    /// one is no longer what the plan found.
+    var updates: [HorizontalPoolEditFile] = []
+    /// What those files are, item by item.
+    var updated: [HorizontalPoolCopyItem] = []
+    /// The project takes the part from the pool afterwards. Not for a part
+    /// it already keeps up to date from an attached pool, which stays that
+    /// pool's: the copy then only writes the target.
+    var changesProject = true
     /// What the part needs that the pool, or a pool it includes, has
     /// already. One with other contents under the same uuid says so: the
     /// project keeps its own, and the parts review shows the difference.
@@ -43,11 +63,22 @@ struct HorizontalPoolPartCopy: Identifiable {
     /// The pool has the part and all it needs already, as the project has
     /// them: nothing goes into the pool, and the project only takes the
     /// pool's copy in place of its own.
-    var copiesNothing: Bool { poolFiles.isEmpty }
+    var copiesNothing: Bool { poolFiles.isEmpty && updates.isEmpty }
+
+    /// Nothing to do at all: the pool has everything as the project has it,
+    /// and the project already takes the part from a pool.
+    var isUpToDate: Bool { copiesNothing && !changesProject }
+
+    /// Every item, as the dialog lists them: what is copied, what is
+    /// replaced, then what the pool has already.
+    var rows: [(state: HorizontalPoolCopyState, item: HorizontalPoolCopyItem)] {
+        copied.map { (.new, $0) } + updated.map { (.update, $0) } + existing.map { (.unchanged, $0) }
+    }
 
     /// The confirmation's title, its button, and the edit's name for Undo.
     var title: String {
-        copiesNothing ? "Use \(targetName)’s copy of \(partName)?" : "Copy \(partName) to \(targetName)?"
+        if isUpToDate { return "\(targetName) has \(partName) already" }
+        return copiesNothing ? "Use \(targetName)’s copy of \(partName)?" : "Copy \(partName) to \(targetName)?"
     }
     var confirmLabel: String { copiesNothing ? "Use Pool’s Copy" : "Copy" }
     var actionName: String { copiesNothing ? "Use \(targetName)’s Copy" : "Copy to \(targetName)" }
@@ -59,17 +90,36 @@ struct HorizontalPoolPartCopy: Identifiable {
             items.map { "• \($0.kind): \($0.name)" + ($0.note.isEmpty ? "" : " (\($0.note))") }.joined(separator: "\n")
         }
         guard !copiesNothing else {
-            return ["\(targetName) has the part already, and what it needs:\n" + list(existing),
-                    "Nothing is written to \(targetName). The project’s own copies give way to the pool’s, "
-                        + "and the project then keeps the part up to date from there."].joined(separator: "\n\n")
+            return ["\(targetName) has the part already, and what it needs:\n" + list(existing), footnote].joined(separator: "\n\n")
         }
-        var sections = ["Copies into \(targetName):\n" + list(copied)]
+        var sections = [String]()
+        if !copied.isEmpty {
+            sections.append("Copies into \(targetName):\n" + list(copied))
+        }
+        if !updated.isEmpty {
+            sections.append("Replaces in \(targetName):\n" + list(updated))
+        }
         if !existing.isEmpty {
             sections.append("Already in \(targetName), not copied:\n" + list(existing))
         }
-        sections.append("The project then keeps the part up to date from \(targetName). Undo takes back the project's change, "
-            + "not the \(poolFiles.count) file\(poolFiles.count == 1 ? "" : "s") written to \((target.path as NSString).abbreviatingWithTildeInPath).")
+        sections.append(footnote)
         return sections.joined(separator: "\n\n")
+    }
+
+    /// What the project does after, and what Undo doesn't take back.
+    var footnote: String {
+        if isUpToDate {
+            return "Nothing needs copying to \(targetName)."
+        }
+        guard !copiesNothing else {
+            return "Nothing is written to \(targetName). The project’s own copies give way to the pool’s, "
+                + "and the project then keeps the part up to date from there."
+        }
+        let count = poolFiles.count + updates.count
+        let written = "the \(count) file\(count == 1 ? "" : "s") written to \((target.path as NSString).abbreviatingWithTildeInPath)"
+        return changesProject
+            ? "The project then keeps the part up to date from \(targetName). Undo takes back the project's change, not \(written)."
+            : "The project goes on taking the part from the pool it came from. Undo doesn't take back \(written)."
     }
 }
 
@@ -94,7 +144,8 @@ enum HorizontalPoolPartCopier {
         partID: String,
         projectFiles: [String: Data],
         projectPoolURL: URL,
-        into target: URL
+        into target: URL,
+        newerInPool: [String: URL] = [:]
     ) throws -> HorizontalPoolPartCopy {
         let partID = partID.lowercased()
         let jsons = projectFiles.compactMapValues { try? JSONHelper.loadDictionary(from: $0) }
@@ -116,11 +167,7 @@ enum HorizontalPoolPartCopier {
                 if held[key] == nil { held[key] = item }
             }
         }
-        // The project's own file of a part the pool has goes on, to be
-        // compared with the pool's like anything else the part needs.
-        guard held["part|" + partID] == nil || !isCached(partPath) else {
-            throw HorizontalDispatchError.invalidParams("\(targetInfo.name) has \(partName.isEmpty ? partID : partName) already.")
-        }
+        let targetPath = HorizontalPoolLibrary.canonicalURL(target).path
         // A cached copy with a recorded origin in a pool the project is
         // attached to is that pool's to keep up to date.
         let metadata = try HorizontalPoolCacheProvenance.load(projectFiles[HorizontalPoolCacheProvenance.path])
@@ -147,6 +194,35 @@ enum HorizontalPoolPartCopier {
             return candidate
         }
         var recached = Set<String>(), copied = [HorizontalPoolCopyItem](), existing = [HorizontalPoolCopyItem]()
+        var updates = [HorizontalPoolEditFile](), updated = [HorizontalPoolCopyItem]()
+        // The cache's model paths name the pool they were cached from; a
+        // pool's own are its paths. A model the pool lacks goes with it.
+        func poolModelPath(_ filename: String) throws -> String {
+            let modelPath = Self.poolModelPath(filename)
+            guard let data = projectFiles[filename] else { return modelPath }
+            let existing = target.appendingPathComponent(modelPath)
+            if let present = try? Data(contentsOf: existing) {
+                guard present == data else {
+                    throw HorizontalDispatchError.invalidParams("\(targetInfo.name) has a different 3D model at \(modelPath).")
+                }
+            } else if !taken.contains(modelPath) {
+                taken.insert(modelPath)
+                poolFiles.append((modelPath, data))
+            }
+            return modelPath
+        }
+        /// A package as the pool keeps it, its models on their way there.
+        func poolPackage(_ json: JSONDictionary) throws -> JSONDictionary {
+            var package = json
+            if let filename = package.string("model_filename") { package["model_filename"] = try poolModelPath(filename) }
+            var models = package.dictionaryMap("models")
+            for (id, var model) in models {
+                if let filename = model.string("filename") { model["filename"] = try poolModelPath(filename) }
+                models[id] = model
+            }
+            if !models.isEmpty { package["models"] = models }
+            return package
+        }
         for path in dependencies.sorted() {
             guard let json = jsons[path], let type = json.string("type"), let uuid = json.string("uuid")?.lowercased(),
                   !isPackageLocalPadstack(path) else { continue }
@@ -157,25 +233,69 @@ enum HorizontalPoolPartCopier {
                 : json.string("name") ?? uuid
             if let item = held[type + "|" + uuid] {
                 // Found where the pool finds it: itself, or a pool it includes.
-                let whereFound = item.poolName == targetInfo.name ? "" : "in \(item.poolName)"
-                guard !isTracked(path) else {
-                    existing.append(.init(kind: kind, name: displayName, note: whereFound))
-                    continue
+                let inTarget = HorizontalPoolLibrary.canonicalURL(item.poolURL).path == targetPath
+                let whereFound = inTarget ? "" : "in \(item.poolName)"
+                func unchanged(_ note: String = "") {
+                    existing.append(.init(kind: kind, name: displayName, note: [whereFound, note].filter { !$0.isEmpty }.joined(separator: ", ")))
                 }
+                // Compared as a pool keeps it: a cached package names its
+                // models under the cache.
                 let poolData = try Data(contentsOf: item.url)
-                let poolForm = isCached(path)
-                    ? try HorizontalPoolCacheUpdater.normalizedSource(poolData, path: path, poolUUID: HorizontalPoolRegistryStore.poolInfo(at: item.poolURL).uuid)
-                    : poolData
-                if try HorizontalPoolCacheProvenance.digest(poolForm, path: path) == HorizontalPoolCacheProvenance.digest(projectFiles[path]!, path: path) {
-                    recached.insert(path)
-                    recached.formUnion(packageLocals)
-                    existing.append(.init(kind: kind, name: displayName, note: whereFound))
-                } else if isCached(path) {
-                    existing.append(.init(kind: kind, name: displayName,
-                                          note: [whereFound, "a different version; the project keeps its own"].filter { !$0.isEmpty }.joined(separator: ", ")))
+                let ownForm = type == "package" ? try HorizontalHorizonJSONWriter.data(withPoolModelPaths(json)) : projectFiles[path]!
+                var same = try HorizontalPoolCacheProvenance.digest(ownForm, path: path) == HorizontalPoolCacheProvenance.digest(poolData, path: path)
+                // A package is its own padstacks too.
+                let padstackFolder = item.url.deletingLastPathComponent().appendingPathComponent("padstacks", isDirectory: true)
+                func poolPadstack(_ local: String) -> URL {
+                    padstackFolder.appendingPathComponent(URL(fileURLWithPath: local).lastPathComponent)
+                }
+                if same, inTarget {
+                    same = try packageLocals.allSatisfy { local in
+                        guard let present = try? Data(contentsOf: poolPadstack(local)) else { return false }
+                        return try HorizontalPoolCacheProvenance.digest(present, path: local) == HorizontalPoolCacheProvenance.digest(projectFiles[local]!, path: local)
+                    }
+                }
+                if same {
+                    if !isTracked(path) {
+                        recached.insert(path)
+                        recached.formUnion(packageLocals)
+                    }
+                    unchanged()
+                } else if newerInPool[path]?.standardizedFileURL.path == item.url.standardizedFileURL.path {
+                    // The pool's copy changed and the project's didn't: an
+                    // update for the project to take, not one to undo here.
+                    unchanged("newer than the project’s; not replaced")
+                } else if inTarget {
+                    // The project's version goes over the pool's.
+                    var notes = [String]()
+                    if type == "package" {
+                        let folder = String(try HorizontalPoolCacheProvenance.relativePath(item.url, in: item.poolURL).dropLast("/package.json".count))
+                        let filesBeforeModels = poolFiles.count
+                        updates.append(.init(url: item.url, data: try HorizontalHorizonJSONWriter.data(try poolPackage(json)), replacing: poolData))
+                        let models3D = poolFiles.count - filesBeforeModels
+                        var padstacks = 0
+                        for local in packageLocals.sorted() {
+                            let url = poolPadstack(local)
+                            if let present = try? Data(contentsOf: url) {
+                                guard try HorizontalPoolCacheProvenance.digest(present, path: local) != HorizontalPoolCacheProvenance.digest(projectFiles[local]!, path: local) else { continue }
+                                updates.append(.init(url: url, data: projectFiles[local]!, replacing: present))
+                            } else {
+                                poolFiles.append(("\(folder)/padstacks/\(url.lastPathComponent)", projectFiles[local]!))
+                            }
+                            padstacks += 1
+                        }
+                        if padstacks > 0 { notes.append("with \(padstacks) padstack\(padstacks == 1 ? "" : "s")") }
+                        if models3D > 0 { notes.append("\(models3D) new 3D model\(models3D == 1 ? "" : "s")") }
+                    } else {
+                        updates.append(.init(url: item.url, data: projectFiles[path]!, replacing: poolData))
+                    }
+                    updated.append(.init(kind: kind, name: displayName, note: notes.joined(separator: " and ")))
+                    if !isTracked(path) {
+                        recached.insert(path)
+                        recached.formUnion(packageLocals)
+                    }
                 } else {
-                    throw HorizontalDispatchError.invalidParams(
-                        "\(item.poolName) has the \(type) \(json.string("name") ?? uuid) under the same uuid, with other contents than this project's (\(path)). Make them agree, or give one a new uuid, first.")
+                    // Another pool's file is not this copy's to write.
+                    unchanged("a different version; not replaced")
                 }
                 continue
             }
@@ -185,32 +305,8 @@ enum HorizontalPoolPartCopier {
             let directory = HorizontalPoolItemFactory.directoryName(for: category)
             if type == "package" {
                 let folder = reserve(isCached(path) ? "\(directory)/\(name)" : String(packageDirectory(path).dropLast()), uuid: uuid)
-                var package = json
                 let filesBeforeModels = poolFiles.count
-                // The cache's model paths name the pool they were cached
-                // from; a pool's own are its paths.
-                func poolModelPath(_ filename: String) throws -> String {
-                    let parts = filename.split(separator: "/", omittingEmptySubsequences: false)
-                    let modelPath = parts.count > 3 && parts[0] == "3d_models" && parts[1] == "cache" ? parts.dropFirst(3).joined(separator: "/") : filename
-                    guard let data = projectFiles[filename] else { return modelPath }
-                    let existing = target.appendingPathComponent(modelPath)
-                    if let present = try? Data(contentsOf: existing) {
-                        guard present == data else {
-                            throw HorizontalDispatchError.invalidParams("\(targetInfo.name) has a different 3D model at \(modelPath).")
-                        }
-                    } else if !taken.contains(modelPath) {
-                        taken.insert(modelPath)
-                        poolFiles.append((modelPath, data))
-                    }
-                    return modelPath
-                }
-                if let filename = package.string("model_filename") { package["model_filename"] = try poolModelPath(filename) }
-                var models = package.dictionaryMap("models")
-                for (id, var model) in models {
-                    if let filename = model.string("filename") { model["filename"] = try poolModelPath(filename) }
-                    models[id] = model
-                }
-                if !models.isEmpty { package["models"] = models }
+                let package = try poolPackage(json)
                 let models3D = poolFiles.count - filesBeforeModels
                 poolFiles.append(("\(folder)/package.json", try HorizontalHorizonJSONWriter.data(package)))
                 for local in packageLocals.sorted() {
@@ -234,16 +330,50 @@ enum HorizontalPoolPartCopier {
         func sorted(_ items: [HorizontalPoolCopyItem]) -> [HorizontalPoolCopyItem] {
             items.sorted { (order.firstIndex(of: $0.kind) ?? order.count, $0.name) < (order.firstIndex(of: $1.kind) ?? order.count, $1.name) }
         }
+        // A part the project already keeps up to date from an attached pool
+        // stays that pool's: only the target is written.
+        let changesProject = !isTracked(partPath)
         return HorizontalPoolPartCopy(partID: partID, partName: partName.isEmpty ? partID : partName, target: target,
-                                      targetName: targetInfo.name, poolFiles: poolFiles, recached: recached,
-                                      copied: sorted(copied), existing: sorted(existing))
+                                      targetName: targetInfo.name, poolFiles: poolFiles, recached: changesProject ? recached : [],
+                                      copied: sorted(copied), updates: updates, updated: sorted(updated),
+                                      changesProject: changesProject, existing: sorted(existing))
     }
 
-    /// Writes the copy's files into the pool. Nothing is overwritten: a path
-    /// taken since the plan was made stops the copy before any file is written.
+    /// A model's path in a pool, for one the cache files under the pool it
+    /// came from (`3d_models/cache/<pool>/…`).
+    private static func poolModelPath(_ filename: String) -> String {
+        let parts = filename.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count > 3 && parts[0] == "3d_models" && parts[1] == "cache" ? parts.dropFirst(3).joined(separator: "/") : filename
+    }
+
+    /// A package naming its models as a pool does, to compare with a pool's.
+    private static func withPoolModelPaths(_ json: JSONDictionary) -> JSONDictionary {
+        var package = json
+        if let filename = package.string("model_filename") { package["model_filename"] = poolModelPath(filename) }
+        var models = package.dictionaryMap("models")
+        for (id, var model) in models {
+            if let filename = model.string("filename") { model["filename"] = poolModelPath(filename) }
+            models[id] = model
+        }
+        if !models.isEmpty { package["models"] = models }
+        return package
+    }
+
+    /// Writes the copy's files into the pool. Nothing is overwritten but
+    /// what the plan said it replaces: a path taken since the plan was made,
+    /// or a file to replace that changed since, stops the copy before any
+    /// file is written.
     static func writePoolFiles(_ copy: HorizontalPoolPartCopy) throws {
         for file in copy.poolFiles where FileManager.default.fileExists(atPath: copy.target.appendingPathComponent(file.path).path) {
             throw HorizontalDispatchError.failed("\(copy.targetName) has \(file.path) now; nothing was copied. Try again.")
+        }
+        for file in copy.updates {
+            guard (try? Data(contentsOf: file.url)) == file.replacing else {
+                throw HorizontalDispatchError.failed("\(file.url.lastPathComponent) changed in \(copy.targetName) after it was checked; nothing was copied. Try again.")
+            }
+        }
+        for file in copy.updates {
+            try file.data.write(to: file.url, options: [.atomic])
         }
         for file in copy.poolFiles {
             let url = copy.target.appendingPathComponent(file.path)
@@ -310,5 +440,18 @@ enum HorizontalPoolPartCopier {
         let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         return cleaned.isEmpty ? fallback : cleaned
+    }
+}
+
+extension HorizontalPoolCacheReview {
+    /// The project's copies whose pools hold a newer version, the project's
+    /// own unedited, by project pool path, with the pool's file: what a copy
+    /// to that pool must not put the older version over.
+    var newerInPool: [String: URL] {
+        var sources = [String: URL]()
+        for change in parts.flatMap(\.changes) where change.sourceChanged && !change.locallyModified {
+            if let url = change.sourceURL { sources[change.path] = url }
+        }
+        return sources
     }
 }

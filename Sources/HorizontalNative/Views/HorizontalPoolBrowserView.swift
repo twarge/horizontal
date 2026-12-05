@@ -826,7 +826,21 @@ struct HorizontalPoolBrowserView: View {
     private func searchField(minWidth: CGFloat) -> some View {
         TextField("Search \(category.title)", text: $searchText)
             .textFieldStyle(.roundedBorder)
-            .frame(minWidth: minWidth)
+            // The ideal width is pinned: a field's own grows with its text,
+            // and the toolbar's ViewThatFits, which lays each row out at its
+            // ideal width, would change rows mid-word, to a new field
+            // without the keyboard.
+            .frame(minWidth: minWidth, idealWidth: minWidth, maxWidth: .infinity)
+            // Over the field's end rather than beside it, for the same
+            // reason: a scan starting or ending must not change the row's
+            // width.
+            .overlay(alignment: .trailing) {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .padding(.trailing, 6)
+                }
+            }
             .leavesFieldOnEscape()
             // Down from the search goes into the list, as in a Finder or
             // Spotlight search, so the arrows can carry on through it.
@@ -838,11 +852,6 @@ struct HorizontalPoolBrowserView: View {
 
     @ViewBuilder
     private func trailingToolbarControls(compact: Bool) -> some View {
-        if isLoading {
-            ProgressView()
-                .controlSize(.small)
-        }
-
         poolsMenu(compact: compact)
 
         newItemMenu(compact: compact)
@@ -1177,7 +1186,6 @@ struct HorizontalPoolBrowserView: View {
         #if os(macOS)
         .alternatingRowBackgrounds(.enabled)
         #endif
-        .textSelection(.enabled)
         .tableScrollRequest(scrollRequest(rowIDs: rows.map(\.id)))
         .contextMenu(forSelectionType: HorizontalPoolLibraryItem.ID.self) { selection in
             if let item = item(for: selection) {
@@ -1280,7 +1288,7 @@ struct HorizontalPoolBrowserView: View {
 
     /// Horizon's pool browser context menu: edit the item in its own
     /// document window, open it in each pool that carries it (a window per
-    /// pool, scrolled to the item), reveal the file, copy its identity.
+    /// pool, scrolled to the item), reveal the file, copy its text.
     @ViewBuilder
     private func itemContextMenu(_ item: HorizontalPoolLibraryItem) -> some View {
         if let replacement = activeReplacement, replaceRefusal(for: item, replacement) == nil {
@@ -1369,12 +1377,7 @@ struct HorizontalPoolBrowserView: View {
         }
         Divider()
         #endif
-        Button("Copy UUID") {
-            copyToPasteboard(item.uuid)
-        }
-        Button("Copy Path") {
-            copyToPasteboard(item.url.path)
-        }
+        HorizontalRowCopyMenu(entries: HorizontalRowCopyEntry.entries(for: item))
     }
 
     /// A part's Open on DigiKey and the like, as the Parts pane has them,
@@ -1928,15 +1931,6 @@ struct HorizontalPoolBrowserView: View {
             reveal: reveal,
             appearanceSettings: appearanceSettings
         )
-        #endif
-    }
-
-    private func copyToPasteboard(_ string: String) {
-        #if os(macOS)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
-        #else
-        UIPasteboard.general.string = string
         #endif
     }
 

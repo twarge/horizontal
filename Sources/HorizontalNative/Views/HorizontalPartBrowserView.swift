@@ -351,7 +351,10 @@ struct HorizontalPartBrowserView: View {
 
             TextField("Search Parts", text: $searchText)
                 .textFieldStyle(.roundedBorder)
-                .frame(minWidth: compact ? 60 : 100)
+                // The ideal width is pinned: a field's own grows with its
+                // text, and the toolbar's ViewThatFits would change rows
+                // mid-word, to a new field without the keyboard.
+                .frame(minWidth: compact ? 60 : 100, idealWidth: compact ? 60 : 100, maxWidth: .infinity)
                 .leavesFieldOnEscape()
                 .focused($focus, equals: .search)
 
@@ -387,11 +390,14 @@ struct HorizontalPartBrowserView: View {
     private func partCommands(compact: Bool) -> some View {
         let updates = library.review?.parts.filter { !$0.changes.isEmpty }.count ?? 0
         return HStack(spacing: 8) {
-            Button(action: onReviewUpdates) {
-                Label(compact ? "\(updates)" : "Updates (\(updates))", systemImage: "arrow.triangle.2.circlepath")
+            // Not while read-only: an update is a change to the project.
+            if !isReadOnly {
+                Button(action: onReviewUpdates) {
+                    Label(compact ? "\(updates)" : "Updates (\(updates))", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(library.review == nil)
+                .help("Review project parts against their source libraries (\(updates == 1 ? "1 update" : "\(updates) updates"))")
             }
-            .disabled(library.review == nil)
-            .help("Review project parts against their source libraries (\(updates == 1 ? "1 update" : "\(updates) updates"))")
 
             if let onCleanUp {
                 Button(action: onCleanUp) {
@@ -661,7 +667,6 @@ struct HorizontalPartBrowserView: View {
         #if os(macOS)
         .alternatingRowBackgrounds(.enabled)
         #endif
-        .textSelection(.enabled)
         .tableScrollRequest(scrollRequest(in: rows))
         .contextMenu(forSelectionType: HorizontalPoolPart.ID.self) { ids in
             if let id = ids.first, let part = parts.first(where: { $0.id == id }) {
@@ -686,7 +691,9 @@ struct HorizontalPartBrowserView: View {
             Button("Spotlight") { onSpotlightUses(part.id) }
         }
         replaceMenus(for: part)
-        if let onCopyToPool, !isReadOnly, !copyTargets.isEmpty, libraryRow(for: part)?.isInNoAttachedPool == true {
+        // Offered for every part: the copy's dialog says what the pool would
+        // get, and what it has already.
+        if let onCopyToPool, !isReadOnly, !copyTargets.isEmpty {
             Menu("Copy to Pool") {
                 ForEach(copyTargets) { target in
                     Button(target.name) { onCopyToPool(part.id, target.url) }
@@ -743,6 +750,8 @@ struct HorizontalPartBrowserView: View {
                 HorizontalStockCheck.arrow(arrow.state(for: part)) { arrow.lookUp([HorizontalPartQuery(part: part)]) }
             ].compactMap { $0 }
         )
+        Divider()
+        HorizontalRowCopyMenu(entries: HorizontalRowCopyEntry.entries(for: part))
     }
 
     /// Replace and Change Value, as a right-click on one of the part's
