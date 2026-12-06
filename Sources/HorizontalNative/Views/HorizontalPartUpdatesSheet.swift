@@ -47,10 +47,23 @@ struct HorizontalPartUpdatesSheet: View {
         return affected.flatMap(\.changes).contains { paths.contains($0.path) && ($0.locallyModified || $0.unverified) }
     }
 
+    private var canUpdate: Bool {
+        !(checked.isEmpty || isReadOnly || isRefreshing || needsConfirmation && !allowProjectChanges)
+    }
+
+    private func update() {
+        do {
+            try onUpdate(review, checked, allowProjectChanges)
+            dismiss()
+        } catch { self.error = HorizontalCanvasProjectEdit.message(for: error) }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
+                #if os(macOS)
                 Text("Update Project Parts").font(.headline)
+                #endif
                 Spacer()
                 Toggle("Show all parts", isOn: $showAll)
                 Button(action: onRefresh) { Image(systemName: "arrow.clockwise") }
@@ -84,16 +97,13 @@ struct HorizontalPartUpdatesSheet: View {
                 if horizontalSizeClass == .compact { selectAll }
                 HStack {
                     if horizontalSizeClass != .compact { selectAll.fixedSize() }
+                    #if os(macOS)
                     Spacer()
                     Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                    Button("Update Selected") {
-                        do {
-                            try onUpdate(review, checked, allowProjectChanges)
-                            dismiss()
-                        } catch { self.error = HorizontalCanvasProjectEdit.message(for: error) }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(checked.isEmpty || isReadOnly || isRefreshing || needsConfirmation && !allowProjectChanges)
+                    Button("Update Selected", action: update)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!canUpdate)
+                    #endif
                 }
             }
             .padding(16)
@@ -103,6 +113,12 @@ struct HorizontalPartUpdatesSheet: View {
         #else
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #endif
+        .horizontalSheetChrome(
+            "Update Project Parts",
+            layout: .fullList,
+            cancel: .init("Cancel") { dismiss() },
+            confirm: .init("Update", isDisabled: !canUpdate, action: update)
+        )
         .fileImporter(isPresented: $isChoosingSource, allowedContentTypes: [.folder]) { result in
             do {
                 let url = try result.get()

@@ -41,7 +41,9 @@ struct HorizontalPoolCleanupSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
+                #if os(macOS)
                 Text("Clean Up Project Pool").font(.headline)
+                #endif
                 Text("Items in the project pool that nothing in the design uses: no component, sheet frame, board decal or via names them, or anything they depend on.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if hasLocalItems {
@@ -75,16 +77,17 @@ struct HorizontalPoolCleanupSheet: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    #if os(macOS)
                     Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                    Button("Remove Selected", role: .destructive) {
-                        do {
-                            try onRemove(review, checked)
-                            dismiss()
-                        } catch { self.error = HorizontalCanvasProjectEdit.message(for: error) }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(checked.isEmpty || isReadOnly)
+                    Button("Remove Selected", role: .destructive, action: remove)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(checked.isEmpty || isReadOnly)
+                    #endif
                 }
+                #if !os(macOS)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                #endif
             }
             .padding(16)
         }
@@ -93,9 +96,22 @@ struct HorizontalPoolCleanupSheet: View {
         #else
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #endif
+        .horizontalSheetChrome(
+            "Clean Up Project Pool",
+            layout: .fullList,
+            cancel: .init("Cancel") { dismiss() },
+            confirm: .init("Remove", role: .destructive, isDisabled: checked.isEmpty || isReadOnly, action: remove)
+        )
         // Every cached copy starts ticked, as in Horizon; the project's own
         // start unticked.
         .onAppear { checked = review.defaultSelection }
+    }
+
+    private func remove() {
+        do {
+            try onRemove(review, checked)
+            dismiss()
+        } catch { self.error = HorizontalCanvasProjectEdit.message(for: error) }
     }
 
     private func row(_ item: HorizontalPoolCacheCleanupItem) -> some View {

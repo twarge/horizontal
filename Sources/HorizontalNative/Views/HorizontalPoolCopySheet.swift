@@ -10,8 +10,10 @@ struct HorizontalPoolCopySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            #if os(macOS)
             Text(copy.title)
                 .font(.headline)
+            #endif
             Text((copy.target.path as NSString).abbreviatingWithTildeInPath)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -48,6 +50,7 @@ struct HorizontalPoolCopySheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            #if os(macOS)
             HStack {
                 Spacer()
                 if copy.isUpToDate {
@@ -63,9 +66,26 @@ struct HorizontalPoolCopySheet: View {
                     .keyboardShortcut(.defaultAction)
                 }
             }
+            #endif
         }
+        #if os(macOS)
         .padding(20)
         .frame(minWidth: 460, idealWidth: 520, minHeight: 360)
+        #else
+        .padding(.horizontal)
+        .padding(.bottom)
+        .horizontalSheetChrome(
+            copy.title,
+            layout: .list,
+            cancel: copy.isUpToDate ? nil : .init("Cancel") { dismiss() },
+            confirm: copy.isUpToDate
+                ? .init("Done") { dismiss() }
+                : .init(copy.confirmLabel) {
+                    dismiss()
+                    onCopy()
+                }
+        )
+        #endif
     }
 
     static func title(_ state: HorizontalPoolCopyState) -> String {

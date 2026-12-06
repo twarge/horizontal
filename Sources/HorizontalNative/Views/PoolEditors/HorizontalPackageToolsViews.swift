@@ -233,8 +233,10 @@ struct HorizontalDXFImportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            #if os(macOS)
             Text("Import DXF or SVG")
                 .font(.headline)
+            #endif
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow {
                     Text("Layer").gridColumnAlignment(.trailing)
@@ -276,6 +278,7 @@ struct HorizontalDXFImportSheet: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            #if os(macOS)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
@@ -283,9 +286,42 @@ struct HorizontalDXFImportSheet: View {
                 Button("Choose File…", action: onChoose)
                     .keyboardShortcut(.defaultAction)
             }
+            #else
+            HorizontalSheetButtons(primary: .init("Choose File…", action: onChoose))
+            #endif
         }
+        #if os(macOS)
         .padding(20)
         .frame(minWidth: 360)
+        #else
+        .horizontalSheetChrome("Import DXF or SVG", cancel: .init("Cancel", action: onCancel))
+        #endif
+    }
+}
+
+/// A count in a grid row: the value, and a stepper that changes it.
+struct HorizontalGridStepper: View {
+    @Binding var value: Int
+    var range: ClosedRange<Int>
+    var step = 1
+
+    var body: some View {
+        #if os(macOS)
+        Stepper(value: $value, in: range, step: step) {
+            Text("\(value)")
+        }
+        #else
+        // The stepper over the value's line rather than beside it in a
+        // stack: an iOS stepper's first baseline is near its top, which
+        // would lift the row's label off the value.
+        Text("\(value)")
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailing) {
+                Stepper("", value: $value, in: range, step: step)
+                    .labelsHidden()
+            }
+        #endif
     }
 }
 
@@ -333,8 +369,10 @@ struct HorizontalRenumberPadsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(padIDs == nil ? "Renumber All Pads" : "Renumber \(selectedPadIDs.count) Selected Pads")
+            #if os(macOS)
+            Text(title)
                 .font(.headline)
+            #endif
             Picker("Order", selection: $settings.circular) {
                 Text("Axis").tag(false)
                 Text("Circular").tag(true)
@@ -398,15 +436,11 @@ struct HorizontalRenumberPadsSheet: View {
                 }
                 GridRow {
                     Text("Start").gridColumnAlignment(.trailing)
-                    Stepper(value: $settings.start, in: 1...1000) {
-                        Text("\(settings.start)")
-                    }
+                    HorizontalGridStepper(value: $settings.start, range: 1...1000)
                 }
                 GridRow {
                     Text("Step").gridColumnAlignment(.trailing)
-                    Stepper(value: $settings.step, in: 1...10) {
-                        Text("\(settings.step)")
-                    }
+                    HorizontalGridStepper(value: $settings.step, range: 1...10)
                 }
             }
             Text("Result: " + preview.enumerated().map { index, pad in
@@ -415,18 +449,30 @@ struct HorizontalRenumberPadsSheet: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
+            #if os(macOS)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Renumber") {
-                    onApply(package.renumberingPads(ids: padIDs, settings: settings))
-                }
-                .keyboardShortcut(.defaultAction)
+                Button("Renumber", action: renumber)
+                    .keyboardShortcut(.defaultAction)
             }
+            #endif
         }
+        #if os(macOS)
         .padding(20)
         .frame(minWidth: 420)
+        #else
+        .horizontalSheetChrome(title, cancel: .init("Cancel", action: onCancel), confirm: .init("Renumber", action: renumber))
+        #endif
+    }
+
+    private var title: String {
+        padIDs == nil ? "Renumber All Pads" : "Renumber \(selectedPadIDs.count) Selected Pads"
+    }
+
+    private func renumber() {
+        onApply(package.renumberingPads(ids: padIDs, settings: settings))
     }
 }
 
@@ -440,8 +486,10 @@ struct HorizontalSilkscreenSettingsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            #if os(macOS)
             Text("Generate Silkscreen")
                 .font(.headline)
+            #endif
             Text("The package outline is expanded and drawn as silkscreen, with the stretches over pads left out. Existing silkscreen lines are replaced.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -459,6 +507,7 @@ struct HorizontalSilkscreenSettingsSheet: View {
                     HorizontalLengthField(nanometres: $settings.lineWidth)
                 }
             }
+            #if os(macOS)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
@@ -468,9 +517,15 @@ struct HorizontalSilkscreenSettingsSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
             }
+            #endif
         }
+        #if os(macOS)
         .padding(20)
         .frame(minWidth: 380)
+        #else
+        .horizontalSheetChrome("Generate Silkscreen", cancel: .init("Cancel", action: onCancel),
+                               confirm: .init("Generate") { onApply(settings) })
+        #endif
     }
 }
 
@@ -485,8 +540,10 @@ struct HorizontalFootprintGeneratorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            #if os(macOS)
             Text("Footprint Generator")
                 .font(.headline)
+            #endif
             Picker("Arrangement", selection: $settings.mode) {
                 ForEach(HorizontalFootprintGeneratorSettings.Mode.allCases, id: \.self) { mode in
                     Text(mode.displayName).tag(mode)
@@ -532,6 +589,7 @@ struct HorizontalFootprintGeneratorSheet: View {
                 lengthRow("Pad width", $settings.padWidth)
                 lengthRow("Pad height", $settings.padHeight)
             }
+            #if os(macOS)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
@@ -542,17 +600,21 @@ struct HorizontalFootprintGeneratorSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(settings.padstackID.isEmpty)
             }
+            #endif
         }
+        #if os(macOS)
         .padding(20)
         .frame(minWidth: 440)
+        #else
+        .horizontalSheetChrome("Footprint Generator", cancel: .init("Cancel", action: onCancel),
+                               confirm: .init("Generate", isDisabled: settings.padstackID.isEmpty) { onGenerate(settings) })
+        #endif
     }
 
     private func countRow(_ label: String, _ value: Binding<Int>, _ range: ClosedRange<Int>, step: Int = 1) -> some View {
         GridRow {
             Text(label).gridColumnAlignment(.trailing)
-            Stepper(value: value, in: range, step: step) {
-                Text("\(value.wrappedValue)")
-            }
+            HorizontalGridStepper(value: value, range: range, step: step)
         }
     }
 

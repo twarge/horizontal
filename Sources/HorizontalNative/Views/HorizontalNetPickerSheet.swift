@@ -27,6 +27,7 @@ struct HorizontalNetPickerSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
+                #if os(macOS)
                 HStack {
                     Text(title)
                         .font(.headline)
@@ -35,12 +36,19 @@ struct HorizontalNetPickerSheet: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: 240)
                 }
+                #endif
                 Text(message)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            #if os(macOS)
             .padding(12)
+            #else
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            #endif
             Divider()
             Table(filtered, selection: $selectedID) {
                 TableColumn("Net") { net in
@@ -59,19 +67,27 @@ struct HorizontalNetPickerSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                #if os(macOS)
                 Button("Cancel", role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button(confirmTitle) {
-                    if let selectedID {
-                        onPick(selectedID)
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(selectedID.map { id in filtered.contains { $0.id == id } } != true)
+                Button(confirmTitle, action: pick)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canPick)
+                #endif
             }
             .padding(12)
         }
+        #if os(macOS)
         .frame(minWidth: 360, minHeight: 380)
+        #else
+        .searchable(text: $searchText)
+        .horizontalSheetChrome(
+            title,
+            layout: .list,
+            cancel: .init("Cancel", action: onCancel),
+            confirm: .init(confirmTitle, isDisabled: !canPick, action: pick)
+        )
+        #endif
         .onChange(of: searchText) { _, _ in
             // What the search leaves is what Return takes: the selection
             // follows it to the first match when it hides the one selected.
@@ -83,6 +99,16 @@ struct HorizontalNetPickerSheet: View {
             if selectedID == nil {
                 selectedID = nets.first?.id
             }
+        }
+    }
+
+    private var canPick: Bool {
+        selectedID.map { id in filtered.contains { $0.id == id } } == true
+    }
+
+    private func pick() {
+        if let selectedID {
+            onPick(selectedID)
         }
     }
 }
