@@ -54,7 +54,7 @@ build_slice() {
     -DCMAKE_SYSTEM_NAME=visionOS \
     -DCMAKE_OSX_SYSROOT="$sdk" \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET=2.0 \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=27.0 \
     -DCMAKE_CXX_STANDARD=17 \
     -DCMAKE_INSTALL_PREFIX="$install_dir" \
     -DINSTALL_DIR="$install_dir" \

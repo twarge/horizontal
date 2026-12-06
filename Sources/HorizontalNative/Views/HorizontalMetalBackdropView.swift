@@ -2410,7 +2410,6 @@ private final class HorizontalMetalBufferStorage<Element> {
             }
             destinationBaseAddress.copyMemory(from: sourceBaseAddress, byteCount: source.count)
         }
-        finishWrites()
         return buffer
     }
 
@@ -2437,13 +2436,7 @@ private final class HorizontalMetalBufferStorage<Element> {
                 byteCount: source.count
             )
         }
-        // .storageModeManaged + didModifyRange are macOS-only; iOS buffers are
-        // .storageModeShared (unified memory) and need no explicit flush.
-        #if os(macOS)
-        if buffer.storageMode == .managed {
-            buffer.didModifyRange(offset..<(offset + byteCount))
-        }
-        #endif
+        // The buffer is `.storageModeShared`, so there is nothing to flush.
     }
 
     func mutateSubrange(start: Int, count: Int, _ mutate: (UnsafeMutableBufferPointer<Element>) -> Void) {
@@ -2464,22 +2457,6 @@ private final class HorizontalMetalBufferStorage<Element> {
             .advanced(by: offset)
             .bindMemory(to: Element.self, capacity: count)
         mutate(UnsafeMutableBufferPointer(start: pointer, count: count))
-        #if os(macOS)
-        if buffer.storageMode == .managed {
-            buffer.didModifyRange(offset..<(offset + byteCount))
-        }
-        #endif
-    }
-
-    private func finishWrites() {
-        // Managed-buffer flush is macOS-only; iOS shared buffers are coherent.
-        #if os(macOS)
-        guard activeByteCount > 0,
-              buffer?.storageMode == .managed else {
-            return
-        }
-        buffer?.didModifyRange(0..<activeByteCount)
-        #endif
     }
 
     private static func nextCapacity(for byteCount: Int, current: Int) -> Int {

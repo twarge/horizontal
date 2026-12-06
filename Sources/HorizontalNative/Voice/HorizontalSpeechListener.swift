@@ -116,7 +116,11 @@ final class HorizontalSpeechListener: HorizontalSpeechEngine {
         // assert the moment the audio thread called it; `@Sendable` makes it
         // isolated to nothing, which is what a tap has to be. Everything it
         // touches is its own: the converter, the format, the continuation.
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { @Sendable buffer, _ in
+        //
+        // This is the tap that throws where the old one raised an exception.
+        // The SDK refines it for Swift without yet giving it a Swift name, so
+        // it is called by its imported one, whose `error:` is a placeholder.
+        try input.__installTap(onBus: 0, bufferSize: 4096, format: inputFormat, error: ()) { @Sendable buffer, _ in
             guard let converted = try? converter.convert(buffer, to: format) else { return }
             continuation.yield(AnalyzerInput(buffer: converted))
         }

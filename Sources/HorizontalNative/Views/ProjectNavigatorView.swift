@@ -804,14 +804,8 @@ enum NavigatorIcon: ExpressibleByStringLiteral {
     /// A sheet of the top block, or of a project without blocks.
     static let sheet: NavigatorIcon = "document"
 
-    /// A sheet of a block below the top: a face come off its cube, where the
-    /// system has that symbol, and a plain sheet where it doesn't.
-    static var blockSheet: NavigatorIcon {
-        if #available(macOS 27, iOS 27, *) {
-            return "cube.plane.bottom.right.detached"
-        }
-        return sheet
-    }
+    /// A sheet of a block below the top: a face come off its cube.
+    static let blockSheet: NavigatorIcon = "cube.plane.bottom.right.detached"
 }
 
 struct NavigatorRow: View {
