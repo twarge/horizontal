@@ -26,7 +26,8 @@ enum HorizontalDefaultPool {
     }
 
     static let dontAskKey = "Horizontal.defaultPoolOffer.dontAsk"
-    /// Test hook: the Don't ask again choice lives in this defaults instance.
+    /// Test hook: the Don't ask again choice lives in this defaults instance,
+    /// and read-only operation is read from it.
     nonisolated(unsafe) static var defaults: UserDefaults = .standard
 
     /// The offer's "Don't ask again": it stops coming up at launch. Pools ▸
@@ -48,9 +49,12 @@ enum HorizontalDefaultPool {
 
     /// Offered once at each launch for as long as no pool is registered and
     /// the user hasn't asked not to be, so a user with none has the clone or
-    /// a pool on disk to choose.
+    /// a pool on disk to choose. Not while the app is read-only, where
+    /// nothing a pool is for can be done: the offer waits, and comes once
+    /// read-only is turned off.
     @MainActor static var shouldOfferAtLaunch: Bool {
         !offeredThisLaunch && !dontAsk && hasNoPools
+            && !HorizontalOperationDefaults.readOnlyOperation(defaults: defaults)
     }
 
     /// Takes the launch's offer: true when it should show now, after which it

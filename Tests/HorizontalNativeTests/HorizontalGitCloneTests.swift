@@ -216,6 +216,8 @@ final class HorizontalDefaultPoolCloneTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         HorizontalPoolRegistryStore.defaults = try XCTUnwrap(UserDefaults(suiteName: "HorizontalDefaultPoolCloneTests-\(UUID().uuidString)"))
         HorizontalDefaultPool.defaults = try XCTUnwrap(UserDefaults(suiteName: "HorizontalDefaultPoolCloneTests-offer-\(UUID().uuidString)"))
+        // The offer waits while the app is read-only, as a new install is.
+        HorizontalDefaultPool.defaults.set(false, forKey: HorizontalOperationDefaults.readOnlyOperationKey)
         HorizontalDefaultPool.offeredThisLaunch = false
         HorizontalPoolLibrary.invalidateCache()
     }
@@ -291,6 +293,17 @@ final class HorizontalDefaultPoolCloneTests: XCTestCase {
             HorizontalPoolRegistryStore.removePool(at: url)
         }
         XCTAssertTrue(HorizontalDefaultPool.shouldOfferAtLaunch, "offered again once no pool is registered")
+    }
+
+    func testAReadOnlyAppHoldsTheOfferUntilReadOnlyIsTurnedOff() {
+        HorizontalDefaultPool.defaults.removeObject(forKey: HorizontalOperationDefaults.readOnlyOperationKey)
+        XCTAssertFalse(HorizontalDefaultPool.takeLaunchOffer(), "a new install is read-only and isn't asked")
+        HorizontalDefaultPool.defaults.set(true, forKey: HorizontalOperationDefaults.readOnlyOperationKey)
+        XCTAssertFalse(HorizontalDefaultPool.takeLaunchOffer(), "nor one set read-only")
+        XCTAssertFalse(HorizontalDefaultPool.offeredThisLaunch, "the offer is held, not spent")
+        HorizontalDefaultPool.defaults.set(false, forKey: HorizontalOperationDefaults.readOnlyOperationKey)
+        XCTAssertTrue(HorizontalDefaultPool.takeLaunchOffer(), "asked once read-only is off")
+        XCTAssertFalse(HorizontalDefaultPool.takeLaunchOffer(), "and only once")
     }
 
     func testTheOfferIsTakenOncePerLaunch() {

@@ -223,8 +223,9 @@ struct HorizontalIPadProjectView: View {
                 )
                 // While no pool is registered, the first project opened in a
                 // run offers Horizon's default pool or a pool on disk, as the
-                // Mac does at each launch.
-                .task {
+                // Mac does at each launch. A read-only app doesn't ask; turning
+                // read-only off asks then.
+                .task(id: appearanceSettings.isReadOnlyOperationEnabled) {
                     if HorizontalDefaultPool.takeLaunchOffer() {
                         isOfferingDefaultPool = true
                     }

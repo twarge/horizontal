@@ -1134,6 +1134,15 @@ struct ProjectWorkspaceView: View {
             .onChange(of: routeInspector.isRouting, initial: true) { _, isRouting in
                 routingChanged(isRouting)
             }
+            #if os(macOS)
+            // The launch held its offer of a pool back while the app was
+            // read-only: it comes when read-only is turned off.
+            .onChange(of: appearanceSettings.isReadOnlyOperationEnabled) { _, isReadOnly in
+                if !isReadOnly, HorizontalDefaultPool.takeLaunchOffer() {
+                    HorizontalDefaultPoolWindow.shared.show()
+                }
+            }
+            #endif
             // This window's route gives every window's schematic its net.
             // What the model holds to begin with is not passed on: a window
             // that isn't routing must not end another window's spotlight.
