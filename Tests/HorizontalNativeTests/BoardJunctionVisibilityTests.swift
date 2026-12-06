@@ -1,13 +1,19 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A junction can be picked only where its copper shows: one whose tracks are
 /// all on hidden layers is left out with them, as Horizon leaves it out.
 @MainActor
-final class BoardJunctionVisibilityTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardJunctionVisibilityTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         var source: HorizontalBoard
         var options: BoardDisplayOptions
@@ -62,7 +68,7 @@ final class BoardJunctionVisibilityTests: XCTestCase {
 
     /// What Select All picks with `options`: the ids by type.
     private func selectAll(_ options: BoardDisplayOptions) async throws -> [HorizontalObjectType: Set<String>] {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let state = State(board(), options: options)
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -72,29 +78,29 @@ final class BoardJunctionVisibilityTests: XCTestCase {
         hosted.frame = window.contentLayoutRect
         window.contentView = hosted
         window.orderFront(nil)
-        addTeardownBlock { @MainActor in window.close() }
+        teardown.add { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.details.hasSelection }
-        XCTAssertTrue(selected)
+        #expect(selected)
         return state.details.groups.reduce(into: [:]) { picked, group in
             picked[group.type, default: []].formUnion(group.items.map(\.ref.id))
         }
     }
 
-    func testAJunctionOnAHiddenLayerIsNotPicked() async throws {
+    @Test(.requiresMetal) func testAJunctionOnAHiddenLayerIsNotPicked() async throws {
         var options = BoardDisplayOptions()
         options.soloLayer = HorizontalBoardLayers.topCopper
         let picked = try await selectAll(options)
-        XCTAssertEqual(picked[.junction], ["jt1", "jt2", "jo"], "the top track's junctions, and the one on no copper")
-        XCTAssertEqual(picked[.track], ["top-track"])
+        #expect(picked[.junction] == ["jt1", "jt2", "jo"], "the top track's junctions, and the one on no copper")
+        #expect(picked[.track] == ["top-track"])
     }
 
-    func testEveryJunctionIsPickedWithEveryLayerShowing() async throws {
+    @Test(.requiresMetal) func testEveryJunctionIsPickedWithEveryLayerShowing() async throws {
         let picked = try await selectAll(BoardDisplayOptions())
-        XCTAssertEqual(picked[.junction], ["jt1", "jt2", "jb1", "jb2", "jo"])
-        XCTAssertEqual(picked[.track], ["top-track", "bottom-track"])
+        #expect(picked[.junction] == ["jt1", "jt2", "jb1", "jb2", "jo"])
+        #expect(picked[.track] == ["top-track", "bottom-track"])
     }
 }
 #endif

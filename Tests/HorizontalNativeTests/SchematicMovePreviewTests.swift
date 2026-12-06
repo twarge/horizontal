@@ -3,7 +3,7 @@ import AppKit
 import HorizontalProjectIO
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// What a move preview draws, step by step, for a capacitor wired as Board A's
@@ -12,7 +12,13 @@ import XCTest
 /// to move by just what the selection has moved: a step that put a pin's end
 /// on the junction its stub ran to moved that end twice, and the stub went.
 @MainActor
-final class SchematicMovePreviewTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class SchematicMovePreviewTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State {
         var source: HorizontalSchematicSheet
         var committed: HorizontalSchematicSheet?
@@ -41,7 +47,7 @@ final class SchematicMovePreviewTests: XCTestCase {
     private func sheet() throws -> HorizontalSchematicSheet {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("move-preview-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
         let partID = try fabricateCapacitor(poolURL: url.appendingPathComponent("pool"))
@@ -53,7 +59,7 @@ final class SchematicMovePreviewTests: XCTestCase {
             ["op": "terminate_pin", "component": "C1", "pin": "1", "kind": "power", "net": "GND", "create_net": true, "length_mm": 1.25, "style": "gnd"],
         ]
         archive = try HorizontalCanvasProjectEdit.archive(applying: operations, to: archive, in: HorizontalProject.loadSnapshot(of: archive)).archive
-        return try XCTUnwrap(HorizontalProject.loadSnapshot(of: archive).schematic?.sheets.first)
+        return try #require(HorizontalProject.loadSnapshot(of: archive).schematic?.sheets.first)
     }
 
     private func fabricateCapacitor(poolURL: URL) throws -> String {
@@ -62,7 +68,7 @@ final class SchematicMovePreviewTests: XCTestCase {
         unit.pins = [pin1: HorizontalUnitPin(id: pin1, primaryName: "1"), pin2: HorizontalUnitPin(id: pin2, primaryName: "2")]
         var entity = HorizontalPoolItemFactory.newEntity(for: unit)
         entity.prefix = "C"
-        let gateID = try XCTUnwrap(entity.gates.keys.first)
+        let gateID = try #require(entity.gates.keys.first)
         var padstack = HorizontalPoolItemFactory.newPadstack(type: .top)
         let shapeID = HorizontalPoolItemFactory.newUUID()
         padstack.shapes = [shapeID: HorizontalPadstackShape(id: shapeID, form: .rectangle, params: [800_000, 900_000])]
@@ -102,11 +108,10 @@ final class SchematicMovePreviewTests: XCTestCase {
         return view.subviews.lazy.compactMap { self.renderer(in: $0) }.first
     }
 
-    func testEveryStepOfAMovePreviewMovesTheWholeSelectionAlike() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for the canvas") }
+    @Test(.requiresMetal) func testEveryStepOfAMovePreviewMovesTheWholeSelectionAlike() async throws {
         _ = NSApplication.shared
         let state = State(try sheet())
-        XCTAssertEqual(state.source.powerSymbols.count, 2)
+        #expect(state.source.powerSymbols.count == 2)
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
@@ -121,11 +126,11 @@ final class SchematicMovePreviewTests: XCTestCase {
             return predicate()
         }
         let mounted = await settle { state.actions != nil && self.renderer(in: hosted)?.presentedContentKey != nil }
-        XCTAssertTrue(mounted)
-        let renderer = try XCTUnwrap(renderer(in: hosted))
+        #expect(mounted)
+        let renderer = try #require(renderer(in: hosted))
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
 
         // Symbols, wires and power symbols, as the canvas files them.
         let groups = [4, 5, 9]
@@ -133,7 +138,7 @@ final class SchematicMovePreviewTests: XCTestCase {
             Dictionary(uniqueKeysWithValues: groups.map { ($0, renderer.residentLineEndpoints(compositeGroup: $0)) })
         }
         let before = lines()
-        for group in groups { XCTAssertFalse(before[group, default: []].isEmpty, "group \(group)") }
+        for group in groups { #expect(!before[group, default: []].isEmpty, "group \(group)") }
         // Twelve steps down, then twenty-four up, as the arrow keys go.
         let step: Float = 1_250_000
         let offsets = (1...12).map { -$0 } + (-11...12).map { $0 }
@@ -146,18 +151,18 @@ final class SchematicMovePreviewTests: XCTestCase {
                 let now = renderer.residentLineEndpoints(compositeGroup: 4)
                 return now.count == before[4]?.count && abs((now.first?.from.y ?? 0) - ((before[4]?.first?.from.y ?? 0) + offset)) < 16
             }
-            XCTAssertTrue(moved, "\(steps) steps drew")
+            #expect(moved, "\(steps) steps drew")
             let now = lines()
             for group in groups {
                 let original = before[group, default: []], preview = now[group, default: []]
-                XCTAssertEqual(preview.count, original.count, "\(steps) steps, group \(group)")
+                #expect(preview.count == original.count, "\(steps) steps, group \(group)")
                 // The buffers hold Float, a few nanometres apart this far
                 // from the origin.
                 let tolerance: Float = 16
                 for (index, (was, is_)) in zip(original, preview).enumerated()
                     where abs(is_.from.x - was.from.x) > tolerance || abs(is_.from.y - (was.from.y + offset)) > tolerance
                         || abs(is_.to.x - was.to.x) > tolerance || abs(is_.to.y - (was.to.y + offset)) > tolerance {
-                    XCTFail("\(steps) steps, group \(group), line \(index): \(was) drawn at \(is_)")
+                    Issue.record("\(steps) steps, group \(group), line \(index): \(was) drawn at \(is_)")
                 }
             }
         }

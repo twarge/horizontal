@@ -1,9 +1,9 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
-final class SchematicPinLabelTests: XCTestCase {
+@Suite struct SchematicPinLabelTests {
     private let anchor = HorizontalPoint(x: 0, y: 0)
     private let destination = HorizontalPoint(x: -2_500_000, y: 1_250_000)
     private let selection = [HorizontalSelectableRef(id: "label", type: .netLabel)]
@@ -24,58 +24,58 @@ final class SchematicPinLabelTests: XCTestCase {
         return sheet
     }
 
-    func testMovesOnlyJunctionEndOfZeroWireInEitherDirection() throws {
+    @Test func testMovesOnlyJunctionEndOfZeroWireInEitherDirection() throws {
         for reversed in [false, true] {
             var sheet = sheet(reversed: reversed)
             let pins = sheet.symbolPins
             SchematicMovePlanner.preparePinLabels(selected: selection, fixedPointKeys: [HorizontalCanvasModeSupport.pointKey(anchor)], sheet: &sheet)
             SchematicMovePlanner.movePinLabels(at: anchor, by: destination, selected: selection, sheet: &sheet)
-            XCTAssertEqual(sheet.netLabels[0].position, destination)
-            XCTAssertEqual(sheet.junctions["label-junction"], destination)
-            XCTAssertEqual(sheet.symbolPins, pins)
-            XCTAssertEqual(sheet.netLines.count, 1)
-            XCTAssertEqual(sheet.netLines[0].from, reversed ? destination : anchor)
-            XCTAssertEqual(sheet.netLines[0].to, reversed ? anchor : destination)
-            XCTAssertEqual(sheet.netLines[0].netID, "net")
+            #expect(sheet.netLabels[0].position == destination)
+            #expect(sheet.junctions["label-junction"] == destination)
+            #expect(sheet.symbolPins == pins)
+            #expect(sheet.netLines.count == 1)
+            #expect(sheet.netLines[0].from == (reversed ? destination : anchor))
+            #expect(sheet.netLines[0].to == (reversed ? anchor : destination))
+            #expect(sheet.netLines[0].netID == "net")
         }
     }
 
-    func testMissingWireIsRepresentedByAZeroLengthPinToJunctionWire() {
+    @Test func testMissingWireIsRepresentedByAZeroLengthPinToJunctionWire() {
         var sheet = sheet(zeroWire: false)
         SchematicMovePlanner.preparePinLabels(selected: selection, fixedPointKeys: [HorizontalCanvasModeSupport.pointKey(anchor)], sheet: &sheet)
-        XCTAssertEqual(sheet.netLines.count, 1)
-        XCTAssertEqual(sheet.netLines[0].length, 0)
-        XCTAssertEqual(sheet.netLines[0].schematicFrom, .pin("symbol/a"))
-        XCTAssertEqual(sheet.netLines[0].schematicTo, .junction("label-junction"))
+        #expect(sheet.netLines.count == 1)
+        #expect(sheet.netLines[0].length == 0)
+        #expect(sheet.netLines[0].schematicFrom == .pin("symbol/a"))
+        #expect(sheet.netLines[0].schematicTo == .junction("label-junction"))
         SchematicMovePlanner.movePinLabels(at: anchor, by: destination, selected: selection, sheet: &sheet)
-        XCTAssertEqual(sheet.netLines[0].from, anchor)
-        XCTAssertEqual(sheet.netLines[0].to, destination)
+        #expect(sheet.netLines[0].from == anchor)
+        #expect(sheet.netLines[0].to == destination)
     }
 
-    func testMovingOneLabelDoesNotMoveAnUnselectedLabelSharingItsJunction() {
+    @Test func testMovingOneLabelDoesNotMoveAnUnselectedLabelSharingItsJunction() {
         var sheet = sheet()
         var other = sheet.netLabels[0]
         other.id = "other"
         sheet.netLabels.append(other)
         SchematicMovePlanner.preparePinLabels(selected: selection, fixedPointKeys: [HorizontalCanvasModeSupport.pointKey(anchor)], sheet: &sheet)
         SchematicMovePlanner.movePinLabels(at: anchor, by: destination, selected: selection, sheet: &sheet)
-        XCTAssertEqual(sheet.netLabels[0].position, destination)
-        XCTAssertEqual(sheet.netLabels[1].position, anchor)
-        XCTAssertEqual(sheet.junctions["label-junction"], anchor)
-        XCTAssertEqual(sheet.netLines[0].length, 0)
-        XCTAssertEqual(sheet.netLines.count, 2)
+        #expect(sheet.netLabels[0].position == destination)
+        #expect(sheet.netLabels[1].position == anchor)
+        #expect(sheet.junctions["label-junction"] == anchor)
+        #expect(sheet.netLines[0].length == 0)
+        #expect(sheet.netLines.count == 2)
     }
 
-    func testPinEndpointAndMovedLabelSurviveSavingAndReloading() throws {
+    @Test func testPinEndpointAndMovedLabelSurviveSavingAndReloading() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("pin-label-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Test.horizontal")
         var archive = HorizontalProjectArchive.newProject()
         func put(_ path: String, _ json: JSONDictionary) throws {
             try archive.replaceRegularFileData(relativePath: path, with: JSONSerialization.data(withJSONObject: json))
         }
-        var schematic = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(archive.regularFileData(relativePath: "top_schematic.json"))) as? JSONDictionary)
-        let sheetID = try XCTUnwrap(schematic.dictionaryMap("sheets").keys.first)
+        var schematic = try #require(JSONSerialization.jsonObject(with: unwrap(archive.regularFileData(relativePath: "top_schematic.json"))) as? JSONDictionary)
+        let sheetID = try #require(schematic.dictionaryMap("sheets").keys.first)
         schematic["sheets"] = [sheetID: [
             "name": "Sheet", "index": 1,
             "symbols": ["symbol": ["symbol": "part-symbol", "component": "component", "gate": "gate",
@@ -85,7 +85,7 @@ final class SchematicPinLabelTests: XCTestCase {
             "net_lines": ["wire": ["from": ["pin": "symbol/a"], "to": ["junc": "label-junction"]]],
         ]]
         try put("top_schematic.json", schematic)
-        var block = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
+        var block = try #require(JSONSerialization.jsonObject(with: unwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
         block["nets"] = ["net": ["name": "SIGNAL"]]
         block["components"] = ["component": ["refdes": "R1", "value": "", "connections": ["gate/a": ["net": "net"]]]]
         try put("top_block.json", block)
@@ -96,22 +96,22 @@ final class SchematicPinLabelTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try archive.write(to: url)
         let project = try HorizontalProject.load(from: url)
-        var sheet = try XCTUnwrap(project.schematic?.sheets.first)
-        XCTAssertEqual(sheet.netLines.first?.schematicFrom, .pin("symbol/a"))
+        var sheet = try #require(project.schematic?.sheets.first)
+        #expect(sheet.netLines.first?.schematicFrom == .pin("symbol/a"))
         // A no-op save must not replace a coincident pin endpoint with the junction.
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: project.schematic!.url, in: project, to: &archive)
         var reloaded = try HorizontalProject.loadSnapshot(of: archive)
-        XCTAssertEqual(reloaded.schematic?.sheets.first?.netLines.first?.schematicFrom, .pin("symbol/a"))
+        #expect(reloaded.schematic?.sheets.first?.netLines.first?.schematicFrom == .pin("symbol/a"))
         SchematicMovePlanner.preparePinLabels(selected: selection, fixedPointKeys: [HorizontalCanvasModeSupport.pointKey(anchor)], sheet: &sheet)
         SchematicMovePlanner.movePinLabels(at: anchor, by: destination, selected: selection, sheet: &sheet)
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: project.schematic!.url, in: project, to: &archive)
         reloaded = try HorizontalProject.loadSnapshot(of: archive)
-        let saved = try XCTUnwrap(reloaded.schematic?.sheets.first)
-        XCTAssertEqual(saved.netLabels.first?.position, destination)
-        XCTAssertEqual(saved.netLines.first?.from, anchor)
-        XCTAssertEqual(saved.netLines.first?.to, destination)
-        XCTAssertEqual(saved.netLines.first?.schematicFrom, .pin("symbol/a"))
-        XCTAssertEqual(saved.netLines.first?.netID, "net")
-        XCTAssertFalse(HorizontalSchematicWarnings.evaluate(saved).flatMap(\.messages).contains("Zero length line"))
+        let saved = try #require(reloaded.schematic?.sheets.first)
+        #expect(saved.netLabels.first?.position == destination)
+        #expect(saved.netLines.first?.from == anchor)
+        #expect(saved.netLines.first?.to == destination)
+        #expect(saved.netLines.first?.schematicFrom == .pin("symbol/a"))
+        #expect(saved.netLines.first?.netID == "net")
+        #expect(!HorizontalSchematicWarnings.evaluate(saved).flatMap(\.messages).contains("Zero length line"))
     }
 }

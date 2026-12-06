@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Every edit of the board canvas leaves the rats' nest of the board it makes.
@@ -11,7 +11,7 @@ import XCTest
 /// and a board with no planes never pours: Board C drew 33 airwires where
 /// the board has 8, some running to where parts had been.
 @MainActor
-final class BoardEditAirwiresTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardEditAirwiresTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -126,49 +126,48 @@ final class BoardEditAirwiresTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         return (window, hosted)
     }
 
     /// Deleting the track that joined a1 and b1 leaves `n` an airwire between
     /// them, on the committed board, in what the canvas reports it draws and
     /// in its scene, beside `m`'s. Before, the board kept `m`'s alone.
-    func testADeleteOnABoardWithNoPlanesRemakesTheRatsNest() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testADeleteOnABoardWithNoPlanesRemakesTheRatsNest() async throws {
         let state = State(board())
-        XCTAssertEqual(state.source.airwires.map(\.netID), ["m"], "n is routed; only a2 and b2 need joining")
+        #expect(state.source.airwires.map(\.netID) == ["m"], "n is routed; only a2 and b2 need joining")
         let (window, hosted) = await mount(state)
         defer { window.close() }
         func sceneLines() -> [(from: SIMD2<Float>, to: SIMD2<Float>)] {
             layer("Metal overlay", in: hosted)?.residentLineEndpoints(compositeGroup: 0) ?? []
         }
         let drawn = await settle { self.draws(sceneLines(), self.a2, self.b2) }
-        XCTAssertTrue(drawn, "m's airwire is drawn")
-        XCTAssertFalse(draws(sceneLines(), a1, b1), "n is routed")
+        #expect(drawn, "m's airwire is drawn")
+        #expect(!draws(sceneLines(), a1, b1), "n is routed")
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         state.actions?.dispatch(.deleteSelection)
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(board.tracks, [], "the tracks went")
-        XCTAssertEqual(board.packages.count, 2, "the fixed parts stayed")
+        #expect(committed)
+        let board = try #require(state.committed.last)
+        #expect(board.tracks == [], "the tracks went")
+        #expect(board.packages.count == 2, "the fixed parts stayed")
 
         func ends(_ airwires: [HorizontalSegment]) -> Set<Set<HorizontalPoint>> {
             Set(airwires.map { [$0.from, $0.to] })
         }
-        XCTAssertEqual(ends(board.airwires), [[a1, b1], [a2, b2]], "the committed board's airwires")
+        #expect(ends(board.airwires) == [[a1, b1], [a2, b2]], "the committed board's airwires")
         var regenerated = HorizontalBoardConnectivity.recompute(board)
         regenerated.regenerateAirwires()
-        XCTAssertEqual(ends(board.airwires), ends(regenerated.airwires), "as a regeneration makes them")
+        #expect(ends(board.airwires) == ends(regenerated.airwires), "as a regeneration makes them")
 
         let reported = await settle { (state.actions?.drawnAirwires?()?.airwires.count ?? 0) == 2 }
-        XCTAssertTrue(reported, "the canvas says it draws both")
+        #expect(reported, "the canvas says it draws both")
         let redrawn = await settle { self.draws(sceneLines(), self.a1, self.b1) }
-        XCTAssertTrue(redrawn, "the scene draws n's airwire")
-        XCTAssertTrue(draws(sceneLines(), a2, b2), "and m's still")
+        #expect(redrawn, "the scene draws n's airwire")
+        #expect(draws(sceneLines(), a2, b2), "and m's still")
     }
 }
 #endif

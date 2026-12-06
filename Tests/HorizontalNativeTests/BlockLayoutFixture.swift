@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
@@ -44,7 +45,7 @@ final class BlockLayoutFixture {
                      pins[1]: HorizontalUnitPin(id: pins[1], primaryName: "2")]
         var entity = HorizontalPoolItemFactory.newEntity(for: unit)
         entity.prefix = "R"
-        let gate = try XCTUnwrap(entity.gates.keys.first)
+        let gate = try #require(entity.gates.keys.first)
         var symbol = HorizontalPoolItemFactory.newSymbol(for: unit)
         symbol.pins = [pins[0]: HorizontalSymbolPin(id: pins[0], position: HorizontalPoint(x: -5_000_000, y: 0), length: 2_500_000),
                        pins[1]: HorizontalSymbolPin(id: pins[1], position: HorizontalPoint(x: 5_000_000, y: 0), length: 2_500_000)]
@@ -85,7 +86,7 @@ final class BlockLayoutFixture {
 
         try apply([["op": "add_block", "name": "Channel", "id": channelID]])
         for (refdes, x) in [("R1", 10.0), ("R2", 30.0), ("R3", 50.0)] {
-            components[refdes] = try XCTUnwrap(try apply([
+            components[refdes] = try #require(try apply([
                 ["op": "ensure_component", "refdes": refdes, "part": partID],
                 ["op": "place_symbol", "component": refdes, "gate": gate, "x_mm": x, "y_mm": 10],
             ], block: "Channel").first?["component"] as? String)
@@ -108,16 +109,16 @@ final class BlockLayoutFixture {
 
         if nested {
             try apply([["op": "add_block", "name": "Sub"]])
-            subResistor = try XCTUnwrap(try apply([
+            subResistor = try #require(try apply([
                 ["op": "ensure_component", "refdes": "RS", "part": partID],
                 ["op": "place_symbol", "component": "RS", "gate": gate, "x_mm": 10, "y_mm": 10],
             ], block: "Sub").first?["component"] as? String)
-            subInstance = try XCTUnwrap(try apply([
+            subInstance = try #require(try apply([
                 ["op": "add_block_instance", "block": "Sub", "refdes": "S1"],
             ], block: "Channel").first?["block_instance"] as? String)
         }
         for index in 1...max(count, 1) {
-            let instance = try XCTUnwrap(try apply([
+            let instance = try #require(try apply([
                 ["op": "add_block_instance", "block": "Channel", "refdes": "I\(index)"],
             ]).first?["block_instance"] as? String)
             instances.append(instance)
@@ -214,7 +215,7 @@ final class BlockLayoutFixture {
 
     /// The match the board as it is makes.
     func match() throws -> HorizontalBlockLayoutMatch {
-        HorizontalBlockLayoutMatch(board: try board, instances: try XCTUnwrap(project.flattenedBlock).boardInstances)
+        HorizontalBlockLayoutMatch(board: try board, instances: try #require(project.flattenedBlock).boardInstances)
     }
 
     /// An instance's path, which the match keys it by.
@@ -237,12 +238,12 @@ final class BlockLayoutFixture {
     }
 
     var board: HorizontalBoard {
-        get throws { try XCTUnwrap(project.board) }
+        get throws { try #require(project.board) }
     }
 
     func boardJSON() throws -> JSONDictionary {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
     }
 
     func putBoard(_ board: JSONDictionary) throws {
@@ -260,7 +261,7 @@ final class BlockLayoutFixture {
 
     /// The package placed for flat component `componentID`.
     func package(of componentID: String) throws -> HorizontalPlacement {
-        try XCTUnwrap(try board.packages.first { $0.componentID?.lowercased() == componentID.lowercased() })
+        try #require(try board.packages.first { $0.componentID?.lowercased() == componentID.lowercased() })
     }
 }
 
@@ -278,8 +279,8 @@ final class BlockLayoutDispatchClient {
 
     init(path: String) throws {
         self.path = path
-        let summary = try XCTUnwrap(try result("open_project", ["path": path]) as? JSONDictionary)
-        handle = try XCTUnwrap(summary["handle"] as? Int)
+        let summary = try #require(try result("open_project", ["path": path]) as? JSONDictionary)
+        handle = try #require(summary["handle"] as? Int)
     }
 
     func close() {
@@ -298,14 +299,14 @@ final class BlockLayoutDispatchClient {
         }
         let request: JSONDictionary = ["jsonrpc": "2.0", "id": 1, "method": method, "params": params]
         let response = HorizontalDispatch.call(String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self))
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(response.utf8)) as? JSONDictionary)
+        return try #require(JSONSerialization.jsonObject(with: Data(response.utf8)) as? JSONDictionary)
     }
 
     func result(_ method: String, _ params: JSONDictionary = [:]) throws -> Any {
         let response = try call(method, params)
         if let error = response["error"] {
-            XCTFail("\(method) failed: \(error)")
+            Issue.record("\(method) failed: \(error)")
         }
-        return try XCTUnwrap(response["result"])
+        return try #require(response["result"])
     }
 }

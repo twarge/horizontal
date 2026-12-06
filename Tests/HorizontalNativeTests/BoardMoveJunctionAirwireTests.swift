@@ -2,14 +2,14 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Two parts joined by a track with a bend, moved together: the move's live
 /// rats' nest left the bend's junction where it was, a piece of the net on its
 /// own, and drew an airwire from the moving parts to that empty spot.
 @MainActor
-final class BoardMoveJunctionAirwireTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMoveJunctionAirwireTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -115,13 +115,13 @@ final class BoardMoveJunctionAirwireTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: Key = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         return (window, hosted, key)
     }
@@ -129,30 +129,29 @@ final class BoardMoveJunctionAirwireTests: XCTestCase {
     /// The committed board carries the rats' nest of the board as it now is,
     /// which the canvas draws once the edit ends: the one the board had
     /// stayed until a pour remade it, and no pour comes without planes.
-    private func assertRatsNestIsCurrent(_ board: HorizontalBoard, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertRatsNestIsCurrent(_ board: HorizontalBoard, sourceLocation: SourceLocation = #_sourceLocation) {
         var regenerated = HorizontalBoardConnectivity.recompute(board)
         regenerated.regenerateAirwires()
-        XCTAssertEqual(regenerated.airwires.map(\.netID), ["m"], "the board is routed as it was", file: file, line: line)
+        #expect(regenerated.airwires.map(\.netID) == ["m"], "the board is routed as it was", sourceLocation: sourceLocation)
         func ends(_ airwires: [HorizontalSegment]) -> Set<Set<HorizontalPoint>> {
             Set(airwires.map { [$0.from, $0.to] })
         }
-        XCTAssertEqual(ends(board.airwires), ends(regenerated.airwires), "the committed board's airwires", file: file, line: line)
+        #expect(ends(board.airwires) == ends(regenerated.airwires), "the committed board's airwires", sourceLocation: sourceLocation)
     }
 
-    func testMovingTwoPartsAndTheirBentTrackDrawsNoAirwireToTheBend() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testMovingTwoPartsAndTheirBentTrackDrawsNoAirwireToTheBend() async throws {
         let state = State(board())
-        XCTAssertEqual(state.source.airwires.map(\.netID), ["m"], "n is routed; only a2 and b2 need joining")
+        #expect(state.source.airwires.map(\.netID) == ["m"], "n is routed; only a2 and b2 need joining")
         let (window, hosted, key) = try await mount(state)
         defer { window.close() }
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         // The top overlay is made once the selection is drawn in it.
         let drawn = await settle { !(self.overlayRenderer(in: hosted)?.residentHandleCenters().isEmpty ?? true) }
-        XCTAssertTrue(drawn, "the selection draws handles")
-        let renderer = try XCTUnwrap(overlayRenderer(in: hosted))
+        #expect(drawn, "the selection draws handles")
+        let renderer = try #require(overlayRenderer(in: hosted))
 
         // Up one step, and again once the live airwires have landed, so the
         // overlay draws them for where the move has got to.
@@ -164,41 +163,40 @@ final class BoardMoveJunctionAirwireTests: XCTestCase {
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
-        let movedBend = try XCTUnwrap(board.junctions["j"])
+        #expect(committed)
+        let board = try #require(state.committed.last)
+        let movedBend = try #require(board.junctions["j"])
         let delta = movedBend - bend
-        XCTAssertGreaterThan(delta.y, 0, "the move went up, the bend with it")
-        XCTAssertEqual(board.tracks.first { $0.id == "t1" }?.to, movedBend)
-        XCTAssertEqual(board.tracks.first { $0.id == "t2" }?.from, movedBend)
+        #expect(delta.y > 0, "the move went up, the bend with it")
+        #expect(board.tracks.first { $0.id == "t1" }?.to == movedBend)
+        #expect(board.tracks.first { $0.id == "t2" }?.from == movedBend)
 
         func near(_ point: SIMD2<Float>, _ expected: HorizontalPoint) -> Bool {
             abs(Double(point.x) - expected.x) < 50 && abs(Double(point.y) - expected.y) < 50
         }
         let a2 = HorizontalPoint(x: 0, y: 8 * mm) + delta, b2 = HorizontalPoint(x: 20 * mm, y: 8 * mm) + delta
-        XCTAssertTrue(shownLines.contains { (near($0.from, a2) && near($0.to, b2)) || (near($0.from, b2) && near($0.to, a2)) },
-                      "the move drew m's airwire live, so the live rats' nest had landed")
-        XCTAssertFalse(shownLines.contains { near($0.from, bend) || near($0.to, bend) },
-                       "no airwire runs to where the bend was")
+        #expect(shownLines.contains { (near($0.from, a2) && near($0.to, b2)) || (near($0.from, b2) && near($0.to, a2)) },
+                "the move drew m's airwire live, so the live rats' nest had landed")
+        #expect(!(shownLines.contains { near($0.from, bend) || near($0.to, bend) }),
+                "no airwire runs to where the bend was")
         assertRatsNestIsCurrent(board)
     }
 
     /// R at rest turns the parts and the track about them, and the committed
     /// board's airwire leaves from where the turn put the pads.
-    func testTurningTwoPartsAndTheirBentTrackRemakesTheRatsNest() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTurningTwoPartsAndTheirBentTrackRemakesTheRatsNest() async throws {
         let state = State(board())
         let (window, _, key) = try await mount(state)
         defer { window.close() }
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         try key(15, "r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
-        XCTAssertNotEqual(board.packagePadPositions["pa/a2"], HorizontalPoint(x: 0, y: 8 * mm), "the parts turned")
+        #expect(committed)
+        let board = try #require(state.committed.last)
+        #expect(board.packagePadPositions["pa/a2"] != HorizontalPoint(x: 0, y: 8 * mm), "the parts turned")
         assertRatsNestIsCurrent(board)
     }
 }

@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The selected tracks a move reshapes, an end of theirs staying put, are
 /// outlined where the move takes their ends (`BoardMovingTrackOutlines`), and
 /// those it carries whole are left to the shift that carries the rest.
-final class BoardMovingTrackOutlinesTests: XCTestCase {
+@Suite struct BoardMovingTrackOutlinesTests {
     private let pad = HorizontalPoint(x: 0, y: 0)
     private let otherPad = HorizontalPoint(x: 0, y: 2_000_000)
     private let corner = HorizontalPoint(x: 1_000_000, y: 0)
@@ -34,7 +35,7 @@ final class BoardMovingTrackOutlinesTests: XCTestCase {
     }
 
     /// One end moving, none, or both: only the first two are reshaped.
-    func testReshapedAreTheTracksTheMoveDoesNotCarryWhole() {
+    @Test func testReshapedAreTheTracksTheMoveDoesNotCarryWhole() {
         var plan = BoardResidentMovePlan()
         plan.segmentMoves[ref("swings")] = BoardResidentSegmentMove(movesTo: true)
         plan.segmentMoves[ref("carried")] = BoardResidentSegmentMove(movesFrom: true, movesTo: true)
@@ -48,43 +49,43 @@ final class BoardMovingTrackOutlinesTests: XCTestCase {
                 netTies: [track("tie", corner, far)]
             )
         )
-        XCTAssertEqual(outlines.refs, [ref("swings"), ref("stays"), ref("tie", type: .boardNetTie)])
-        XCTAssertNil(outlines.tracks.first { $0.ref == ref("stays") }?.move, "neither end of a pad-to-pad track moves")
+        #expect(outlines.refs == [ref("swings"), ref("stays"), ref("tie", type: .boardNetTie)])
+        #expect(outlines.tracks.first { $0.ref == ref("stays") }?.move == nil, "neither end of a pad-to-pad track moves")
     }
 
     /// An arc moving both ends but not its centre is reshaped; with its
     /// centre too it is carried.
-    func testAnArcIsCarriedOnlyWithItsCentre() {
+    @Test func testAnArcIsCarriedOnlyWithItsCentre() {
         let arc = track("arc", corner, far, center: HorizontalPoint(x: 1_000_000, y: 500_000))
         var plan = BoardResidentMovePlan()
         plan.segmentMoves[ref("arc")] = BoardResidentSegmentMove(movesFrom: true, movesTo: true)
-        XCTAssertEqual(BoardMovingTrackOutlines(selectedRefs: [ref("arc")], plan: plan, board: board(tracks: [arc])).refs,
-                       [ref("arc")])
+        #expect(BoardMovingTrackOutlines(selectedRefs: [ref("arc")], plan: plan, board: board(tracks: [arc])).refs
+                == [ref("arc")])
         plan.segmentMoves[ref("arc")]?.movesCenter = true
-        XCTAssertTrue(BoardMovingTrackOutlines(selectedRefs: [ref("arc")], plan: plan, board: board(tracks: [arc])).isEmpty)
+        #expect(BoardMovingTrackOutlines(selectedRefs: [ref("arc")], plan: plan, board: board(tracks: [arc])).isEmpty)
     }
 
     /// The selectables follow the moving end and leave the pad end; with no
     /// move they are the track's own.
-    func testSelectablesFollowTheMovingEndOnly() throws {
+    @Test func testSelectablesFollowTheMovingEndOnly() throws {
         var plan = BoardResidentMovePlan()
         plan.segmentMoves[ref("t1")] = BoardResidentSegmentMove(movesTo: true)
         let t1 = track("t1", pad, corner)
         let outlines = BoardMovingTrackOutlines(selectedRefs: [ref("t1")], plan: plan, board: board(tracks: [t1]))
         let shift = HorizontalPoint(x: 0, y: 500_000)
 
-        let moved = try XCTUnwrap(outlines.selectables(at: HorizontalPlacementTransform(shift: shift, angle: 0, mirrored: false))[ref("t1")])
-        let box = try XCTUnwrap(moved.first { !$0.isPoint })
-        XCTAssertEqual(box.handlePoints, [pad, corner + shift], "the box runs from the pad to the moved end")
-        XCTAssertEqual(moved.first { $0.isPoint }?.center, (pad + corner + shift) * 0.5, "the grab handle is the moved middle")
+        let moved = try #require(outlines.selectables(at: HorizontalPlacementTransform(shift: shift, angle: 0, mirrored: false))[ref("t1")])
+        let box = try #require(moved.first { !$0.isPoint })
+        #expect(box.handlePoints == [pad, corner + shift], "the box runs from the pad to the moved end")
+        #expect(moved.first { $0.isPoint }?.center == (pad + corner + shift) * 0.5, "the grab handle is the moved middle")
 
-        let still = try XCTUnwrap(outlines.selectables(at: .identity)[ref("t1")])
-        XCTAssertEqual(still.first { !$0.isPoint }?.handlePoints, [pad, corner])
+        let still = try #require(outlines.selectables(at: .identity)[ref("t1")])
+        #expect(still.first { !$0.isPoint }?.handlePoints == [pad, corner])
     }
 
     /// A turn made while moving turns the moving end about the origin as the
     /// scene does, and the arc widths come from the tracks themselves.
-    func testMovedEndsFollowTheWholePlacement() {
+    @Test func testMovedEndsFollowTheWholePlacement() {
         let quarter = HorizontalCanvasModeSupport.fullTurnAngle / 4
         let placement = HorizontalPlacementTransform(shift: HorizontalPoint(x: 10, y: 0), angle: quarter, mirrored: false)
         let moved = BoardMovingTrackOutlines.moved(
@@ -92,11 +93,11 @@ final class BoardMovingTrackOutlinesTests: XCTestCase {
             by: BoardResidentSegmentMove(movesTo: true),
             placement: placement
         )
-        XCTAssertEqual(moved.from, pad)
-        XCTAssertEqual(moved.to, placement.applying(to: corner))
+        #expect(moved.from == pad)
+        #expect(moved.to == placement.applying(to: corner))
 
         let arc = track("arc", corner, far, center: HorizontalPoint(x: 1_000_000, y: 500_000))
         let outlines = BoardMovingTrackOutlines(selectedRefs: [ref("arc")], plan: BoardResidentMovePlan(), board: board(tracks: [arc]))
-        XCTAssertEqual(outlines.arcWidths, ["arc": 200_000])
+        #expect(outlines.arcWidths == ["arc": 200_000])
     }
 }

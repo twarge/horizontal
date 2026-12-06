@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// What the board canvas deletes, and how it moves a keepout, reaching the
@@ -14,7 +14,13 @@ import XCTest
 /// the plane, as the board loads them, and the writer wrote neither, so a
 /// moved keepout went back too.
 @MainActor
-final class BoardDeletionPersistenceTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardDeletionPersistenceTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -60,7 +66,7 @@ final class BoardDeletionPersistenceTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-board-deletes-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject(blankBoard: true).write(to: url)
         project = try HorizontalProject.load(from: url)
@@ -68,8 +74,8 @@ final class BoardDeletionPersistenceTests: XCTestCase {
     }
 
     private func boardJSON() throws -> [String: Any] {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     private func writtenKeys(_ key: String) throws -> Set<String> {
@@ -77,9 +83,9 @@ final class BoardDeletionPersistenceTests: XCTestCase {
     }
 
     private func writtenPolygonY(_ id: String) throws -> Int {
-        let polygon = try XCTUnwrap((try boardJSON()["polygons"] as? [String: Any])?[id] as? [String: Any])
-        let vertex = try XCTUnwrap((polygon["vertices"] as? [[String: Any]])?.first)
-        return try XCTUnwrap((vertex["position"] as? [NSNumber])?[1].intValue)
+        let polygon = try #require((try boardJSON()["polygons"] as? [String: Any])?[id] as? [String: Any])
+        let vertex = try #require((polygon["vertices"] as? [[String: Any]])?.first)
+        return try #require((vertex["position"] as? [NSNumber])?[1].intValue)
     }
 
     /// The template project with a plain top-copper polygon, a hole and a
@@ -100,10 +106,10 @@ final class BoardDeletionPersistenceTests: XCTestCase {
         var reloaded = try HorizontalProject.loadSnapshot(of: archive)
         reloaded.rebaseURLs(onto: project)
         project = reloaded
-        let board = try XCTUnwrap(project.board)
-        XCTAssertEqual(board.polygons.map(\.id), ["loose"], "a keepout's polygon is the keepout's, not the board's")
-        XCTAssertEqual(board.keepouts.map(\.id), ["ko"])
-        XCTAssertEqual(board.holes.map(\.id), ["hole-1"])
+        let board = try #require(project.board)
+        #expect(board.polygons.map(\.id) == ["loose"], "a keepout's polygon is the keepout's, not the board's")
+        #expect(board.keepouts.map(\.id) == ["ko"])
+        #expect(board.holes.map(\.id) == ["hole-1"])
         return board
     }
 
@@ -119,7 +125,7 @@ final class BoardDeletionPersistenceTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -130,13 +136,13 @@ final class BoardDeletionPersistenceTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         return (window, key)
     }
@@ -144,7 +150,7 @@ final class BoardDeletionPersistenceTests: XCTestCase {
     private func selectAll(_ state: State, including types: Set<HorizontalObjectType>) async {
         state.actions?.dispatch(.selectAll)
         let selected = await settle { types.isSubset(of: Set(state.details.groups.map(\.type))) }
-        XCTAssertTrue(selected, "selected \(state.details.groups.map(\.type))")
+        #expect(selected, "selected \(state.details.groups.map(\.type))")
     }
 
     private func deleteSelection(_ state: State) async throws -> HorizontalBoard {
@@ -152,33 +158,33 @@ final class BoardDeletionPersistenceTests: XCTestCase {
         state.actions?.dispatch(.deleteSelection)
         state.undo.endUndoGrouping()
         let deleted = await settle { state.committed.count == 1 }
-        XCTAssertTrue(deleted)
-        return try XCTUnwrap(state.committed.last)
+        #expect(deleted)
+        return try #require(state.committed.last)
     }
 
-    func testDeletedPolygonsHolesAndKeepoutsLeaveTheFile() async throws {
+    @Test(.requiresMetal) func testDeletedPolygonsHolesAndKeepoutsLeaveTheFile() async throws {
         let state = State(try loadedFixture())
         let (window, _) = try await mount(state)
         defer { window.close() }
 
         await selectAll(state, including: [.polygonEdge, .boardHole])
-        XCTAssertTrue(state.details.groups.first { $0.type == .polygonEdge }?.items.contains { $0.ref.id == "ko-poly" } ?? false,
-                      "a keepout is picked by its polygon")
+        #expect(state.details.groups.first { $0.type == .polygonEdge }?.items.contains { $0.ref.id == "ko-poly" } ?? false,
+                "a keepout is picked by its polygon")
         let after = try await deleteSelection(state)
-        XCTAssertTrue(after.polygons.isEmpty)
-        XCTAssertTrue(after.keepouts.isEmpty)
-        XCTAssertTrue(after.holes.isEmpty)
+        #expect(after.polygons.isEmpty)
+        #expect(after.keepouts.isEmpty)
+        #expect(after.holes.isEmpty)
 
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        XCTAssertFalse(try writtenKeys("polygons").contains("loose"), "the polygon is gone from the file")
-        XCTAssertFalse(try writtenKeys("holes").contains("hole-1"), "the hole too")
-        XCTAssertFalse(try writtenKeys("keepouts").contains("ko"), "the keepout too")
-        XCTAssertFalse(try writtenKeys("polygons").contains("ko-poly"), "with its outline, as Horizon's keepout goes with its polygon")
-        let reloaded = try XCTUnwrap(try HorizontalProject.loadSnapshot(of: archive).board)
-        XCTAssertTrue(reloaded.polygons.isEmpty && reloaded.keepouts.isEmpty && reloaded.holes.isEmpty, "and none comes back")
+        #expect(try !writtenKeys("polygons").contains("loose"), "the polygon is gone from the file")
+        #expect(try !writtenKeys("holes").contains("hole-1"), "the hole too")
+        #expect(try !writtenKeys("keepouts").contains("ko"), "the keepout too")
+        #expect(try !writtenKeys("polygons").contains("ko-poly"), "with its outline, as Horizon's keepout goes with its polygon")
+        let reloaded = try #require(try HorizontalProject.loadSnapshot(of: archive).board)
+        #expect(reloaded.polygons.isEmpty && reloaded.keepouts.isEmpty && reloaded.holes.isEmpty, "and none comes back")
     }
 
-    func testAMovedKeepoutIsWrittenWhereItWent() async throws {
+    @Test(.requiresMetal) func testAMovedKeepoutIsWrittenWhereItWent() async throws {
         let state = State(try loadedFixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
@@ -186,28 +192,28 @@ final class BoardDeletionPersistenceTests: XCTestCase {
 
         await selectAll(state, including: [.polygonEdge])
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         try key(126, "\u{f700}")
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
+        #expect(moving)
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.commitInteraction)
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let after = try XCTUnwrap(state.committed.last)
-        let moved = try XCTUnwrap(after.keepouts.first?.polygon.vertices.first?.y)
+        #expect(committed)
+        let after = try #require(state.committed.last)
+        let moved = try #require(after.keepouts.first?.polygon.vertices.first?.y)
 
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        XCTAssertNotEqual(Int(moved), before, "the keepout moved")
-        XCTAssertEqual(try writtenPolygonY("ko-poly"), Int(moved), "and its outline is written where it went")
+        #expect(Int(moved) != before, "the keepout moved")
+        #expect(try writtenPolygonY("ko-poly") == Int(moved), "and its outline is written where it went")
     }
 
     /// Deleting a plane's outline takes the plane with it, as Horizon's
     /// Board::delete_dependants takes a plane whose polygon is gone.
-    func testDeletingAPlanesOutlineTakesThePlane() async throws {
+    @Test(.requiresMetal) func testDeletingAPlanesOutlineTakesThePlane() async throws {
         try newProject()
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         board.netDetails["gnd"] = HorizontalNetDetails(id: "gnd", name: "GND")
         let outline = HorizontalPolygon(id: "pour", vertices: [
             HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: Double(20 * mm), y: 0),
@@ -216,19 +222,19 @@ final class BoardDeletionPersistenceTests: XCTestCase {
         let plane = HorizontalPlane(polygon: outline, draft: HorizontalPlaneEditorDraft(netID: "gnd"))
         board.planes.append(plane)
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        XCTAssertTrue(try writtenKeys("polygons").contains("pour"))
+        #expect(try writtenKeys("polygons").contains("pour"))
 
         let state = State(board)
         let (window, _) = try await mount(state)
         defer { window.close() }
         await selectAll(state, including: [.polygonEdge])
         let after = try await deleteSelection(state)
-        XCTAssertTrue(after.planes.isEmpty, "the plane went with its outline")
-        XCTAssertTrue(after.polygons.isEmpty)
+        #expect(after.planes.isEmpty, "the plane went with its outline")
+        #expect(after.polygons.isEmpty)
 
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        XCTAssertFalse(try writtenKeys("planes").contains(plane.id))
-        XCTAssertFalse(try writtenKeys("polygons").contains("pour"))
+        #expect(try !writtenKeys("planes").contains(plane.id))
+        #expect(try !writtenKeys("polygons").contains("pour"))
     }
 }
 #endif

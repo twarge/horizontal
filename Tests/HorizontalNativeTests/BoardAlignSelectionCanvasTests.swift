@@ -1,14 +1,14 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Edit ▸ Align on the board canvas: the selected packages line up, the
 /// copper on their pads follows, a fixed package stays, and one undo puts it
 /// all back.
 @MainActor
-final class BoardAlignSelectionCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardAlignSelectionCanvasTests {
     @MainActor private final class State: ObservableObject {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -78,8 +78,7 @@ final class BoardAlignSelectionCanvasTests: XCTestCase {
         board?.packages.first { $0.id == id }?.position
     }
 
-    func testAlignLeftLinesUpThePartsOnTheFixedOneAndUndoPutsThemBack() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testAlignLeftLinesUpThePartsOnTheFixedOneAndUndoPutsThemBack() async throws {
         let original = fixture()
         let state = State(original)
         _ = NSApplication.shared
@@ -93,37 +92,37 @@ final class BoardAlignSelectionCanvasTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { (state.actions?.alignableSelectionCount ?? 0) == 3 }
-        XCTAssertTrue(selected, "the three parts can be aligned")
+        #expect(selected, "the three parts can be aligned")
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.alignSelection(.left))
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let aligned = try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        let aligned = try #require(state.committed.last)
 
         // The fixed part, leftmost, sets the edge and stays; the others'
         // boxes, the same size, take its left edge.
-        XCTAssertEqual(position("b", aligned), position("b", original))
-        XCTAssertEqual(position("a", aligned), HorizontalPoint(x: 5_000_000, y: 10_000_000))
-        XCTAssertEqual(position("c", aligned), HorizontalPoint(x: 5_000_000, y: 30_000_000))
-        let track = try XCTUnwrap(aligned.tracks.first { $0.id == "track" })
-        XCTAssertEqual(track.from, HorizontalPoint(x: 5_000_000, y: 30_000_000), "the track on the pad follows it")
-        XCTAssertEqual(track.to, HorizontalPoint(x: 25_000_000, y: 30_000_000), "and its free end stays")
+        #expect(position("b", aligned) == position("b", original))
+        #expect(position("a", aligned) == HorizontalPoint(x: 5_000_000, y: 10_000_000))
+        #expect(position("c", aligned) == HorizontalPoint(x: 5_000_000, y: 30_000_000))
+        let track = try #require(aligned.tracks.first { $0.id == "track" })
+        #expect(track.from == HorizontalPoint(x: 5_000_000, y: 30_000_000), "the track on the pad follows it")
+        #expect(track.to == HorizontalPoint(x: 25_000_000, y: 30_000_000), "and its free end stays")
 
-        XCTAssertTrue(state.undo.canUndo)
-        XCTAssertEqual(state.undo.undoActionName, "Align Left")
+        #expect(state.undo.canUndo)
+        #expect(state.undo.undoActionName == "Align Left")
         state.undo.undo()
         let undone = await settle { state.committed.count == 2 }
-        XCTAssertTrue(undone)
-        let restored = try XCTUnwrap(state.committed.last)
+        #expect(undone)
+        let restored = try #require(state.committed.last)
         for id in ["a", "b", "c"] {
-            XCTAssertEqual(position(id, restored), position(id, original), "one undo puts \(id) back")
+            #expect(position(id, restored) == position(id, original), "one undo puts \(id) back")
         }
-        XCTAssertEqual(restored.tracks.first?.from, original.tracks.first?.from)
+        #expect(restored.tracks.first?.from == original.tracks.first?.from)
     }
 }
 #endif

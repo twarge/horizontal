@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A package's drills and keepouts are parts of the package: the board picks
@@ -9,7 +9,7 @@ import XCTest
 /// selectable as board holes of their own, so a click on one took the drill
 /// (the smallest thing there) and a move or a delete took it off its pad.
 @MainActor
-final class BoardPackagePartSelectionTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardPackagePartSelectionTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var actions: HorizontalCanvasCommandActions?
@@ -84,8 +84,7 @@ final class BoardPackagePartSelectionTests: XCTestCase {
 
     /// Select All picks from what a click can pick: the package and the free
     /// hole and keepout, and none of the package's own parts.
-    func testSelectAllTakesThePackageWholeAndNotItsDrillOrKeepout() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testSelectAllTakesThePackageWholeAndNotItsDrillOrKeepout() async throws {
         let state = State(board())
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -98,17 +97,17 @@ final class BoardPackagePartSelectionTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         state.actions?.dispatch(.selectAll)
         let published = await settle { !self.selected(.boardPackage, in: state.details).isEmpty }
-        XCTAssertTrue(published, "the selection reaches the sidebar")
+        #expect(published, "the selection reaches the sidebar")
 
-        XCTAssertEqual(selected(.boardPackage, in: state.details), ["pkg"])
-        XCTAssertEqual(selected(.boardHole, in: state.details), ["h"], "the pad's drill is the package's, not a hole of its own")
+        #expect(selected(.boardPackage, in: state.details) == ["pkg"])
+        #expect(selected(.boardHole, in: state.details) == ["h"], "the pad's drill is the package's, not a hole of its own")
         // A free keepout is picked by its outline, as any polygon is.
-        XCTAssertEqual(selected(.polygonEdge, in: state.details), ["k"], "and so is its keepout")
-        XCTAssertEqual(selected(.keepout, in: state.details), [])
+        #expect(selected(.polygonEdge, in: state.details) == ["k"], "and so is its keepout")
+        #expect(selected(.keepout, in: state.details) == [])
     }
 }
 #endif

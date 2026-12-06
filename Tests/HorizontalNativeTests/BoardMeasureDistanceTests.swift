@@ -1,47 +1,49 @@
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Design ▸ Measure Distance (`BoardMeasureState`, `BoardMeasurement`): the
 /// arithmetic, what the readout says, and how the clicks go.
-final class BoardMeasureDistanceTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMeasureDistanceTests {
     private func mm(_ x: Double, _ y: Double) -> HorizontalPoint {
         HorizontalPoint(x: x * 1_000_000, y: y * 1_000_000)
     }
 
-    func testTheRunAcrossAndUpTheDistanceAndTheAngle() {
+    @Test func testTheRunAcrossAndUpTheDistanceAndTheAngle() {
         let measurement = BoardMeasurement(from: mm(1, 2), to: mm(4, -2))
-        XCTAssertEqual(measurement.dx, 3_000_000)
-        XCTAssertEqual(measurement.dy, -4_000_000)
-        XCTAssertEqual(measurement.distance, 5_000_000)
-        XCTAssertEqual(measurement.angle, -53.13, accuracy: 0.01)
-        XCTAssertEqual(measurement.text, "Δx +3.000 mm   Δy \u{2212}4.000 mm   d 5.000 mm   α \u{2212}53.1°")
+        #expect(measurement.dx == 3_000_000)
+        #expect(measurement.dy == -4_000_000)
+        #expect(measurement.distance == 5_000_000)
+        expectEqual(measurement.angle, -53.13, accuracy: 0.01)
+        #expect(measurement.text == "Δx +3.000 mm   Δy \u{2212}4.000 mm   d 5.000 mm   α \u{2212}53.1°")
     }
 
-    func testARunAlongOneAxisSaysThatAxisAlone() {
-        XCTAssertEqual(BoardMeasurement(from: mm(0, 0), to: mm(-2.5, 0)).text, "Δx \u{2212}2.500 mm")
-        XCTAssertEqual(BoardMeasurement(from: mm(0, 0), to: mm(0, 0.001)).text, "Δy +0.001 mm")
-        XCTAssertEqual(BoardMeasurement(from: mm(1, 1), to: mm(1, 1)).text, "d 0.000 mm")
-        XCTAssertEqual(BoardMeasurement(from: mm(1, 1), to: mm(1, 1)).angle, 0)
+    @Test func testARunAlongOneAxisSaysThatAxisAlone() {
+        #expect(BoardMeasurement(from: mm(0, 0), to: mm(-2.5, 0)).text == "Δx \u{2212}2.500 mm")
+        #expect(BoardMeasurement(from: mm(0, 0), to: mm(0, 0.001)).text == "Δy +0.001 mm")
+        #expect(BoardMeasurement(from: mm(1, 1), to: mm(1, 1)).text == "d 0.000 mm")
+        #expect(BoardMeasurement(from: mm(1, 1), to: mm(1, 1)).angle == 0)
     }
 
-    func testTheMeasurementFollowsTheCursorUntilTheSecondClickHoldsIt() {
+    @Test func testTheMeasurementFollowsTheCursorUntilTheSecondClickHoldsIt() {
         var state = BoardMeasureState()
-        XCTAssertNil(state.measurement)
-        XCTAssertTrue(state.statusText.contains("click the first point"))
+        #expect(state.measurement == nil)
+        #expect(state.statusText.contains("click the first point"))
 
         state.click(at: mm(0, 0))
-        XCTAssertTrue(state.move(to: mm(1, 1)))
-        XCTAssertEqual(state.measurement, BoardMeasurement(from: mm(0, 0), to: mm(1, 1)))
-        XCTAssertTrue(state.statusText.contains("click the second point"))
+        let followed = state.move(to: mm(1, 1))
+        #expect(followed)
+        #expect(state.measurement == BoardMeasurement(from: mm(0, 0), to: mm(1, 1)))
+        #expect(state.statusText.contains("click the second point"))
 
         state.click(at: mm(3, 0))
-        XCTAssertFalse(state.move(to: mm(9, 9)), "a held measurement doesn't follow the cursor")
-        XCTAssertEqual(state.measurement, BoardMeasurement(from: mm(0, 0), to: mm(3, 0)))
-        XCTAssertEqual(state.statusText, "Measure: Δx +3.000 mm   click to measure again   Esc leaves the tool")
+        let heldFollowed = state.move(to: mm(9, 9))
+        #expect(!heldFollowed, "a held measurement doesn't follow the cursor")
+        #expect(state.measurement == BoardMeasurement(from: mm(0, 0), to: mm(3, 0)))
+        #expect(state.statusText == "Measure: Δx +3.000 mm   click to measure again   Esc leaves the tool")
 
         state.click(at: mm(5, 5))
-        XCTAssertNil(state.to, "the next click starts another")
-        XCTAssertEqual(state.measurement, BoardMeasurement(from: mm(5, 5), to: mm(5, 5)))
+        #expect(state.to == nil, "the next click starts another")
+        #expect(state.measurement == BoardMeasurement(from: mm(5, 5), to: mm(5, 5)))
     }
 }
 
@@ -52,7 +54,7 @@ import SwiftUI
 /// The measure tool on the canvas: it starts on a locked board, since it
 /// changes nothing, takes Esc to leave, and edits nothing on the way.
 @MainActor
-final class BoardMeasureDistanceCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMeasureDistanceCanvasTests {
     @MainActor private final class State: ObservableObject {
         var committed: [HorizontalBoard] = []
         var actions: HorizontalCanvasCommandActions?
@@ -77,8 +79,7 @@ final class BoardMeasureDistanceCanvasTests: XCTestCase {
         return predicate()
     }
 
-    func testMeasuringStartsOnALockedBoardAndEscLeavesIt() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testMeasuringStartsOnALockedBoardAndEscLeavesIt() async throws {
         let state = State()
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state, board: HorizontalGerberExportFixture.board())
@@ -91,16 +92,16 @@ final class BoardMeasureDistanceCanvasTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
-        XCTAssertEqual(state.actions?.canMeasureDistance, true, "offered on a locked board")
+        #expect(mounted)
+        #expect(state.actions?.canMeasureDistance == true, "offered on a locked board")
 
         state.actions?.dispatch(.measureDistance)
         let measuring = await settle { state.actions?.canCancelInteraction == true }
-        XCTAssertTrue(measuring, "the tool is on")
+        #expect(measuring, "the tool is on")
         state.actions?.dispatch(.cancelInteraction)
         let left = await settle { state.actions?.canCancelInteraction == false }
-        XCTAssertTrue(left, "Esc leaves it")
-        XCTAssertTrue(state.committed.isEmpty, "and nothing was edited")
+        #expect(left, "Esc leaves it")
+        #expect(state.committed.isEmpty, "and nothing was edited")
     }
 }
 #endif

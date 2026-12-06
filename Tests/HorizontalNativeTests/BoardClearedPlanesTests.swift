@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Clear All Planes leaves the planes unpoured until Update All Planes: the
 /// board says they were cleared, which is what stops the pour that follows an
 /// edit, and only a pour's fills taken in end it.
-final class BoardClearedPlanesTests: XCTestCase {
+@Suite struct BoardClearedPlanesTests {
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
     private let net = "net-a"
@@ -59,47 +60,47 @@ final class BoardClearedPlanesTests: XCTestCase {
         )
     }
 
-    func testClearingEmptiesEveryFillAndSaysSo() {
+    @Test func testClearingEmptiesEveryFillAndSaysSo() {
         var board = poured([plane("p1"), plane("p2", priority: 1)])
-        XCTAssertFalse(board.planes[0].fragments.isEmpty, "precondition: something was poured")
-        XCTAssertFalse(board.planeFillsCleared)
+        #expect(!board.planes[0].fragments.isEmpty, "precondition: something was poured")
+        #expect(!board.planeFillsCleared)
         let inputs = HorizontalBoardPlaneInputs.signature(of: board)
 
         board.clearPlaneFills()
 
-        XCTAssertTrue(board.planes.allSatisfy { $0.fragments.isEmpty })
-        XCTAssertTrue(board.planeFillsCleared)
-        XCTAssertEqual(HorizontalBoardPlaneInputs.signature(of: board), inputs,
-                       "clearing is no change to what a pour reads: by itself it leaves nothing out of date")
+        #expect(board.planes.allSatisfy { $0.fragments.isEmpty })
+        #expect(board.planeFillsCleared)
+        #expect(HorizontalBoardPlaneInputs.signature(of: board) == inputs,
+                "clearing is no change to what a pour reads: by itself it leaves nothing out of date")
     }
 
     /// With Update Planes Automatically on, planes that were never poured are
     /// poured by the next edit too, so there is something to clear.
-    func testThereIsSomethingToClearUntilThePlanesAreMarkedCleared() {
-        XCTAssertFalse(board(planes: []).canClearPlaneFills, "no planes, nothing to clear")
+    @Test func testThereIsSomethingToClearUntilThePlanesAreMarkedCleared() {
+        #expect(!board(planes: []).canClearPlaneFills, "no planes, nothing to clear")
 
         var unpoured = board(planes: [plane("p1")])
-        XCTAssertTrue(unpoured.canClearPlaneFills, "unpoured planes can still be kept from pouring")
+        #expect(unpoured.canClearPlaneFills, "unpoured planes can still be kept from pouring")
         unpoured.clearPlaneFills()
-        XCTAssertFalse(unpoured.canClearPlaneFills, "cleared already")
+        #expect(!unpoured.canClearPlaneFills, "cleared already")
 
-        XCTAssertTrue(poured([plane("p1")]).canClearPlaneFills)
+        #expect(poured([plane("p1")]).canClearPlaneFills)
     }
 
     /// The report: with the planes cleared, changing a net poured them again.
     /// A document asks the board before it takes a pour, and a cleared one
     /// takes only what Update All Planes asked for.
-    func testAClearedBoardTakesOnlyThePourUpdateAllPlanesAskedFor() {
+    @Test func testAClearedBoardTakesOnlyThePourUpdateAllPlanesAskedFor() {
         var board = poured([plane("p1")])
-        XCTAssertTrue(board.takesPlaneFills(of: result(for: board, byQ: false)), "a board not cleared takes the pour after an edit")
+        #expect(board.takesPlaneFills(of: result(for: board, byQ: false)), "a board not cleared takes the pour after an edit")
 
         board.clearPlaneFills()
-        XCTAssertFalse(board.takesPlaneFills(of: result(for: board, byQ: false)),
-                       "a pour on its way when the planes were cleared must not fill them again")
-        XCTAssertTrue(board.takesPlaneFills(of: result(for: board, byQ: true)), "Q pours them again")
+        #expect(!board.takesPlaneFills(of: result(for: board, byQ: false)),
+                "a pour on its way when the planes were cleared must not fill them again")
+        #expect(board.takesPlaneFills(of: result(for: board, byQ: true)), "Q pours them again")
     }
 
-    func testTakingAPourEndsTheClear() {
+    @Test func testTakingAPourEndsTheClear() {
         let filled = poured([plane("p1")])
         var board = filled
         board.clearPlaneFills()
@@ -109,24 +110,24 @@ final class BoardClearedPlanesTests: XCTestCase {
             fragmentsByPlaneID: ["p1": filled.planes[0].fragments], airwires: board.airwires
         ))
 
-        XCTAssertEqual(board.planes[0].fragments, filled.planes[0].fragments)
-        XCTAssertFalse(board.planeFillsCleared, "poured again, the next edit pours as it did before")
+        #expect(board.planes[0].fragments == filled.planes[0].fragments)
+        #expect(!board.planeFillsCleared, "poured again, the next edit pours as it did before")
     }
 
-    func testPouringAClearedBoardHandsBackOneThatIsNotCleared() {
+    @Test func testPouringAClearedBoardHandsBackOneThatIsNotCleared() {
         var board = poured([plane("p1")])
         board.clearPlaneFills()
 
         let again = HorizontalBoardPlaneUpdater.pour(in: board, cache: HorizontalPlanePourCache())
 
-        XCTAssertTrue(again.isComplete)
-        XCTAssertFalse(again.board.planes[0].fragments.isEmpty)
-        XCTAssertFalse(again.board.planeFillsCleared)
+        #expect(again.isComplete)
+        #expect(!again.board.planes[0].fragments.isEmpty)
+        #expect(!again.board.planeFillsCleared)
     }
 
     /// A change on a sheet reads the board back from the archive, whose
     /// planes file still has the fills that were cleared in memory.
-    func testABoardReadBackWhileThePlanesAreClearedIsClearedToo() {
+    @Test func testABoardReadBackWhileThePlanesAreClearedIsClearedToo() {
         let onDisk = poured([plane("p1"), plane("p2", priority: 1)])
         var memory = onDisk
         memory.planes.removeLast()
@@ -135,16 +136,16 @@ final class BoardClearedPlanesTests: XCTestCase {
         var readBack = onDisk
         readBack.carryPlaneFills(from: memory)
 
-        XCTAssertTrue(readBack.planes.allSatisfy { $0.fragments.isEmpty }, "a plane the memory board lacks is cleared with the rest")
-        XCTAssertTrue(readBack.planeFillsCleared, "and the board read back stays unpoured through the edits that follow")
+        #expect(readBack.planes.allSatisfy { $0.fragments.isEmpty }, "a plane the memory board lacks is cleared with the rest")
+        #expect(readBack.planeFillsCleared, "and the board read back stays unpoured through the edits that follow")
     }
 
-    func testABoardReadBackFromOneThatIsNotClearedIsNotCleared() {
+    @Test func testABoardReadBackFromOneThatIsNotClearedIsNotCleared() {
         let memory = poured([plane("p1")])
         var readBack = board(planes: [plane("p1")])
         readBack.carryPlaneFills(from: memory)
 
-        XCTAssertEqual(readBack.planes[0].fragments, memory.planes[0].fragments)
-        XCTAssertFalse(readBack.planeFillsCleared)
+        #expect(readBack.planes[0].fragments == memory.planes[0].fragments)
+        #expect(!readBack.planeFillsCleared)
     }
 }

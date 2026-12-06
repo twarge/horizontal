@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Copper on different layers must only be treated as connected where something
@@ -9,7 +10,7 @@ import XCTest
 /// false cross-layer join does not merge two nets, it strands both. On a real
 /// board (Board B) one bottom track ending on a top pad's centre left 46 of
 /// 791 tracks with no net at all, drawn as unconnected copper.
-final class BoardCrossLayerConnectivityTests: XCTestCase {
+@Suite struct BoardCrossLayerConnectivityTests {
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
 
@@ -59,7 +60,7 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
     ///
     /// Before this rule both went net-less: the merged component saw two nets
     /// and so resolved to none.
-    func testTouchingTracksOnDifferentLayersStayOnTheirOwnNets() {
+    @Test func testTouchingTracksOnDifferentLayersStayOnTheirOwnNets() {
         let meeting = p(5_000_000, 0)
         let board = makeBoard(
             tracks: [
@@ -73,14 +74,14 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         )
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(net(resolved, "t-top"), "net-a")
-        XCTAssertEqual(net(resolved, "t-bottom"), "net-b")
+        #expect(net(resolved, "t-top") == "net-a")
+        #expect(net(resolved, "t-bottom") == "net-b")
     }
 
     /// The same geometry WITH a via is a genuine connection — and because the
     /// two ends carry different nets, that is a short, which resolves to no net
     /// rather than silently picking one.
-    func testAViaDoesJoinTheLayers() {
+    @Test func testAViaDoesJoinTheLayers() {
         let meeting = p(5_000_000, 0)
         let board = makeBoard(
             tracks: [
@@ -95,13 +96,13 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         )
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNil(net(resolved, "t-top"), "two nets joined by a via is a short, so neither wins")
-        XCTAssertNil(net(resolved, "t-bottom"))
+        #expect(net(resolved, "t-top") == nil, "two nets joined by a via is a short, so neither wins")
+        #expect(net(resolved, "t-bottom") == nil)
     }
 
     /// A via carrying one net across layers is the ordinary case and must still
     /// connect: layer-awareness must not break normal routing.
-    func testViaCarriesOneNetAcrossLayers() {
+    @Test func testViaCarriesOneNetAcrossLayers() {
         let meeting = p(5_000_000, 0)
         let board = makeBoard(
             tracks: [
@@ -113,13 +114,13 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         )
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(net(resolved, "t-top"), "net-a")
-        XCTAssertEqual(net(resolved, "t-bottom"), "net-a", "the far side of a via is the same net")
+        #expect(net(resolved, "t-top") == "net-a")
+        #expect(net(resolved, "t-bottom") == "net-a", "the far side of a via is the same net")
     }
 
     /// One pad with copper on both sides is one electrical object, so a bottom
     /// track reaching a through-hole pad takes its net.
-    func testThroughHolePadConnectsBothSides() {
+    @Test func testThroughHolePadConnectsBothSides() {
         let padCenter = p(5_000_000, 0)
         let board = makeBoard(
             tracks: [track("t-bottom", padCenter, p(10_000_000, 0), layer: bottom)],
@@ -130,11 +131,11 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         )
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(net(resolved, "t-bottom"), "net-th")
+        #expect(net(resolved, "t-bottom") == "net-th")
     }
 
     /// Same-layer connection — the common case — is unaffected.
-    func testSameLayerTracksStillConnect() {
+    @Test func testSameLayerTracksStillConnect() {
         let board = makeBoard(
             tracks: [
                 track("t1", p(0, 0), p(5_000_000, 0), layer: top),
@@ -144,14 +145,14 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         )
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(net(resolved, "t1"), "net-a")
-        XCTAssertEqual(net(resolved, "t2"), "net-a")
+        #expect(net(resolved, "t1") == "net-a")
+        #expect(net(resolved, "t2") == "net-a")
     }
 
     /// A bottom track ending on a TOP-only pad's centre gets no net from it —
     /// the exact false join that stranded the real board. It must not pick up
     /// the pad's net, and it must not drag that net into its own component.
-    func testBottomTrackDoesNotInheritATopOnlyPadNet() {
+    @Test func testBottomTrackDoesNotInheritATopOnlyPadNet() {
         let padCenter = p(5_000_000, 0)
         let board = makeBoard(
             tracks: [track("t-bottom", padCenter, p(10_000_000, 0), layer: bottom)],
@@ -159,7 +160,7 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         )
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNil(net(resolved, "t-bottom"))
+        #expect(net(resolved, "t-bottom") == nil)
     }
 
     /// A junction on a pad's centre stands for a track taken off the pad
@@ -168,7 +169,7 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
     /// top-only pad, as the two sides of a flex run over each other, leaves
     /// the pad its net: read without the layer, the pad's own tracks had no
     /// net and the net an airwire to copper it was routed to.
-    func testAnotherLayersJunctionUnderAPadLeavesThePadItsNet() {
+    @Test func testAnotherLayersJunctionUnderAPadLeavesThePadItsNet() {
         let padCenter = p(5_000_000, 0)
         var under = track("t-bottom", padCenter, p(10_000_000, 0), layer: bottom)
         under.fromJunctionID = "j"
@@ -182,14 +183,14 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         board.junctions = ["j": padCenter]
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(net(resolved, "t-top"), "net-a")
-        XCTAssertEqual(net(resolved, "t-bottom"), "net-b")
-        XCTAssertEqual(resolved.junctionNetIDs["j"], "net-b", "the junction is its own track's")
+        #expect(net(resolved, "t-top") == "net-a")
+        #expect(net(resolved, "t-bottom") == "net-b")
+        #expect(resolved.junctionNetIDs["j"] == "net-b", "the junction is its own track's")
     }
 
     /// The junction a track on the pad's own layer names still takes that
     /// track off the pad.
-    func testAJunctionOnThePadsOwnLayerStillDetachesItsTrack() {
+    @Test func testAJunctionOnThePadsOwnLayerStillDetachesItsTrack() {
         let padCenter = p(5_000_000, 0)
         var detached = track("t-top", padCenter, p(0, 0), layer: top)
         detached.fromJunctionID = "j"
@@ -200,6 +201,6 @@ final class BoardCrossLayerConnectivityTests: XCTestCase {
         board.junctions = ["j": padCenter]
 
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNil(net(resolved, "t-top"))
+        #expect(net(resolved, "t-top") == nil)
     }
 }

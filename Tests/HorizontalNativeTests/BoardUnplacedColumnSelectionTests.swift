@@ -2,14 +2,20 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A part selected on the schematic that has no package on the board is
 /// selected in the board's unplaced column, which scrolls to its row. Before,
 /// the board selected nothing for it, and the column stayed where it was.
 @MainActor
-final class BoardUnplacedColumnSelectionTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardUnplacedColumnSelectionTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State {
         var source: HorizontalBoard
         var actions: HorizontalCanvasCommandActions?
@@ -83,7 +89,7 @@ final class BoardUnplacedColumnSelectionTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> (NSWindow, NSView) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -93,69 +99,69 @@ final class BoardUnplacedColumnSelectionTests: XCTestCase {
         hosted.frame = window.contentLayoutRect
         window.contentView = hosted
         window.orderFront(nil)
-        addTeardownBlock { @MainActor in window.close() }
+        teardown.add { window.close() }
         let mounted = await settle { state.actions != nil && self.column(in: hosted) != nil }
-        XCTAssertTrue(mounted, "the canvas and its unplaced column are up")
+        #expect(mounted, "the canvas and its unplaced column are up")
         return (window, hosted)
     }
 
-    func testAPartNotOnTheBoardIsSelectedInTheColumnAndScrolledTo() async throws {
+    @Test(.requiresMetal) func testAPartNotOnTheBoardIsSelectedInTheColumnAndScrolledTo() async throws {
         let state = State(fixture())
         let (_, hosted) = try await mount(state)
-        let scroll = try XCTUnwrap(column(in: hosted))
+        let scroll = try #require(column(in: hosted))
         func offset() -> CGFloat { scroll.contentView.bounds.origin.y }
         // The furthest down it scrolls; a row is brought into view as little
         // as shows it, so the last row shows with the list's 5 pt inset still
         // below it, and the first with it above.
         func bottom() -> CGFloat { (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height }
-        XCTAssertEqual(offset(), 0, accuracy: 0.5, "the column starts at its top")
-        XCTAssertGreaterThan(bottom(), 500, "precondition: the list scrolls")
+        expectEqual(offset(), 0, accuracy: 0.5, "the column starts at its top")
+        #expect(bottom() > 500, "precondition: the list scrolls")
 
-        XCTAssertEqual(state.actions?.selectComponents?(["c59"]), true, "the column's row is the board's selection")
+        #expect(state.actions?.selectComponents?(["c59"]) == true, "the column's row is the board's selection")
         let scrolled = await settle { offset() >= bottom() - 6 }
-        XCTAssertTrue(scrolled, "the column scrolls down to R159, at \(offset()) of \(bottom())")
-        XCTAssertEqual(state.actions?.selectComponents?(["c59"]), false, "already the selection")
+        #expect(scrolled, "the column scrolls down to R159, at \(offset()) of \(bottom())")
+        #expect(state.actions?.selectComponents?(["c59"]) == false, "already the selection")
 
         // A placed part takes the selection back to its package, and the
         // column stays where it is.
         let resting = offset()
-        XCTAssertEqual(state.actions?.selectComponents?(["placed"]), true)
+        #expect(state.actions?.selectComponents?(["placed"]) == true)
         try? await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(offset(), resting, accuracy: 0.5)
+        expectEqual(offset(), resting, accuracy: 0.5)
 
         // The first of several, as the column sorts them, is the one picked:
         // R100, under R1 at the top.
-        XCTAssertEqual(state.actions?.selectComponents?(["c3", "c0"]), true)
+        #expect(state.actions?.selectComponents?(["c3", "c0"]) == true)
         let back = await settle { offset() <= 6 }
-        XCTAssertTrue(back, "the column scrolls back up to R100, at \(offset())")
-        XCTAssertGreaterThan(offset(), 0, "as little as shows it: R1 above it is scrolled off")
+        #expect(back, "the column scrolls back up to R100, at \(offset())")
+        #expect(offset() > 0, "as little as shows it: R1 above it is scrolled off")
     }
 
     /// The schematic keeps its selection from the board's packages, but what
     /// it picks that has no package is picked in the column, which scrolls to
     /// it, and goes again when the schematic picks something else. A package
     /// the board has selected itself stays selected.
-    func testTheSchematicsPickOfAPartNotOnTheBoardIsPickedInTheColumn() async throws {
+    @Test(.requiresMetal) func testTheSchematicsPickOfAPartNotOnTheBoardIsPickedInTheColumn() async throws {
         let state = State(fixture())
         let (_, hosted) = try await mount(state)
-        let scroll = try XCTUnwrap(column(in: hosted))
+        let scroll = try #require(column(in: hosted))
         func offset() -> CGFloat { scroll.contentView.bounds.origin.y }
         func bottom() -> CGFloat { (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height }
 
-        XCTAssertEqual(state.actions?.selectUnplacedComponents?(["placed", "c59"]), true, "R159 has no package: the column picks it")
+        #expect(state.actions?.selectUnplacedComponents?(["placed", "c59"]) == true, "R159 has no package: the column picks it")
         let scrolled = await settle { offset() >= bottom() - 6 }
-        XCTAssertTrue(scrolled, "the column scrolls down to R159, at \(offset()) of \(bottom())")
-        XCTAssertEqual(state.actions?.selectUnplacedComponents?(["c59"]), false, "already picked")
+        #expect(scrolled, "the column scrolls down to R159, at \(offset()) of \(bottom())")
+        #expect(state.actions?.selectUnplacedComponents?(["c59"]) == false, "already picked")
 
-        XCTAssertEqual(state.actions?.selectUnplacedComponents?(["placed"]), true, "R1 is placed: R159's pick goes")
-        XCTAssertEqual(state.actions?.selectUnplacedComponents?([]), false, "nothing left to drop")
+        #expect(state.actions?.selectUnplacedComponents?(["placed"]) == true, "R1 is placed: R159's pick goes")
+        #expect(state.actions?.selectUnplacedComponents?([]) == false, "nothing left to drop")
 
         // The board's own selection of R1's package is left alone by a
         // schematic pick with nothing unplaced in it.
-        XCTAssertEqual(state.actions?.selectComponents?(["placed"]), true)
-        XCTAssertEqual(state.actions?.selectUnplacedComponents?(["placed"]), false)
-        XCTAssertEqual(state.actions?.selectUnplacedComponents?([]), false)
-        XCTAssertEqual(state.actions?.selectComponents?(["placed"]), false, "R1's package is still the board's selection")
+        #expect(state.actions?.selectComponents?(["placed"]) == true)
+        #expect(state.actions?.selectUnplacedComponents?(["placed"]) == false)
+        #expect(state.actions?.selectUnplacedComponents?([]) == false)
+        #expect(state.actions?.selectComponents?(["placed"]) == false, "R1's package is still the board's selection")
     }
 }
 #endif

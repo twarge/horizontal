@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A highlight draws what it highlights again over the dimmed board, as the
 /// board draws it, so it changes nothing it shows. `BoardHighlightSubset` is
 /// what it draws: the highlighted nets' copper and the highlighted
 /// components' packages, and nothing else.
-final class BoardHighlightSubsetTests: XCTestCase {
+@Suite struct BoardHighlightSubsetTests {
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
     private func square(_ id: String, at x: Double, layer: Int = 0, net: String? = nil) -> HorizontalPolygon {
@@ -65,34 +66,34 @@ final class BoardHighlightSubsetTests: XCTestCase {
         )
     }
 
-    func testANetsHighlightIsItsCopperAlone() {
+    @Test func testANetsHighlightIsItsCopperAlone() {
         let subset = BoardHighlightSubset.board(makeBoard(), netIDs: ["gnd"], componentIDs: [])
-        XCTAssertEqual(subset.tracks.map(\.id), ["t-gnd"], "ids are matched lowercased")
-        XCTAssertEqual(subset.airwires.map(\.id), ["a-gnd"])
-        XCTAssertEqual(subset.vias.map(\.id), ["via-gnd"])
-        XCTAssertEqual(subset.viaHoles.map(\.id), ["via-gnd/hole"], "a via's hole, on no net of its own, goes with its via")
-        XCTAssertEqual(subset.packagePads.map(\.id), ["pkg1/pad/1", "pkg2/pad/1"])
-        XCTAssertEqual(subset.polygons.map(\.id), ["poly-gnd"], "the board outline is no copper of the net")
-        XCTAssertTrue(subset.packages.isEmpty, "a net's pads are drawn without their packages")
-        XCTAssertTrue(subset.packageLines.isEmpty)
+        #expect(subset.tracks.map(\.id) == ["t-gnd"], "ids are matched lowercased")
+        #expect(subset.airwires.map(\.id) == ["a-gnd"])
+        #expect(subset.vias.map(\.id) == ["via-gnd"])
+        #expect(subset.viaHoles.map(\.id) == ["via-gnd/hole"], "a via's hole, on no net of its own, goes with its via")
+        #expect(subset.packagePads.map(\.id) == ["pkg1/pad/1", "pkg2/pad/1"])
+        #expect(subset.polygons.map(\.id) == ["poly-gnd"], "the board outline is no copper of the net")
+        #expect(subset.packages.isEmpty, "a net's pads are drawn without their packages")
+        #expect(subset.packageLines.isEmpty)
     }
 
-    func testAComponentsHighlightIsItsPackageWhole() {
+    @Test func testAComponentsHighlightIsItsPackageWhole() {
         let subset = BoardHighlightSubset.board(makeBoard(), netIDs: [], componentIDs: ["u1-id"])
-        XCTAssertEqual(subset.packages.map(\.id), ["pkg1"])
-        XCTAssertEqual(subset.packagePads.map(\.id), ["pkg1/pad/1", "pkg1/pad/2"], "every pad, whatever its net")
-        XCTAssertEqual(subset.packageLines.map(\.id), ["pkg1/line/silk"])
-        XCTAssertTrue(subset.tracks.isEmpty)
-        XCTAssertTrue(subset.vias.isEmpty)
-        XCTAssertTrue(subset.airwires.isEmpty)
+        #expect(subset.packages.map(\.id) == ["pkg1"])
+        #expect(subset.packagePads.map(\.id) == ["pkg1/pad/1", "pkg1/pad/2"], "every pad, whatever its net")
+        #expect(subset.packageLines.map(\.id) == ["pkg1/line/silk"])
+        #expect(subset.tracks.isEmpty)
+        #expect(subset.vias.isEmpty)
+        #expect(subset.airwires.isEmpty)
     }
 
-    func testNothingHighlightedDrawsNothing() {
+    @Test func testNothingHighlightedDrawsNothing() {
         let subset = BoardHighlightSubset.board(makeBoard(), netIDs: [], componentIDs: [])
-        XCTAssertTrue(subset.tracks.isEmpty)
-        XCTAssertTrue(subset.polygons.isEmpty)
-        XCTAssertTrue(subset.packagePads.isEmpty)
-        XCTAssertTrue(subset.viaHoles.isEmpty)
-        XCTAssertTrue(subset.packages.isEmpty)
+        #expect(subset.tracks.isEmpty)
+        #expect(subset.polygons.isEmpty)
+        #expect(subset.packagePads.isEmpty)
+        #expect(subset.viaHoles.isEmpty)
+        #expect(subset.packages.isEmpty)
     }
 }

@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Select All on a board whose packages are smashed moves as quickly as on
@@ -13,7 +13,7 @@ import XCTest
 /// ends of every package's pads anew. Board C (26 packages, all smashed, 213
 /// tracks) took 22 to 48 s a nudge and 88 s to commit, in Debug.
 @MainActor
-final class BoardSmashedPackageMoveTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSmashedPackageMoveTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -125,7 +125,7 @@ final class BoardSmashedPackageMoveTests: XCTestCase {
 
     /// Mounts the canvas and selects everything.
     private func mount(_ state: State) async throws -> (window: NSWindow, renderer: HorizontalMetalCanvasLayer, key: Key) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -138,18 +138,18 @@ final class BoardSmashedPackageMoveTests: XCTestCase {
         let mounted = await settle(within: 30) {
             state.actions != nil && self.monitor(in: hosted) != nil && self.renderer(in: hosted)?.presentedContentKey != nil
         }
-        XCTAssertTrue(mounted)
-        let renderer = try XCTUnwrap(renderer(in: hosted))
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let renderer = try #require(renderer(in: hosted))
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: Key = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         return (window, renderer, key)
     }
 
@@ -173,42 +173,42 @@ final class BoardSmashedPackageMoveTests: XCTestCase {
 
     /// Everything moved by one shift: the packages, their pads and smashed
     /// texts, the tracks and the junctions they end on.
-    private func assertMovedWhole(_ moved: HorizontalBoard, from board: HorizontalBoard, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertMovedWhole(_ moved: HorizontalBoard, from board: HorizontalBoard, sourceLocation: SourceLocation = #_sourceLocation) {
         guard let delta = moved.packages.first.map({ $0.position - board.packages[0].position }) else {
-            return XCTFail("no package", file: file, line: line)
+            Issue.record("no package", sourceLocation: sourceLocation); return
         }
-        XCTAssertGreaterThan(delta.y, 0, "it went up", file: file, line: line)
-        XCTAssertEqual(delta.x, 0, file: file, line: line)
-        XCTAssertEqual(zip(moved.packages, board.packages).map { $0.position - $1.position },
-                       Array(repeating: delta, count: board.packages.count), "every package", file: file, line: line)
+        #expect(delta.y > 0, "it went up", sourceLocation: sourceLocation)
+        #expect(delta.x == 0, sourceLocation: sourceLocation)
+        #expect(zip(moved.packages, board.packages).map { $0.position - $1.position }
+                == Array(repeating: delta, count: board.packages.count), "every package", sourceLocation: sourceLocation)
         func byID<T>(_ items: [T], _ id: (T) -> String) -> [String: T] {
             Dictionary(items.map { (id($0), $0) }, uniquingKeysWith: { first, _ in first })
         }
         let texts = byID(moved.packageTexts, \.id)
-        XCTAssertTrue(board.packageTexts.allSatisfy { texts[$0.id].map { $0.position - delta } == $0.position },
-                      "every smashed refdes", file: file, line: line)
+        #expect(board.packageTexts.allSatisfy { texts[$0.id].map { $0.position - delta } == $0.position },
+                "every smashed refdes", sourceLocation: sourceLocation)
         let tracks = byID(moved.tracks, \.id)
-        XCTAssertTrue(board.tracks.allSatisfy { track in
+        #expect(board.tracks.allSatisfy { track in
             tracks[track.id].map { $0.from - delta == track.from && $0.to - delta == track.to } == true
-        }, "every track, once", file: file, line: line)
-        XCTAssertTrue(board.junctions.allSatisfy { id, point in moved.junctions[id].map { $0 - delta } == point },
-                      "every junction, once", file: file, line: line)
+        }, "every track, once", sourceLocation: sourceLocation)
+        #expect(board.junctions.allSatisfy { id, point in moved.junctions[id].map { $0 - delta } == point },
+                "every junction, once", sourceLocation: sourceLocation)
         let pads = byID(moved.packagePads, \.id)
-        XCTAssertTrue(board.packagePads.allSatisfy { pad in
+        #expect(board.packagePads.allSatisfy { pad in
             pads[pad.id].map { HorizontalRect(points: $0.vertices).center - delta } == HorizontalRect(points: pad.vertices).center
-        }, "every pad", file: file, line: line)
+        }, "every pad", sourceLocation: sourceLocation)
     }
 
-    func testSelectAllMovesSmashedPackagesByPatchingTheScene() async throws {
+    @Test(.requiresMetal) func testSelectAllMovesSmashedPackagesByPatchingTheScene() async throws {
         let state = State(board(packages: 2, padsEach: 2, tracksEach: 1))
         let (window, renderer, key) = try await mount(state)
         defer { window.close() }
         let before = silkStrokes(renderer)
-        XCTAssertFalse(before.isEmpty, "the smashed refdes are drawn")
+        #expect(!before.isEmpty, "the smashed refdes are drawn")
 
         try key(126, "\u{f700}")   // up
         let previewed = await settle { self.rise(self.silkStrokes(renderer), from: before) != nil }
-        XCTAssertTrue(previewed, "the refdes go up with their packages")
+        #expect(previewed, "the refdes go up with their packages")
         // The first step uploads the scene's resident metadata once; from then
         // on a patched move draws each step on the scene it has. That upload
         // can land after the moved strokes show, so let it settle first.
@@ -217,21 +217,21 @@ final class BoardSmashedPackageMoveTests: XCTestCase {
         let uploads = renderer.residentSceneUploads
         try key(126, "\u{f700}")
         let stepped = await settle { self.rise(self.silkStrokes(renderer), from: firstStep) != nil }
-        XCTAssertTrue(stepped, "and again")
+        #expect(stepped, "and again")
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(renderer.residentSceneUploads, uploads,
-                       "the second step patches the scene; it is not built again with the board moved")
+        #expect(renderer.residentSceneUploads == uploads,
+                "the second step patches the scene; it is not built again with the board moved")
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        assertMovedWhole(try XCTUnwrap(state.committed.last), from: state.source)
+        #expect(committed)
+        assertMovedWhole(try #require(state.committed.last), from: state.source)
     }
 
     /// R and E turn and mirror a smashed refdes once with its package, as they
     /// move it: the package carries it, and it was turned or mirrored again as
     /// a selected text.
-    func testRAndEOnSelectAllTurnAndMirrorASmashedRefdesOnce() async throws {
+    @Test(.requiresMetal) func testRAndEOnSelectAllTurnAndMirrorASmashedRefdesOnce() async throws {
         let source = board(packages: 1, padsEach: 2, tracksEach: 1)
         let package = source.packages[0], text = source.packageTexts[0]
         let offset = text.position - package.position
@@ -242,24 +242,24 @@ final class BoardSmashedPackageMoveTests: XCTestCase {
             defer { window.close() }
             try key(code, letter)
             let committed = await settle { state.committed.count == 1 }
-            XCTAssertTrue(committed, letter)
-            let changed = try XCTUnwrap(state.committed.last)
-            let turnedPackage = try XCTUnwrap(changed.packages.first), turnedText = try XCTUnwrap(changed.packageTexts.first)
+            #expect(committed, Comment(rawValue: letter))
+            let changed = try #require(state.committed.last)
+            let turnedPackage = try #require(changed.packages.first), turnedText = try #require(changed.packageTexts.first)
             let now = turnedText.position - turnedPackage.position
             if letter == "r" {
                 // Horizon's angles: 65536 a turn.
                 func quarter(_ angle: Int) -> Int { (angle % 65536 + 65536) % 65536 }
                 let turn = quarter(turnedPackage.angle - package.angle)
-                XCTAssertTrue(turn == 16384 || turn == 49152, "a quarter turn: \(turn)")
+                #expect(turn == 16384 || turn == 49152, "a quarter turn: \(turn)")
                 let expected = turn == 16384 ? HorizontalPoint(x: -offset.y, y: offset.x) : HorizontalPoint(x: offset.y, y: -offset.x)
-                XCTAssertEqual(now.x, expected.x, accuracy: 1, "the refdes turned once about the package")
-                XCTAssertEqual(now.y, expected.y, accuracy: 1)
-                XCTAssertEqual(quarter(turnedText.angle - text.angle), turn, "and is turned as far")
+                expectEqual(now.x, expected.x, accuracy: 1, "the refdes turned once about the package")
+                expectEqual(now.y, expected.y, accuracy: 1)
+                #expect(quarter(turnedText.angle - text.angle) == turn, "and is turned as far")
             } else {
-                XCTAssertNotEqual(turnedPackage.mirrored, package.mirrored, "the package went to the other side")
-                XCTAssertEqual(now.x, -offset.x, accuracy: 1, "the refdes mirrored once with it")
-                XCTAssertEqual(now.y, offset.y, accuracy: 1)
-                XCTAssertEqual(turnedText.layer, HorizontalBoardLayers.bottomSilkscreen, "onto the other side's silkscreen, once")
+                #expect(turnedPackage.mirrored != package.mirrored, "the package went to the other side")
+                expectEqual(now.x, -offset.x, accuracy: 1, "the refdes mirrored once with it")
+                expectEqual(now.y, offset.y, accuracy: 1)
+                #expect(turnedText.layer == HorizontalBoardLayers.bottomSilkscreen, "onto the other side's silkscreen, once")
             }
         }
     }
@@ -267,40 +267,40 @@ final class BoardSmashedPackageMoveTests: XCTestCase {
     /// A smashed refdes moved on its own still goes where it is taken, drawn
     /// from a scene built with it moved, since its package's spans, which
     /// draw it, stay.
-    func testASmashedRefdesMovedWithoutItsPackageIsDrawnWhereItGoes() async throws {
+    @Test(.requiresMetal) func testASmashedRefdesMovedWithoutItsPackageIsDrawnWhereItGoes() async throws {
         let state = State(board(packages: 1, padsEach: 2, tracksEach: 1))
         let (window, renderer, key) = try await mount(state)
         defer { window.close() }
         try key(4, "h")   // on a package smashed already, H selects its smashed refdes
         let refdes = await settle { state.details.groups.map(\.type) == [.text] }
-        XCTAssertTrue(refdes, "\(state.details.groups.map(\.type))")
+        #expect(refdes, "\(state.details.groups.map(\.type))")
         let before = silkStrokes(renderer)
         let copper = renderer.residentLineEndpoints(compositeGroup: BoardLayerStyle.compositeGroup(for: top))
 
         try key(126, "\u{f700}")
         let previewed = await settle { self.rise(self.silkStrokes(renderer), from: before) != nil }
-        XCTAssertTrue(previewed, "the refdes is drawn moved")
+        #expect(previewed, "the refdes is drawn moved")
         let pads = renderer.residentLineEndpoints(compositeGroup: BoardLayerStyle.compositeGroup(for: top))
-        XCTAssertTrue(pads.count == copper.count && zip(pads, copper).allSatisfy { $0.from == $1.from && $0.to == $1.to },
-                      "the package and its copper stay")
+        #expect(pads.count == copper.count && zip(pads, copper).allSatisfy { $0.from == $1.from && $0.to == $1.to },
+                "the package and its copper stay")
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let moved = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(moved.packages.first?.position, state.source.packages.first?.position)
-        let delta = try XCTUnwrap(moved.packageTexts.first).position - state.source.packageTexts[0].position
-        XCTAssertGreaterThan(delta.y, 0)
-        XCTAssertEqual(delta.x, 0)
+        #expect(committed)
+        let moved = try #require(state.committed.last)
+        #expect(moved.packages.first?.position == state.source.packages.first?.position)
+        let delta = try #require(moved.packageTexts.first).position - state.source.packageTexts[0].position
+        #expect(delta.y > 0)
+        #expect(delta.x == 0)
     }
 
     /// Thirty smashed packages of 32 pads with 240 tracks: Select All, a nudge
     /// and Return. Asking who owns each track end of every package's pads, the
     /// nudge and the commit took over half a minute each in Debug; the budget
     /// is ten times what they take now.
-    func testSelectAllNudgeAndCommitOnABusyBoardAreQuick() async throws {
+    @Test(.requiresMetal) func testSelectAllNudgeAndCommitOnABusyBoardAreQuick() async throws {
         let state = State(board(packages: 30, padsEach: 32, tracksEach: 8))
-        XCTAssertEqual(state.source.tracks.count, 240)
+        #expect(state.source.tracks.count == 240)
         let (window, renderer, key) = try await mount(state)
         defer { window.close() }
         let before = silkStrokes(renderer)
@@ -308,15 +308,15 @@ final class BoardSmashedPackageMoveTests: XCTestCase {
         let start = Date()
         try key(126, "\u{f700}")
         let previewed = await settle(within: 120) { self.rise(self.silkStrokes(renderer), from: before) != nil }
-        XCTAssertTrue(previewed)
+        #expect(previewed)
         let nudged = Date()
         try key(36, "\r")
         let committed = await settle(within: 120) { state.committed.count == 1 }
-        XCTAssertTrue(committed)
+        #expect(committed)
         let end = Date()
-        XCTAssertLessThan(nudged.timeIntervalSince(start), 5, "the nudge")
-        XCTAssertLessThan(end.timeIntervalSince(nudged), 5, "the commit")
-        assertMovedWhole(try XCTUnwrap(state.committed.last), from: state.source)
+        #expect(nudged.timeIntervalSince(start) < 5, "the nudge")
+        #expect(end.timeIntervalSince(nudged) < 5, "the commit")
+        assertMovedWhole(try #require(state.committed.last), from: state.source)
     }
 }
 #endif

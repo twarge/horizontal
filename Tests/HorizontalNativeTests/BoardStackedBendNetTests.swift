@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
@@ -12,14 +13,14 @@ import HorizontalProjectIO
 /// with the first pour or edit, whose connectivity pass reads a junction on
 /// the layers of the tracks that name it, and came back when the file was
 /// opened again.
-final class BoardStackedBendNetTests: XCTestCase {
+@Suite struct BoardStackedBendNetTests {
     private func point(_ x: Double, _ y: Double) -> HorizontalPoint {
         HorizontalPoint(x: x * 1_000_000, y: y * 1_000_000)
     }
 
     /// The board is one channel of `BlockLayoutFixture`: R1 at the origin,
     /// R2 5 mm right of it and R3 10 mm, pads at ±0.75 mm, all on the top.
-    func testABendOverABendOfAnotherNetOpensOnItsOwnNet() throws {
+    @Test func testABendOverABendOfAnotherNetOpensOnItsOwnNet() throws {
         let fixture = try BlockLayoutFixture(instances: 1)
         defer { fixture.remove() }
         let instance = fixture.instances[0]
@@ -46,25 +47,25 @@ final class BoardStackedBendNetTests: XCTestCase {
             vias: ["e1000000-0000-4000-8000-000000000001": midVia, "e1000000-0000-4000-8000-000000000002": midVia2])
         try fixture.saveToDisk()
 
-        let board = try XCTUnwrap(try HorizontalProject.load(from: fixture.url).board)
+        let board = try #require(try HorizontalProject.load(from: fixture.url).board)
         func net(_ name: String) throws -> String {
-            try XCTUnwrap(board.netDetails.first { $0.value.name == name }?.key.lowercased(), "\(board.netDetails.values.map(\.name))")
+            try #require(board.netDetails.first { $0.value.name == name }?.key.lowercased(), "\(board.netDetails.values.map(\.name))")
         }
         func airwires(_ board: HorizontalBoard, on net: String) -> Int {
             board.airwires.filter { $0.netID?.lowercased() == net }.count
         }
         let out = try net("OUT1"), mid = try net("I1/MID")
-        XCTAssertEqual(board.junctionNetIDs[outBend]?.lowercased(), out, "the top bend is on its tracks' net")
-        XCTAssertEqual(board.junctionNetIDs[midBend]?.lowercased(), mid, "and the bottom bend under it on its own")
-        XCTAssertEqual(airwires(board, on: out), 0)
+        #expect(board.junctionNetIDs[outBend]?.lowercased() == out, "the top bend is on its tracks' net")
+        #expect(board.junctionNetIDs[midBend]?.lowercased() == mid, "and the bottom bend under it on its own")
+        #expect(airwires(board, on: out) == 0)
         // R3's pad 1 is the one end of MID no copper reaches.
-        XCTAssertEqual(airwires(board, on: mid), 1)
+        #expect(airwires(board, on: mid) == 1)
 
         // The board opens as the editor's pass leaves it, so nothing changes
         // with the first edit or pour.
         var edited = HorizontalBoardConnectivity.recompute(board)
         edited.regenerateAirwires()
-        XCTAssertEqual(edited.junctionNetIDs, board.junctionNetIDs)
-        XCTAssertEqual(edited.airwires.count, board.airwires.count)
+        #expect(edited.junctionNetIDs == board.junctionNetIDs)
+        #expect(edited.airwires.count == board.airwires.count)
     }
 }

@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A board text that is turned, or carried to the other side, draws what it
 /// drew before, turned or mirrored: the canvas's Rotate and a package's
 /// motion move the strokes rigidly, whichever side the text is on and
 /// whether or not its placement is mirrored.
-final class BoardTextRigidMotionTests: XCTestCase {
+@Suite struct BoardTextRigidMotionTests {
     private typealias Stroke = (HorizontalPoint, HorizontalPoint)
 
     private func texts() -> [HorizontalText] {
@@ -36,9 +37,9 @@ final class BoardTextRigidMotionTests: XCTestCase {
         HorizontalOutlineTextRenderer.outlineSegments(for: text)
     }
 
-    private func assertSameStrokes(_ drawn: [Stroke], _ expected: [Stroke], _ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(drawn.count, expected.count, label, file: file, line: line)
-        XCTAssertFalse(expected.isEmpty, label, file: file, line: line)
+    private func assertSameStrokes(_ drawn: [Stroke], _ expected: [Stroke], _ label: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(drawn.count == expected.count, Comment(rawValue: label), sourceLocation: sourceLocation)
+        #expect(!expected.isEmpty, Comment(rawValue: label), sourceLocation: sourceLocation)
         func distance(_ a: Stroke, _ b: Stroke) -> Double {
             func gap(_ p: HorizontalPoint, _ q: HorizontalPoint) -> Double { max(abs(p.x - q.x), abs(p.y - q.y)) }
             return min(max(gap(a.0, b.0), gap(a.1, b.1)), max(gap(a.0, b.1), gap(a.1, b.0)))
@@ -46,13 +47,13 @@ final class BoardTextRigidMotionTests: XCTestCase {
         for stroke in expected {
             let nearest = drawn.map { distance(stroke, $0) }.min() ?? .infinity
             if nearest > 1 {
-                XCTFail("\(label): the stroke \(stroke) is not drawn (nearest is \(nearest) nm off)", file: file, line: line)
+                Issue.record("\(label): the stroke \(stroke) is not drawn (nearest is \(nearest) nm off)", sourceLocation: sourceLocation)
                 return
             }
         }
     }
 
-    func testRotateTurnsWhatATextDraws() {
+    @Test func testRotateTurnsWhatATextDraws() {
         let origin = HorizontalPoint(x: 100_000, y: 50_000)
         for text in texts() {
             for turn in [16_384, -16_384, 32_768] {
@@ -66,7 +67,7 @@ final class BoardTextRigidMotionTests: XCTestCase {
         }
     }
 
-    func testAMotionCarriesWhatATextDraws() {
+    @Test func testAMotionCarriesWhatATextDraws() {
         for text in texts() {
             for mirrored in [false, true] {
                 for turn in [0, 16_384, 49_152] {
@@ -78,14 +79,14 @@ final class BoardTextRigidMotionTests: XCTestCase {
                     let expected = strokes(text).map { (motion.point($0.0), motion.point($0.1)) }
                     assertSameStrokes(strokes(moved), expected, "\(text.id) moved, turn \(turn), mirrored \(mirrored)")
                     if mirrored {
-                        XCTAssertNotEqual(moved.readsFromBelow, text.readsFromBelow, "a flip takes the text to the other side")
+                        #expect(moved.readsFromBelow != text.readsFromBelow, "a flip takes the text to the other side")
                     }
                 }
             }
         }
     }
 
-    func testMirrorTakesATextToItsMirrorImageOnTheOtherSide() {
+    @Test func testMirrorTakesATextToItsMirrorImageOnTheOtherSide() {
         let center = HorizontalPoint(x: 250_000, y: 0)
         for text in texts() {
             let flipped = BoardMirror.mirrored(text, around: center, flippingLayers: 2)

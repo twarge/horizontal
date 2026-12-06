@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A package footprint can carry its own keepouts (Horizon `Package::keepouts`),
@@ -10,7 +11,7 @@ import XCTest
 /// These tests write a minimal pool (one part, one package) plus a board that
 /// places it, load through the real `HorizontalBoard.load`, and check both the
 /// model and the Gerber output.
-final class HorizontalPackageKeepoutTests: XCTestCase {
+@Suite final class HorizontalPackageKeepoutTests {
     private typealias Gerber = HorizontalGerberExportFixture
 
     private let packageID = "aaaaaaaa-0000-4000-8000-000000000001"
@@ -30,12 +31,11 @@ final class HorizontalPackageKeepoutTests: XCTestCase {
 
     private var temporaryDirectories = [URL]()
 
-    override func tearDown() {
+    deinit {
         for url in temporaryDirectories {
             try? FileManager.default.removeItem(at: url)
         }
         temporaryDirectories.removeAll()
-        super.tearDown()
     }
 
     // MARK: - Fixture
@@ -142,41 +142,41 @@ final class HorizontalPackageKeepoutTests: XCTestCase {
             poolURL: pool,
             diagnostics: &diagnostics
         )
-        XCTAssertEqual(board.packages.count, 1, "fixture package did not place: \(diagnostics.map(\.message))")
+        #expect(board.packages.count == 1, "fixture package did not place: \(diagnostics.map(\.message))")
         return board
     }
 
     private func assertSameVertices(_ lhs: [HorizontalPoint], _ rhs: [HorizontalPoint],
-                                    file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(lhs.count, rhs.count, "vertex count", file: file, line: line)
+                                    sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(lhs.count == rhs.count, "vertex count", sourceLocation: sourceLocation)
         for (a, b) in zip(lhs, rhs) {
-            XCTAssertEqual(a.x, b.x, accuracy: 1, file: file, line: line)
-            XCTAssertEqual(a.y, b.y, accuracy: 1, file: file, line: line)
+            expectEqual(a.x, b.x, accuracy: 1, sourceLocation: sourceLocation)
+            expectEqual(a.y, b.y, accuracy: 1, sourceLocation: sourceLocation)
         }
     }
 
     // MARK: - Tests
 
-    func testPackageKeepoutLoadsAsABoardKeepoutAndNotAsCopper() throws {
+    @Test func testPackageKeepoutLoadsAsABoardKeepoutAndNotAsCopper() throws {
         let shift = HorizontalPoint(x: 10_000_000, y: 5_000_000)
         let board = try loadBoard(shift: shift, angle: 0, mirrored: false, withKeepout: true)
 
-        XCTAssertTrue(board.packagePolygons.isEmpty, "the keepout's polygon must not be package artwork")
-        let keepout = try XCTUnwrap(board.keepouts.first)
-        XCTAssertEqual(board.keepouts.count, 1)
-        XCTAssertEqual(keepout.id.lowercased(), "\(boardPackageID)/keepout/\(keepoutID)")
-        XCTAssertEqual(keepout.polygonID.lowercased(), "\(boardPackageID)/polygon/\(polygonID)")
-        XCTAssertEqual(keepout.keepoutClass, "no-copper")
-        XCTAssertFalse(keepout.allCopperLayers)
-        XCTAssertEqual(keepout.polygon.layer, HorizontalBoardLayers.topCopper)
+        #expect(board.packagePolygons.isEmpty, "the keepout's polygon must not be package artwork")
+        let keepout = try #require(board.keepouts.first)
+        #expect(board.keepouts.count == 1)
+        #expect(keepout.id.lowercased() == "\(boardPackageID)/keepout/\(keepoutID)")
+        #expect(keepout.polygonID.lowercased() == "\(boardPackageID)/polygon/\(polygonID)")
+        #expect(keepout.keepoutClass == "no-copper")
+        #expect(!keepout.allCopperLayers)
+        #expect(keepout.polygon.layer == HorizontalBoardLayers.topCopper)
         assertSameVertices(keepout.polygon.vertices, localCorners.map { $0 + shift })
 
         // The package editing paths find a package's geometry by id prefix; the
         // keepout must resolve to its package like a pad or polygon does.
-        XCTAssertEqual(BoardMovePlanner.packageID(forGeometryID: keepout.id), boardPackageID)
+        #expect(BoardMovePlanner.packageID(forGeometryID: keepout.id) == boardPackageID)
     }
 
-    func testPackageKeepoutStaysOutOfTheGerbers() throws {
+    @Test func testPackageKeepoutStaysOutOfTheGerbers() throws {
         let shift = HorizontalPoint(x: 10_000_000, y: 5_000_000)
         var board = try loadBoard(shift: shift, angle: 0, mirrored: false, withKeepout: true)
         // Something else on top copper so the layer file is written at all.
@@ -186,12 +186,12 @@ final class HorizontalPackageKeepoutTests: XCTestCase {
         ))
 
         let gerbers = try Gerber.exportGerbers(board: board)
-        let topCopper = try XCTUnwrap(gerbers[HorizontalBoardLayers.topCopper])
-        XCTAssertFalse(topCopper.contains("G36*"), "no region at all belongs on top copper, the keepout was the only polygon")
+        let topCopper = try #require(gerbers[HorizontalBoardLayers.topCopper])
+        #expect(!topCopper.contains("G36*"), "no region at all belongs on top copper, the keepout was the only polygon")
         for (layer, gerber) in gerbers {
             for corner in localCorners.map({ $0 + shift }) {
-                XCTAssertFalse(gerber.contains(Gerber.coordinate(corner)),
-                               "package keepout corner reached \(HorizontalBoardLayers.name(for: layer))")
+                #expect(!gerber.contains(Gerber.coordinate(corner)),
+                        "package keepout corner reached \(HorizontalBoardLayers.name(for: layer))")
             }
         }
     }
@@ -199,20 +199,20 @@ final class HorizontalPackageKeepoutTests: XCTestCase {
     /// Flipped and rotated, a package keepout lands exactly where the same
     /// polygon lands when it is plain package artwork: same layer (bottom
     /// copper after the flip), same vertices.
-    func testPackageKeepoutFollowsThePlacementLikeAPackagePolygon() throws {
+    @Test func testPackageKeepoutFollowsThePlacementLikeAPackagePolygon() throws {
         let shift = HorizontalPoint(x: 3_000_000, y: -1_500_000)
         let angle = 16_384 // 90°
         let asKeepout = try loadBoard(shift: shift, angle: angle, mirrored: true, withKeepout: true)
         let asArtwork = try loadBoard(shift: shift, angle: angle, mirrored: true, withKeepout: false)
 
-        XCTAssertTrue(asArtwork.keepouts.isEmpty)
-        XCTAssertTrue(asKeepout.packagePolygons.isEmpty)
-        let keepout = try XCTUnwrap(asKeepout.keepouts.first)
-        let polygon = try XCTUnwrap(asArtwork.packagePolygons.first)
+        #expect(asArtwork.keepouts.isEmpty)
+        #expect(asKeepout.packagePolygons.isEmpty)
+        let keepout = try #require(asKeepout.keepouts.first)
+        let polygon = try #require(asArtwork.packagePolygons.first)
 
-        XCTAssertEqual(polygon.layer, HorizontalBoardLayers.bottomCopper, "flip moves the polygon to bottom copper")
-        XCTAssertEqual(keepout.polygon.layer, polygon.layer)
-        XCTAssertEqual(keepout.polygonID.lowercased(), polygon.id.lowercased())
+        #expect(polygon.layer == HorizontalBoardLayers.bottomCopper, "flip moves the polygon to bottom copper")
+        #expect(keepout.polygon.layer == polygon.layer)
+        #expect(keepout.polygonID.lowercased() == polygon.id.lowercased())
         assertSameVertices(keepout.polygon.vertices, polygon.vertices)
         assertSameVertices(
             keepout.polygon.vertices,

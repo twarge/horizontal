@@ -1,11 +1,12 @@
 import HorizontalProjectIO
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Clearance findings that are one problem come out of the rules check as
 /// one: the check's pairs that are alike and run within a quarter of a
 /// millimetre of each other, folded into the worst of them.
-final class BoardClearanceFindingsMergeTests: XCTestCase {
+@Suite struct BoardClearanceFindingsMergeTests {
     private let top = HorizontalBoardLayers.topCopper
 
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint {
@@ -80,8 +81,8 @@ final class BoardClearanceFindingsMergeTests: XCTestCase {
     }
 
     private func checked(_ board: HorizontalBoard, _ check: HorizontalClearanceFinding.Check,
-                         file: StaticString = #filePath, line: UInt = #line) throws -> [HorizontalClearanceFinding] {
-        try XCTUnwrap(HorizontalBoardRulesCheck.run(board: board), file: file, line: line).clearance.filter { $0.check == check }
+                         sourceLocation: SourceLocation = #_sourceLocation) throws -> [HorizontalClearanceFinding] {
+        try #require(HorizontalBoardRulesCheck.run(board: board), sourceLocation: sourceLocation).clearance.filter { $0.check == check }
     }
 
     // MARK: On a board
@@ -91,7 +92,7 @@ final class BoardClearanceFindingsMergeTests: XCTestCase {
     /// and to the track's: two pairs to the check, a few microns apart in
     /// what they say, and one finding, the nearer pair's, that names the
     /// other and is highlighted as far as both run.
-    func testSilkscreenBesideATrackAndItsNetsPlaneIsOneFinding() throws {
+    @MainActor @Test func testSilkscreenBesideATrackAndItsNetsPlaneIsOneFinding() throws {
         // The fill's top edge is at y = 10.4; the track's copper reaches 10.39.
         let fill = HorizontalPlaneFragment(paths: [[p(5, 5), p(10, 5), p(10, 10.4), p(5, 10.4)]], orphan: false)
         let plane = HorizontalPlane(id: "plane-gnd", netID: "net-a", polygonID: "poly", layer: top, priority: 0,
@@ -104,101 +105,101 @@ final class BoardClearanceFindingsMergeTests: XCTestCase {
             polygons: [square("opening", at: p(10, 10), size: 2, layer: HorizontalBoardLayers.topMask)])
 
         let pairs = HorizontalBoardClearanceCheck.run(board: board).filter { $0.check == .silkscreen }
-        XCTAssertEqual(Set(pairs.map(\.second.id)), ["plane-gnd", "t-gnd"], "the check finds each pair")
-        XCTAssertTrue(pairs.allSatisfy { $0.also.isEmpty })
+        #expect(Set(pairs.map(\.second.id)) == ["plane-gnd", "t-gnd"], "the check finds each pair")
+        #expect(pairs.allSatisfy { $0.also.isEmpty })
 
         let findings = try checked(board, .silkscreen)
-        XCTAssertEqual(findings.count, 1, findings.map(\.title).joined(separator: "\n"))
-        let finding = try XCTUnwrap(findings.first)
-        XCTAssertEqual(finding.first.id, "silk")
-        XCTAssertEqual(finding.second.id, "plane-gnd", "the nearer of the two")
-        XCTAssertEqual(finding.distance, mm(0.1), accuracy: 2)
-        XCTAssertEqual(finding.title, "Line near the exposed copper of Plane (A)")
-        XCTAssertEqual(finding.also.map(\.second.id), ["t-gnd"])
-        XCTAssertEqual(finding.also.first?.distance ?? 0, mm(0.11), accuracy: 2)
-        XCTAssertEqual(finding.detail,
-                       "0.100 mm apart on Top Silkscreen, where the rules ask 0.150 mm (Silkscreen – exposed copper: 0.150 mm on the top side). "
+        #expect(findings.count == 1, Comment(rawValue: findings.map(\.title).joined(separator: "\n")))
+        let finding = try #require(findings.first)
+        #expect(finding.first.id == "silk")
+        #expect(finding.second.id == "plane-gnd", "the nearer of the two")
+        expectEqual(finding.distance, mm(0.1), accuracy: 2)
+        #expect(finding.title == "Line near the exposed copper of Plane (A)")
+        #expect(finding.also.map(\.second.id) == ["t-gnd"])
+        expectEqual(finding.also.first?.distance ?? 0, mm(0.11), accuracy: 2)
+        #expect(finding.detail
+                == "0.100 mm apart on Top Silkscreen, where the rules ask 0.150 mm (Silkscreen – exposed copper: 0.150 mm on the top side). "
                            + "Also too close there: Track (A), 0.110 mm apart.")
 
         // Both pairs' stretches, the track's edge past the end of the fill among them.
-        let own = try XCTUnwrap(pairs.first { $0.second.id == "plane-gnd" }), other = try XCTUnwrap(pairs.first { $0.second.id == "t-gnd" })
-        XCTAssertEqual(finding.highlights, own.violation + other.violation)
-        XCTAssertGreaterThan(try XCTUnwrap(finding.highlights.flatMap { $0 }.filter { abs($0.y - mm(10.39)) < 1 }.map(\.x).max()), mm(10.5))
+        let own = try #require(pairs.first { $0.second.id == "plane-gnd" }), other = try #require(pairs.first { $0.second.id == "t-gnd" })
+        #expect(finding.highlights == own.violation + other.violation)
+        #expect(try unwrap(finding.highlights.flatMap { $0 }.filter { abs($0.y - mm(10.39)) < 1 }.map(\.x).max()) > mm(10.5))
 
         // One row in the sidebar and one marker on the canvas, about both.
-        let results = try XCTUnwrap(HorizontalBoardRulesCheck.run(board: board))
+        let results = try #require(HorizontalBoardRulesCheck.run(board: board))
         let listed = results.all.filter { $0.kind == .clearanceSilkscreenExposedCopper }
-        XCTAssertEqual(listed.count, 1)
-        XCTAssertEqual(listed.first?.objectIDs, ["silk", "plane-gnd", "t-gnd"])
-        XCTAssertEqual(listed.first?.netIDs, ["net-a"])
-        XCTAssertEqual(listed.first?.showsPlane, true)
+        #expect(listed.count == 1)
+        #expect(listed.first?.objectIDs == ["silk", "plane-gnd", "t-gnd"])
+        #expect(listed.first?.netIDs == ["net-a"])
+        #expect(listed.first?.showsPlane == true)
         let markers = HorizontalCanvasWarning.markers(boardFindings: listed)
-        XCTAssertEqual(markers.count, 1)
-        XCTAssertEqual(markers.first?.position, finding.location)
-        XCTAssertEqual(markers.first?.highlights, finding.highlights)
-        XCTAssertEqual(markers.first?.messages, ["\(finding.title): \(finding.detail)"])
+        #expect(markers.count == 1)
+        #expect(markers.first?.position == finding.location)
+        #expect(markers.first?.highlights == finding.highlights)
+        #expect(markers.first?.messages == ["\(finding.title): \(finding.detail)"])
     }
 
     /// A line over two bare pads 0.2 mm apart is one finding where the pads
     /// are one net's, and one for each where they are two nets': a pad of
     /// another net is another thing to be clear of.
-    func testSilkscreenOverTwoPadsIsOneFindingOnlyWhereTheyAreOneNets() throws {
+    @MainActor @Test func testSilkscreenOverTwoPadsIsOneFindingOnlyWhereTheyAreOneNets() throws {
         // The pads' top edges are at y = 10.5; the ink's lower edge at 10.6.
         let line = silk("silk", p(9.8, 10.65), p(11.4, 10.65))
         let oneNet = makeBoard(pads: barePad("1", at: p(10, 10), net: "net-a") + barePad("2", at: p(11.2, 10), net: "net-a"),
                                lines: [line])
         let one = try checked(oneNet, .silkscreen)
-        XCTAssertEqual(one.count, 1, one.map(\.title).joined(separator: "\n"))
-        XCTAssertEqual(Set(one.flatMap(\.pairs).map(\.second.label)), ["Pad U1.1", "Pad U1.2"])
-        XCTAssertTrue(one[0].detail.hasSuffix("Also too close there: \(one[0].also[0].second.name), 0.100 mm apart."), one[0].detail)
+        #expect(one.count == 1, Comment(rawValue: one.map(\.title).joined(separator: "\n")))
+        #expect(Set(one.flatMap(\.pairs).map(\.second.label)) == ["Pad U1.1", "Pad U1.2"])
+        #expect(one[0].detail.hasSuffix("Also too close there: \(one[0].also[0].second.name), 0.100 mm apart."), Comment(rawValue: one[0].detail))
 
         let twoNets = makeBoard(pads: barePad("1", at: p(10, 10), net: "net-a") + barePad("2", at: p(11.2, 10), net: "net-b"),
                                 lines: [line])
         let two = try checked(twoNets, .silkscreen)
-        XCTAssertEqual(two.map(\.second.label).sorted(), ["Pad U1.1", "Pad U1.2"])
-        XCTAssertTrue(two.allSatisfy { $0.also.isEmpty })
+        #expect(two.map(\.second.label).sorted() == ["Pad U1.1", "Pad U1.2"])
+        #expect(two.allSatisfy { $0.also.isEmpty })
     }
 
     /// The same line too close to pads of one net 5 mm apart is in two
     /// places, and a finding at each.
-    func testTheSameTwoThingsTooCloseFarApartAreAFindingEach() throws {
+    @MainActor @Test func testTheSameTwoThingsTooCloseFarApartAreAFindingEach() throws {
         let board = makeBoard(pads: barePad("1", at: p(10, 10), net: "net-a") + barePad("2", at: p(15, 10), net: "net-a"),
                               lines: [silk("silk", p(9.8, 10.65), p(15.2, 10.65))])
         let findings = try checked(board, .silkscreen)
-        XCTAssertEqual(findings.map(\.second.label).sorted(), ["Pad U1.1", "Pad U1.2"])
-        XCTAssertTrue(findings.allSatisfy { $0.also.isEmpty })
+        #expect(findings.map(\.second.label).sorted() == ["Pad U1.1", "Pad U1.2"])
+        #expect(findings.allSatisfy { $0.also.isEmpty })
     }
 
     /// A track that turns a corner round a pad, 0.05 mm from it on one side
     /// and 0.06 mm on the next, is two segments too close to the pad and
     /// one finding, the nearer segment's, saying the other is there too.
-    func testATrackTurningACornerRoundAPadIsOneFinding() throws {
+    @MainActor @Test func testATrackTurningACornerRoundAPadIsOneFinding() throws {
         // The pad's top edge is at y = 10.5 and its right edge at x = 10.5;
         // the track's copper at y = 10.55 above it and x = 10.56 beside it.
         let board = makeBoard(
             tracks: [track("t1", p(8, 10.65), p(10.66, 10.65), net: "net-b"),
                      track("t2", p(10.66, 10.65), p(10.66, 8), net: "net-b")],
             pads: [square("pkg/pad/1/shape/s1", at: p(10, 10), size: 1, layer: top, net: "net-a", pad: "1")])
-        XCTAssertEqual(HorizontalBoardClearanceCheck.run(board: board).filter { $0.check == .copper }.map(\.first.id).sorted(), ["t1", "t2"])
+        #expect(HorizontalBoardClearanceCheck.run(board: board).filter { $0.check == .copper }.map(\.first.id).sorted() == ["t1", "t2"])
 
         let findings = try checked(board, .copper)
-        XCTAssertEqual(findings.count, 1, findings.map(\.title).joined(separator: "\n"))
-        let finding = try XCTUnwrap(findings.first)
-        XCTAssertEqual(finding.title, "Track (B) near Pad U1.1 (A)")
-        XCTAssertEqual(finding.first.id, "t1", "the nearer of the two")
-        XCTAssertEqual(finding.also.map(\.first.id), ["t2"])
-        XCTAssertEqual(finding.detail,
-                       "0.050 mm apart on Top Copper, where the rules ask 0.100 mm (no rule, Horizon's). "
+        #expect(findings.count == 1, Comment(rawValue: findings.map(\.title).joined(separator: "\n")))
+        let finding = try #require(findings.first)
+        #expect(finding.title == "Track (B) near Pad U1.1 (A)")
+        #expect(finding.first.id == "t1", "the nearer of the two")
+        #expect(finding.also.map(\.first.id) == ["t2"])
+        #expect(finding.detail
+                == "0.050 mm apart on Top Copper, where the rules ask 0.100 mm (no rule, Horizon's). "
                            + "Also too close there: Track (B), 0.060 mm apart.")
         let ruleFinding = HorizontalBoardRuleFinding(finding)
-        XCTAssertEqual(ruleFinding.objectIDs, ["t1", "pkg/pad/1", "t2"])
-        XCTAssertEqual(ruleFinding.netIDs, ["net-b", "net-a"])
-        XCTAssertEqual(ruleFinding.componentIDs, ["comp-u1"])
+        #expect(ruleFinding.objectIDs == ["t1", "pkg/pad/1", "t2"])
+        #expect(ruleFinding.netIDs == ["net-b", "net-a"])
+        #expect(ruleFinding.componentIDs == ["comp-u1"])
         // Framed on both, with the room a finding is given round it: above
         // the pad, where the one segment is nearest, and beside it.
-        XCTAssertGreaterThanOrEqual(finding.region.maxY, finding.firstPoint.y + mm(1.5) - 1)
-        XCTAssertLessThanOrEqual(finding.region.minY, finding.also[0].secondPoint.y - mm(1.5) + 1)
-        XCTAssertGreaterThanOrEqual(finding.region.maxX, finding.also[0].firstPoint.x + mm(1.5) - 1)
+        #expect(finding.region.maxY >= finding.firstPoint.y + mm(1.5) - 1)
+        #expect(finding.region.minY <= finding.also[0].secondPoint.y - mm(1.5) + 1)
+        #expect(finding.region.maxX >= finding.also[0].firstPoint.x + mm(1.5) - 1)
     }
 
     // MARK: Pairs as the check gives them
@@ -220,79 +221,79 @@ final class BoardClearanceFindingsMergeTests: XCTestCase {
 
     /// The worst pair of a problem stands for it, with the others worst
     /// first; findings stay in the order they came, the folded ones gone.
-    func testTheWorstPairStandsForTheProblemInItsPlace() {
+    @MainActor @Test func testTheWorstPairStandsForTheProblemInItsPlace() {
         let near = pair("near", from: 0, to: 1, distance: 0.02), far = pair("far", from: 1.1, to: 2, distance: 0.08)
         let middling = pair("middling", from: 2.1, to: 3, distance: 0.05)
         let elsewhere = pair("elsewhere", from: 0, to: 1, nets: ("c", "d"))
 
         let merged = HorizontalBoardClearanceCheck.merged([far, elsewhere, near, middling])
-        XCTAssertEqual(merged.map(\.id), [elsewhere.id, near.id])
-        XCTAssertEqual(merged[1].also.map(\.id), [middling.id, far.id])
-        XCTAssertEqual(merged[1].pairs.map(\.id), [near.id, middling.id, far.id])
-        XCTAssertEqual(merged[1].detail.components(separatedBy: "Also too close there: ").last,
-                       "Track (A) and Track (B), 0.050 mm apart; Track (A) and Track (B), 0.080 mm apart.")
-        XCTAssertTrue(merged[0].also.isEmpty)
+        #expect(merged.map(\.id) == [elsewhere.id, near.id])
+        #expect(merged[1].also.map(\.id) == [middling.id, far.id])
+        #expect(merged[1].pairs.map(\.id) == [near.id, middling.id, far.id])
+        #expect(merged[1].detail.components(separatedBy: "Also too close there: ").last
+                == "Track (A) and Track (B), 0.050 mm apart; Track (A) and Track (B), 0.080 mm apart.")
+        #expect(merged[0].also.isEmpty)
     }
 
     /// Findings joined a quarter of a millimetre at a time are one as far
     /// as the chain runs, and no further; past the first few, the rest are
     /// counted.
-    func testFindingsJoinedInAChainAreOne() {
+    @MainActor @Test func testFindingsJoinedInAChainAreOne() {
         let chain = (0..<6).map { pair("link-\($0)", from: Double($0) * 1.2, to: Double($0) * 1.2 + 1, distance: 0.05 + Double($0) / 1000) }
         // 0.3 mm past the last link.
         let apart = pair("apart", from: 7.3, to: 8)
         let merged = HorizontalBoardClearanceCheck.merged(chain + [apart])
-        XCTAssertEqual(merged.map(\.id), [chain[0].id, apart.id])
-        XCTAssertEqual(merged[0].also.count, 5)
-        XCTAssertTrue(merged[0].detail.hasSuffix("; and 2 more."), merged[0].detail)
-        XCTAssertEqual(merged[0].highlights.count, 12)
+        #expect(merged.map(\.id) == [chain[0].id, apart.id])
+        #expect(merged[0].also.count == 5)
+        #expect(merged[0].detail.hasSuffix("; and 2 more."), Comment(rawValue: merged[0].detail))
+        #expect(merged[0].highlights.count == 12)
     }
 
     /// Pairs on other layers, under another rule or between other nets are
     /// other problems, however near; the nets may be either way round.
-    func testOnlyFindingsAlikeAreOne() {
+    @MainActor @Test func testOnlyFindingsAlikeAreOne() {
         let one = pair("one", from: 0, to: 1)
-        XCTAssertEqual(HorizontalBoardClearanceCheck.merged([one, pair("bottom", from: 0, to: 1, layers: [HorizontalBoardLayers.bottomCopper])]).count, 2)
-        XCTAssertEqual(HorizontalBoardClearanceCheck.merged([one, pair("ruled", from: 0, to: 1, rule: "rule-1")]).count, 2)
-        XCTAssertEqual(HorizontalBoardClearanceCheck.merged([one, pair("other", from: 0, to: 1, nets: ("a", "c"))]).count, 2)
-        XCTAssertEqual(HorizontalBoardClearanceCheck.merged([one, pair("turned", from: 0, to: 1, nets: ("b", "a"))]).count, 1)
+        #expect(HorizontalBoardClearanceCheck.merged([one, pair("bottom", from: 0, to: 1, layers: [HorizontalBoardLayers.bottomCopper])]).count == 2)
+        #expect(HorizontalBoardClearanceCheck.merged([one, pair("ruled", from: 0, to: 1, rule: "rule-1")]).count == 2)
+        #expect(HorizontalBoardClearanceCheck.merged([one, pair("other", from: 0, to: 1, nets: ("a", "c"))]).count == 2)
+        #expect(HorizontalBoardClearanceCheck.merged([one, pair("turned", from: 0, to: 1, nets: ("b", "a"))]).count == 1)
 
         // What has no net is alike by its kind and label, not by being netless.
         var hole = pair("hole", from: 0, to: 1), another = pair("another", from: 0, to: 1)
         hole.second = object("h1", net: nil, type: .holeNPTH, label: "Hole J1")
         another.second = object("h2", net: nil, type: .holeNPTH, label: "Hole J1")
-        XCTAssertEqual(HorizontalBoardClearanceCheck.merged([hole, another]).count, 1)
+        #expect(HorizontalBoardClearanceCheck.merged([hole, another]).count == 1)
         another.second.label = "Hole J2"
-        XCTAssertEqual(HorizontalBoardClearanceCheck.merged([hole, another]).count, 2)
+        #expect(HorizontalBoardClearanceCheck.merged([hole, another]).count == 2)
     }
 
     /// Merged findings merged again are the same findings.
-    func testMergingAgainChangesNothing() {
+    @MainActor @Test func testMergingAgainChangesNothing() {
         let findings = [pair("near", from: 0, to: 1, distance: 0.02), pair("far", from: 1.1, to: 2, distance: 0.08),
                         pair("elsewhere", from: 0, to: 1, nets: ("c", "d"))]
         let merged = HorizontalBoardClearanceCheck.merged(findings)
-        XCTAssertEqual(merged.count, 2)
-        XCTAssertEqual(HorizontalBoardClearanceCheck.merged(merged), merged)
+        #expect(merged.count == 2)
+        #expect(HorizontalBoardClearanceCheck.merged(merged) == merged)
     }
 
     // MARK: MCP
 
     /// `check` gives a problem as one error, the pairs it stands for in its
     /// `also` and its detail.
-    func testCheckListsThePairsAFindingStandsFor() throws {
+    @MainActor @Test func testCheckListsThePairsAFindingStandsFor() throws {
         let merged = HorizontalBoardClearanceCheck.merged([pair("near", from: 0, to: 1, distance: 0.02), pair("far", from: 1.1, to: 2, distance: 0.08)])
         let messages = HorizontalDispatchChecks.clearanceMessages(merged)
-        XCTAssertEqual(messages.count, 1)
-        let json = try XCTUnwrap(messages.first?.json)
-        XCTAssertEqual(json.dictionary("first")?.string("id"), "near")
-        XCTAssertEqual(json.double("distance_mm") ?? 0, 0.02, accuracy: 1e-9)
-        XCTAssertTrue(json.string("detail")?.contains("Also too close there: Track (A) and Track (B), 0.080 mm apart.") ?? false, "\(json)")
-        let also = try XCTUnwrap(json["also"] as? [JSONDictionary])
-        XCTAssertEqual(also.count, 1)
-        XCTAssertEqual(also[0].dictionary("first")?.string("id"), "far")
-        XCTAssertEqual(also[0].dictionary("second")?.string("id"), "other-far")
-        XCTAssertEqual(also[0].double("distance_mm") ?? 0, 0.08, accuracy: 1e-9)
-        XCTAssertEqual(also[0].double("x_mm") ?? 0, 1.1, accuracy: 1e-9)
-        XCTAssertNil(HorizontalDispatchChecks.clearanceJSON(pair("alone", from: 0, to: 1))["also"])
+        #expect(messages.count == 1)
+        let json = try #require(messages.first?.json)
+        #expect(json.dictionary("first")?.string("id") == "near")
+        expectEqual(json.double("distance_mm") ?? 0, 0.02, accuracy: 1e-9)
+        #expect(json.string("detail")?.contains("Also too close there: Track (A) and Track (B), 0.080 mm apart.") ?? false, "\(json)")
+        let also = try #require(json["also"] as? [JSONDictionary])
+        #expect(also.count == 1)
+        #expect(also[0].dictionary("first")?.string("id") == "far")
+        #expect(also[0].dictionary("second")?.string("id") == "other-far")
+        expectEqual(also[0].double("distance_mm") ?? 0, 0.08, accuracy: 1e-9)
+        expectEqual(also[0].double("x_mm") ?? 0, 1.1, accuracy: 1e-9)
+        #expect(HorizontalDispatchChecks.clearanceJSON(pair("alone", from: 0, to: 1))["also"] == nil)
     }
 }

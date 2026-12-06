@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A board kept mounted while hidden, as the split keeps it while the
@@ -11,7 +11,7 @@ import XCTest
 /// which came back only after the cull's quiet period once the board was shown
 /// again by Tab.
 @MainActor
-final class BoardHiddenPaneLabelsTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardHiddenPaneLabelsTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         @Published var shown = true
@@ -93,8 +93,7 @@ final class BoardHiddenPaneLabelsTests: XCTestCase {
         boardLayer(in: view)?.residentLineEndpoints(compositeGroup: 2_000_000).count ?? 0
     }
 
-    func testAHiddenBoardKeepsItsLabelsForWhenItIsShownAgain() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testAHiddenBoardKeepsItsLabelsForWhenItIsShownAgain() async throws {
         _ = NSApplication.shared
         let state = State(board())
         let hosted = NSHostingView(rootView: Pane(state: state)
@@ -109,22 +108,22 @@ final class BoardHiddenPaneLabelsTests: XCTestCase {
         func visibleWidth() -> Double? { state.actions?.visibleWorldBounds?().map(\.width) }
 
         let labelled = await settle { self.labelStrokes(in: hosted) > 0 }
-        XCTAssertTrue(labelled, "the pads are labelled")
+        #expect(labelled, "the pads are labelled")
         // Past the cull's quiet period, so the threshold for this view is in.
         try await Task.sleep(for: .milliseconds(400))
         let shownStrokes = labelStrokes(in: hosted)
-        XCTAssertGreaterThan(shownStrokes, 0)
+        #expect(shownStrokes > 0)
 
         state.shown = false
         let hidden = await settle { visibleWidth() == 0 }
-        XCTAssertTrue(hidden, "the board is hidden at no width")
+        #expect(hidden, "the board is hidden at no width")
         try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(labelStrokes(in: hosted), shownStrokes, "the hidden board culled its labels")
+        #expect(labelStrokes(in: hosted) == shownStrokes, "the hidden board culled its labels")
 
         state.shown = true
         let shownAgain = await settle { (visibleWidth() ?? 0) > 0 }
-        XCTAssertTrue(shownAgain)
-        XCTAssertEqual(labelStrokes(in: hosted), shownStrokes, "the labels are there as the board is shown")
+        #expect(shownAgain)
+        #expect(labelStrokes(in: hosted) == shownStrokes, "the labels are there as the board is shown")
     }
 }
 #endif

@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A committed board move is drawn where it went. The commit used to keep the
@@ -16,7 +16,7 @@ import XCTest
 /// for each of its edges and again for each vertex. (An edge selected alone
 /// moves only its two vertices: `BoardPolygonPartsTests`.)
 @MainActor
-final class BoardOutlineMoveCommitTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardOutlineMoveCommitTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -103,7 +103,7 @@ final class BoardOutlineMoveCommitTests: XCTestCase {
     private func mount(_ state: State) async throws -> (
         window: NSWindow, renderer: HorizontalMetalCanvasLayer, key: (UInt16, String) throws -> Void
     ) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -116,18 +116,18 @@ final class BoardOutlineMoveCommitTests: XCTestCase {
         let mounted = await settle {
             state.actions != nil && self.monitor(in: hosted) != nil && self.renderer(in: hosted)?.presentedContentKey != nil
         }
-        XCTAssertTrue(mounted)
-        let renderer = try XCTUnwrap(renderer(in: hosted))
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let renderer = try #require(renderer(in: hosted))
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         return (window, renderer, key)
     }
 
@@ -150,35 +150,35 @@ final class BoardOutlineMoveCommitTests: XCTestCase {
         _ state: State, renderer: HorizontalMetalCanvasLayer, group: Int, key: (UInt16, String) throws -> Void
     ) async throws -> (preview: Strokes, drawn: () -> Strokes, board: HorizontalBoard) {
         let before = renderer.residentLineEndpoints(compositeGroup: group)
-        XCTAssertFalse(before.isEmpty)
+        #expect(!before.isEmpty)
         try key(126, "\u{f700}")   // up: a keyboard move, patched in Metal
         let previewed = await settle {
             let moved = renderer.residentLineEndpoints(compositeGroup: group)
             return moved.count == before.count && moved[0].from.y > before[0].from.y + 1
         }
-        XCTAssertTrue(previewed, "the move is previewed")
+        #expect(previewed, "the move is previewed")
         let preview = renderer.residentLineEndpoints(compositeGroup: group)
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        return (preview, { renderer.residentLineEndpoints(compositeGroup: group) }, try XCTUnwrap(state.committed.last))
+        #expect(committed)
+        return (preview, { renderer.residentLineEndpoints(compositeGroup: group) }, try #require(state.committed.last))
     }
 
-    func testACommittedOutlineMoveIsDrawnWhereItWentAndMovesItOnce() async throws {
+    @Test(.requiresMetal) func testACommittedOutlineMoveIsDrawnWhereItWentAndMovesItOnce() async throws {
         let state = State(board(outline: Self.rectangle))
         let (window, renderer, key) = try await mount(state)
         defer { window.close() }
 
         let outlineGroup = 1   // BoardCanvasView.boardBodyMetalCompositeGroup
         let (preview, drawn, board) = try await moveUpAndCommit(state, renderer: renderer, group: outlineGroup, key: key)
-        let outline = try XCTUnwrap(board.polygons.first).vertices
-        XCTAssertTrue(same(closedStrokes(outline), preview),
-                      "the outline moved once, as the preview drew it, not once per edge and vertex: \(outline)")
+        let outline = try #require(board.polygons.first).vertices
+        #expect(same(closedStrokes(outline), preview),
+                "the outline moved once, as the preview drew it, not once per edge and vertex: \(outline)")
         let shown = await settle { self.same(drawn(), preview) }
-        XCTAssertTrue(shown, "the committed outline is drawn where it went, not at its old place: \(drawn())")
+        #expect(shown, "the committed outline is drawn where it went, not at its old place: \(drawn())")
     }
 
-    func testACommittedTrackMoveIsDrawnWhereItWent() async throws {
+    @Test(.requiresMetal) func testACommittedTrackMoveIsDrawnWhereItWent() async throws {
         let track = HorizontalSegment(
             id: "t", from: HorizontalPoint(x: 2_000_000, y: 2_000_000), to: HorizontalPoint(x: 8_000_000, y: 2_000_000),
             width: 250_000, layer: HorizontalBoardLayers.topCopper
@@ -189,10 +189,10 @@ final class BoardOutlineMoveCommitTests: XCTestCase {
 
         let copper = BoardLayerStyle.compositeGroup(for: HorizontalBoardLayers.topCopper)
         let (preview, drawn, board) = try await moveUpAndCommit(state, renderer: renderer, group: copper, key: key)
-        let moved = try XCTUnwrap(board.tracks.first)
-        XCTAssertTrue(same([(SIMD2(Float(moved.from.x), Float(moved.from.y)), SIMD2(Float(moved.to.x), Float(moved.to.y)))], preview))
+        let moved = try #require(board.tracks.first)
+        #expect(same([(SIMD2(Float(moved.from.x), Float(moved.from.y)), SIMD2(Float(moved.to.x), Float(moved.to.y)))], preview))
         let shown = await settle { self.same(drawn(), preview) }
-        XCTAssertTrue(shown, "the committed track is drawn where it went: \(drawn())")
+        #expect(shown, "the committed track is drawn where it went: \(drawn())")
     }
 
     /// Moves the selection up one key press and commits; the board committed.
@@ -200,11 +200,11 @@ final class BoardOutlineMoveCommitTests: XCTestCase {
         try key(126, "\u{f700}")
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        return try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        return try #require(state.committed.last)
     }
 
-    func testADimensionWithAllItsPartsSelectedMovesWholeAndOnce() async throws {
+    @Test(.requiresMetal) func testADimensionWithAllItsPartsSelectedMovesWholeAndOnce() async throws {
         // Its two points and its label are three selectables, as in Horizon;
         // all three moving shift it once and leave its label's distance.
         let dimension = HorizontalDimension(
@@ -216,15 +216,15 @@ final class BoardOutlineMoveCommitTests: XCTestCase {
         defer { window.close() }
 
         let board = try await keyMoveUp(state, key: key)
-        let moved = try XCTUnwrap(board.dimensions.first)
+        let moved = try #require(board.dimensions.first)
         let delta = moved.p0 - dimension.p0
-        XCTAssertGreaterThan(delta.y, 0, "it moved up")
-        XCTAssertEqual(delta.x, 0)
-        XCTAssertEqual(moved.p1 - dimension.p1, delta, "both points by the one step")
-        XCTAssertEqual(moved.labelDistance, dimension.labelDistance, "the label goes with them")
+        #expect(delta.y > 0, "it moved up")
+        #expect(delta.x == 0)
+        #expect(moved.p1 - dimension.p1 == delta, "both points by the one step")
+        #expect(moved.labelDistance == dimension.labelDistance, "the label goes with them")
     }
 
-    func testALineAndTheJunctionsItEndsOnMoveOnce() async throws {
+    @Test(.requiresMetal) func testALineAndTheJunctionsItEndsOnMoveOnce() async throws {
         // A selected junction carries the end of a line that ends on it, as
         // Horizon's does, but not of one the selection moves whole.
         let silk = HorizontalBoardLayers.topSilkscreen
@@ -236,40 +236,40 @@ final class BoardOutlineMoveCommitTests: XCTestCase {
         defer { window.close() }
 
         let board = try await keyMoveUp(state, key: key)
-        let moved = try XCTUnwrap(board.lines.first)
+        let moved = try #require(board.lines.first)
         let delta = moved.from - line.from
-        XCTAssertGreaterThan(delta.y, 0, "it moved up")
-        XCTAssertEqual(moved.to - line.to, delta)
-        XCTAssertEqual(board.junctions["a"], moved.from, "the junction went with the line's end, once")
-        XCTAssertEqual(board.junctions["b"], moved.to)
+        #expect(delta.y > 0, "it moved up")
+        #expect(moved.to - line.to == delta)
+        #expect(board.junctions["a"] == moved.from, "the junction went with the line's end, once")
+        #expect(board.junctions["b"] == moved.to)
     }
 
-    func testROnASelectedOutlineTurnsItAQuarterOnce() async throws {
+    @Test(.requiresMetal) func testROnASelectedOutlineTurnsItAQuarterOnce() async throws {
         let state = State(board(outline: Self.triangle))
         let (window, _, key) = try await mount(state)
         defer { window.close() }
 
         try key(15, "r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let turned = HorizontalRect(points: try XCTUnwrap(state.committed.last?.polygons.first).vertices)
-        XCTAssertEqual(turned.width, 10_000_000, accuracy: 1, "a quarter turn stands the triangle on its end")
-        XCTAssertEqual(turned.height, 20_000_000, accuracy: 1)
+        #expect(committed)
+        let turned = HorizontalRect(points: try #require(state.committed.last?.polygons.first).vertices)
+        expectEqual(turned.width, 10_000_000, accuracy: 1, "a quarter turn stands the triangle on its end")
+        expectEqual(turned.height, 20_000_000, accuracy: 1)
     }
 
-    func testEOnASelectedOutlineMirrorsItOnce() async throws {
+    @Test(.requiresMetal) func testEOnASelectedOutlineMirrorsItOnce() async throws {
         let state = State(board(outline: Self.triangle))
         let (window, _, key) = try await mount(state)
         defer { window.close() }
 
         try key(14, "e")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let mirrored = try XCTUnwrap(state.committed.last?.polygons.first).vertices
+        #expect(committed)
+        let mirrored = try #require(state.committed.last?.polygons.first).vertices
         let bounds = HorizontalRect(points: mirrored)
-        XCTAssertEqual(bounds.width, 20_000_000, accuracy: 1)
-        let apex = try XCTUnwrap(mirrored.max { $0.y < $1.y })
-        XCTAssertEqual(apex.x, bounds.maxX, accuracy: 1, "the apex, on the left, is mirrored to the right: \(mirrored)")
+        expectEqual(bounds.width, 20_000_000, accuracy: 1)
+        let apex = try #require(mirrored.max { $0.y < $1.y })
+        expectEqual(apex.x, bounds.maxX, accuracy: 1, "the apex, on the left, is mirrored to the right: \(mirrored)")
     }
 }
 #endif

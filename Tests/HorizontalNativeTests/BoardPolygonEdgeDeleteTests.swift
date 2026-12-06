@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Delete on a polygon's edge takes its two vertices and selects the edge
@@ -9,44 +9,51 @@ import XCTest
 /// goes on along the outline; on the board, a keepout's polygon too, and in
 /// the schematic's drawings by the same rule.
 @MainActor
-final class BoardPolygonEdgeDeleteTests: XCTestCase {
-    // MARK: - The edge across the gap
+@Suite(.serialized(on: .appKit)) final class BoardPolygonEdgeDeleteTests {
+    private let teardown = Teardown()
 
-    func testTheEdgeAcrossTheGapIsTheOneBeforeIt() {
-        // A hexagon: deleting edge 2 (v2–v3) leaves v0 v1 v4 v5, where edge 1
-        // is v1–v4, across the gap.
-        XCTAssertEqual(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 2, vertexCount: 6), 1)
-        // The last edge, v5–v0, leaves v1 v2 v3 v4, and v4–v1 is edge 3.
-        XCTAssertEqual(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 5, vertexCount: 6), 3)
-        // The first, v0–v1, leaves v2 v3 v4 v5, and v5–v2 is edge 3.
-        XCTAssertEqual(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 6), 3)
-        XCTAssertEqual(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 1, vertexCount: 5), 0, "a pentagon left a triangle")
+    isolated deinit {
+        teardown.run()
     }
 
-    func testAPolygonThatGoesLeavesNothingToSelect() {
-        XCTAssertNil(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 4), "two vertices are no board polygon")
-        XCTAssertEqual(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 4, minimumVertices: 2), 1,
-                       "though a drawing keeps two")
-        XCTAssertNil(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 3, minimumVertices: 2))
-        XCTAssertNil(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 6, vertexCount: 6), "not one of its edges")
+    // MARK: - The edge across the gap
+
+    @Test func testTheEdgeAcrossTheGapIsTheOneBeforeIt() {
+        // A hexagon: deleting edge 2 (v2–v3) leaves v0 v1 v4 v5, where edge 1
+        // is v1–v4, across the gap.
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 2, vertexCount: 6) == 1)
+        // The last edge, v5–v0, leaves v1 v2 v3 v4, and v4–v1 is edge 3.
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 5, vertexCount: 6) == 3)
+        // The first, v0–v1, leaves v2 v3 v4 v5, and v5–v2 is edge 3.
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 6) == 3)
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 1, vertexCount: 5) == 0, "a pentagon left a triangle")
+    }
+
+    @Test func testAPolygonThatGoesLeavesNothingToSelect() {
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 4) == nil, "two vertices are no board polygon")
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 4, minimumVertices: 2) == 1,
+                "though a drawing keeps two")
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 0, vertexCount: 3, minimumVertices: 2) == nil)
+        #expect(HorizontalPolygonEdgeDeletion.edgeIndex(afterDeleting: 6, vertexCount: 6) == nil, "not one of its edges")
     }
 
     // MARK: - Several parts at once
 
     /// Edges selected together are deleted as they were picked: each index
     /// is into the polygon as it stood, not as the deletes before it left it.
-    func testEdgesDeletedTogetherTakeTheVerticesTheyHadWhenSelected() {
+    @Test func testEdgesDeletedTogetherTakeTheVerticesTheyHadWhenSelected() {
         func remaining(_ parts: [(HorizontalObjectType, Int)], of count: Int = 8) -> [Double] {
             var polygon = HorizontalPolygon(
                 id: "p", vertices: (0..<count).map { HorizontalPoint(x: Double($0), y: 0) }, layer: HorizontalBoardLayers.topCopper)
-            XCTAssertTrue(polygon.deleteParts(parts.map { HorizontalSelectableRef(id: "p", type: $0.0, vertex: $0.1) }))
+            let deleted = polygon.deleteParts(parts.map { HorizontalSelectableRef(id: "p", type: $0.0, vertex: $0.1) })
+            #expect(deleted)
             return polygon.polygonVertices.map(\.position.x)
         }
-        XCTAssertEqual(remaining([(.polygonEdge, 1), (.polygonEdge, 5)]), [0, 3, 4, 7], "two edges apart")
-        XCTAssertEqual(remaining([(.polygonEdge, 5), (.polygonEdge, 1)]), [0, 3, 4, 7], "in either order")
-        XCTAssertEqual(remaining([(.polygonEdge, 1), (.polygonEdge, 2)]), [0, 4, 5, 6, 7], "neighbours share a vertex")
-        XCTAssertEqual(remaining([(.polygonEdge, 7), (.polygonEdge, 3)]), [1, 2, 5, 6], "the closing edge among them")
-        XCTAssertEqual(remaining([(.polygonEdge, 0), (.polygonVertex, 4)]), [2, 3, 5, 6, 7], "an edge and a vertex")
+        #expect(remaining([(.polygonEdge, 1), (.polygonEdge, 5)]) == [0, 3, 4, 7], "two edges apart")
+        #expect(remaining([(.polygonEdge, 5), (.polygonEdge, 1)]) == [0, 3, 4, 7], "in either order")
+        #expect(remaining([(.polygonEdge, 1), (.polygonEdge, 2)]) == [0, 4, 5, 6, 7], "neighbours share a vertex")
+        #expect(remaining([(.polygonEdge, 7), (.polygonEdge, 3)]) == [1, 2, 5, 6], "the closing edge among them")
+        #expect(remaining([(.polygonEdge, 0), (.polygonVertex, 4)]) == [2, 3, 5, 6, 7], "an edge and a vertex")
     }
 
     // MARK: - On the board
@@ -120,18 +127,18 @@ final class BoardPolygonEdgeDeleteTests: XCTestCase {
         state.details.groups.filter { $0.type == .polygonEdge }.flatMap { $0.items.map(\.ref) }
     }
 
-    func testDeletingAnEdgeSelectsTheEdgeAcrossTheGapAndTheNextDeleteGoesOn() async throws {
+    @Test(.requiresMetal) func testDeletingAnEdgeSelectsTheEdgeAcrossTheGapAndTheNextDeleteGoesOn() async throws {
         try await deleteEdgesInTurn(keepout: false)
     }
 
     /// A keepout's polygon is reshaped as any polygon is, the keepout kept
     /// until its polygon goes.
-    func testAKeepoutsPolygonLosesAnEdgeAsAPolygonDoes() async throws {
+    @Test(.requiresMetal) func testAKeepoutsPolygonLosesAnEdgeAsAPolygonDoes() async throws {
         try await deleteEdgesInTurn(keepout: true)
     }
 
     private func deleteEdgesInTurn(keepout: Bool) async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let state = State(board(keepout: keepout))
         /// The hexagon's vertices as the edit left them, wherever it is kept.
@@ -145,11 +152,11 @@ final class BoardPolygonEdgeDeleteTests: XCTestCase {
         hosted.frame = window.contentLayoutRect
         window.contentView = hosted
         window.orderFront(nil)
-        addTeardownBlock { @MainActor in window.close() }
+        teardown.add { window.close() }
         let up = await settle { state.actions?.visibleWorldBounds?() != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(up)
-        let monitor = try XCTUnwrap(monitor(in: hosted))
-        let visible = try XCTUnwrap(state.actions?.visibleWorldBounds?())
+        #expect(up)
+        let monitor = try #require(monitor(in: hosted))
+        let visible = try #require(state.actions?.visibleWorldBounds?())
 
         // A click on the middle of edge 2, v2–v3, where the canvas draws it.
         let corners = hexagon()
@@ -161,28 +168,28 @@ final class BoardPolygonEdgeDeleteTests: XCTestCase {
         )
         monitor.onPrimaryClick?(point, size, CGPoint(x: point.x, y: size.height - point.y), monitor, .replace, 1)
         let picked = await settle { self.selectedEdges(state).map(\.vertex) == [2] }
-        XCTAssertTrue(picked, "edge 2 selected: \(selectedEdges(state))")
+        #expect(picked, "edge 2 selected: \(selectedEdges(state))")
 
         state.actions?.dispatch(.deleteSelection)
         let deleted = await settle { vertexCount(state.committed.last) == 4 }
-        XCTAssertTrue(deleted, "its two vertices gone")
+        #expect(deleted, "its two vertices gone")
         if keepout {
-            XCTAssertTrue(state.committed.last?.polygons.isEmpty ?? false, "the keepout keeps its polygon")
-            XCTAssertEqual(state.committed.last?.keepouts.map(\.id), ["ko"])
+            #expect(state.committed.last?.polygons.isEmpty ?? false, "the keepout keeps its polygon")
+            #expect(state.committed.last?.keepouts.map(\.id) == ["ko"])
         }
         let next = await settle { self.selectedEdges(state).map(\.vertex) == [1] }
-        XCTAssertTrue(next, "edge 1, v1–v4, across the gap, selected: \(selectedEdges(state))")
-        XCTAssertEqual(selectedEdges(state).first?.id, "hexagon")
+        #expect(next, "edge 1, v1–v4, across the gap, selected: \(selectedEdges(state))")
+        #expect(selectedEdges(state).first?.id == "hexagon")
 
         state.actions?.dispatch(.deleteSelection)
         let gone = await settle { state.committed.count == 2 && vertexCount(state.committed.last) == nil }
-        XCTAssertTrue(gone, "the next Delete takes v1 and v4, and two vertices are no polygon")
+        #expect(gone, "the next Delete takes v1 and v4, and two vertices are no polygon")
         if keepout {
-            XCTAssertTrue(state.committed.last?.keepouts.isEmpty ?? false, "and no keepout")
-            XCTAssertEqual(state.committed.last?.removedKeepoutIDs, ["ko"])
+            #expect(state.committed.last?.keepouts.isEmpty ?? false, "and no keepout")
+            #expect(state.committed.last?.removedKeepoutIDs == ["ko"])
         }
         let cleared = await settle { self.selectedEdges(state).isEmpty }
-        XCTAssertTrue(cleared, "with nothing left to select: \(selectedEdges(state))")
+        #expect(cleared, "with nothing left to select: \(selectedEdges(state))")
     }
 }
 #endif

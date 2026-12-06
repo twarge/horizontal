@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Planes are not independently toggleable: a plane belongs to a copper layer,
@@ -16,44 +17,44 @@ import XCTest
 /// The fix for (2) was to delete the flag rather than to stop writing it: a
 /// persisted switch that nothing can turn back on is the bug, whatever its
 /// default. These tests pin that there is no such switch to get stuck.
-final class BoardPlaneVisibilityTests: XCTestCase {
+@Suite struct BoardPlaneVisibilityTests {
     /// Settings saved while the flag still existed must not hide anything now.
     /// This is the exact stale state that reached a real user.
-    func testSavedSettingsHoldingPlanesFalseCannotHidePlanes() throws {
+    @Test func testSavedSettingsHoldingPlanesFalseCannotHidePlanes() throws {
         let legacy = Data(#"{"topCopper":true,"bottomCopper":true,"planes":false}"#.utf8)
         let options = try JSONDecoder().decode(BoardDisplayOptions.self, from: legacy)
 
-        XCTAssertTrue(options.isLayerVisible(HorizontalBoardLayers.topCopper))
-        XCTAssertTrue(options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
+        #expect(options.isLayerVisible(HorizontalBoardLayers.topCopper))
+        #expect(options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
     }
 
     /// Round-tripping must not reintroduce the key, or a future decoder could
     /// start honouring it again.
-    func testPlaneVisibilityIsNotPersisted() throws {
+    @Test func testPlaneVisibilityIsNotPersisted() throws {
         let encoded = try JSONEncoder().encode(BoardDisplayOptions())
-        let object = try XCTUnwrap(
+        let object = try #require(
             JSONSerialization.jsonObject(with: encoded) as? [String: Any])
 
-        XCTAssertNil(object["planes"], "plane visibility must not be a stored setting")
+        #expect(object["planes"] == nil, "plane visibility must not be a stored setting")
     }
 
     /// A plane is visible exactly when its copper layer is — that is the whole
     /// control surface.
-    func testPlaneFollowsItsCopperLayer() {
+    @Test func testPlaneFollowsItsCopperLayer() {
         var options = BoardDisplayOptions()
         options.topPlacementView()
 
-        XCTAssertTrue(options.isLayerVisible(HorizontalBoardLayers.topCopper))
-        XCTAssertFalse(options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
+        #expect(options.isLayerVisible(HorizontalBoardLayers.topCopper))
+        #expect(!options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
 
         options.bottomPlacementView()
-        XCTAssertTrue(options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
-        XCTAssertFalse(options.isLayerVisible(HorizontalBoardLayers.topCopper))
+        #expect(options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
+        #expect(!options.isLayerVisible(HorizontalBoardLayers.topCopper))
     }
 
     /// Presets that show a side's copper show that side's pour with it, because
     /// a plane is gated by nothing except its layer.
-    func testCopperPresetsShowTheirOwnSidesPour() {
+    @Test func testCopperPresetsShowTheirOwnSidesPour() {
         let top = HorizontalBoardLayers.topCopper
         let bottom = HorizontalBoardLayers.bottomCopper
         let presets: [(String, (inout BoardDisplayOptions) -> Void, Int)] = [
@@ -66,21 +67,21 @@ final class BoardPlaneVisibilityTests: XCTestCase {
         for (name, apply, side) in presets {
             var options = BoardDisplayOptions()
             apply(&options)
-            XCTAssertTrue(options.isLayerVisible(side), "\(name) must show its own side's copper")
+            #expect(options.isLayerVisible(side), "\(name) must show its own side's copper")
         }
     }
 
     /// The silkscreen views deliberately show no copper — they are mask, silk
     /// and outline — so they show no pour either. That is the rule working, not
     /// a plane being hidden by a switch of its own.
-    func testSilkscreenPresetsShowNoCopperAndThereforeNoPour() {
+    @Test func testSilkscreenPresetsShowNoCopperAndThereforeNoPour() {
         for apply in [{ (o: inout BoardDisplayOptions) in o.topSilkscreenView() },
                       { (o: inout BoardDisplayOptions) in o.bottomSilkscreenView() }] {
             var options = BoardDisplayOptions()
             apply(&options)
-            XCTAssertFalse(options.isLayerVisible(HorizontalBoardLayers.topCopper))
-            XCTAssertFalse(options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
-            XCTAssertTrue(options.isLayerVisible(HorizontalBoardLayers.outline))
+            #expect(!options.isLayerVisible(HorizontalBoardLayers.topCopper))
+            #expect(!options.isLayerVisible(HorizontalBoardLayers.bottomCopper))
+            #expect(options.isLayerVisible(HorizontalBoardLayers.outline))
         }
     }
 }

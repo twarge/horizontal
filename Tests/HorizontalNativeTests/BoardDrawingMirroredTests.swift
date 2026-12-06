@@ -1,6 +1,7 @@
 import CoreGraphics
 import ImageIO
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
@@ -12,14 +13,14 @@ import HorizontalProjectIO
 /// The board is one channel of `BlockLayoutFixture`, R1 at the origin, R2
 /// 5 mm right of it and R3 10 mm, with copper on one side of it only, so it
 /// is not its own mirror image.
-final class BoardDrawingMirroredTests: XCTestCase {
+@Suite final class BoardDrawingMirroredTests {
     private var fixture: BlockLayoutFixture!
     private var client: BlockLayoutDispatchClient!
     private var instance: String { fixture.instances[0] }
     private let corner = "33333333-3333-4333-8333-333333333331", end = "33333333-3333-4333-8333-333333333332"
     private let stub = "44444444-4444-4444-8444-444444444441", run = "44444444-4444-4444-8444-444444444442"
 
-    override func setUpWithError() throws {
+    init() throws {
         fixture = try BlockLayoutFixture(instances: 1)
         try fixture.addCopper(
             junctions: [corner: HorizontalPoint(x: 10_750_000, y: -1_500_000), end: HorizontalPoint(x: 8_000_000, y: -3_000_000)],
@@ -30,10 +31,9 @@ final class BoardDrawingMirroredTests: XCTestCase {
         client = try BlockLayoutDispatchClient(path: fixture.url.path)
     }
 
-    override func tearDown() {
+    deinit {
         client?.close()
         fixture?.remove()
-        super.tearDown()
     }
 
     /// A render as rows of pixels marked where something is drawn: anything
@@ -88,12 +88,12 @@ final class BoardDrawingMirroredTests: XCTestCase {
     private func picture(_ more: JSONDictionary, contrast: Int = 60) throws -> Picture {
         var params: JSONDictionary = ["dpi": 100]
         params.merge(more) { _, new in new }
-        let reply = try XCTUnwrap(try client.result("render_board", params) as? JSONDictionary)
-        let png = try XCTUnwrap(reply.string("png_base64").flatMap { Data(base64Encoded: $0) })
-        let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
-        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let reply = try #require(try client.result("render_board", params) as? JSONDictionary)
+        let png = try #require(reply.string("png_base64").flatMap { Data(base64Encoded: $0) })
+        let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let context = try XCTUnwrap(CGContext(
+        let context = try #require(CGContext(
             data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
@@ -107,22 +107,22 @@ final class BoardDrawingMirroredTests: XCTestCase {
     /// The mirrored picture is the plain one flipped left to right, to
     /// within a pixel at the edges of what is drawn, and is not the plain
     /// one itself.
-    private func assertMirrors(_ mirrored: Picture, _ plain: Picture, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(mirrored.width, plain.width, what, file: file, line: line)
-        XCTAssertEqual(mirrored.height, plain.height, what, file: file, line: line)
-        XCTAssertGreaterThan(plain.inkCount, 200, "\(what): something is drawn", file: file, line: line)
+    private func assertMirrors(_ mirrored: Picture, _ plain: Picture, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(mirrored.width == plain.width, Comment(rawValue: what), sourceLocation: sourceLocation)
+        #expect(mirrored.height == plain.height, Comment(rawValue: what), sourceLocation: sourceLocation)
+        #expect(plain.inkCount > 200, "\(what): something is drawn", sourceLocation: sourceLocation)
         let allowed = max(plain.inkCount / 100, 4)
-        XCTAssertLessThanOrEqual(mirrored.mismatch(with: plain.flipped), allowed,
-                                 "\(what): the mirrored drawing is the drawing flipped left to right", file: file, line: line)
-        XCTAssertGreaterThan(mirrored.mismatch(with: plain), plain.inkCount / 5,
-                             "\(what): and not the drawing as it is seen from above", file: file, line: line)
+        #expect(mirrored.mismatch(with: plain.flipped) <= allowed,
+                "\(what): the mirrored drawing is the drawing flipped left to right", sourceLocation: sourceLocation)
+        #expect(mirrored.mismatch(with: plain) > plain.inkCount / 5,
+                "\(what): and not the drawing as it is seen from above", sourceLocation: sourceLocation)
     }
 
-    func testAMirroredRenderIsTheBoardSeenFromBelow() throws {
+    @Test func testAMirroredRenderIsTheBoardSeenFromBelow() throws {
         assertMirrors(try picture(["mirrored": true]), try picture([:]), "the whole board")
     }
 
-    func testAMirroredRenderOfARegionShowsTheSamePartOfTheBoard() throws {
+    @Test func testAMirroredRenderOfARegionShowsTheSamePartOfTheBoard() throws {
         // Off the board's middle, where a crop left on the unmirrored side
         // of the page would show another part of it.
         let region: JSONDictionary = ["min_x_mm": 6, "min_y_mm": -4, "max_x_mm": 12, "max_y_mm": 2]
@@ -130,7 +130,7 @@ final class BoardDrawingMirroredTests: XCTestCase {
         assertMirrors(try picture(["region": region, "dpi": 300, "mirrored": true]), plain, "a region")
     }
 
-    func testHighlightsAndOverlaysFollowAMirroredRender() throws {
+    @Test func testHighlightsAndOverlaysFollowAMirroredRender() throws {
         // Copper off, so only what is picked out and drawn over is in the
         // picture: it lies where the mirrored board has it.
         let marks: JSONDictionary = [
@@ -147,7 +147,7 @@ final class BoardDrawingMirroredTests: XCTestCase {
         assertMirrors(try picture(mirroredMarks), try picture(marks), "highlights and overlays")
     }
 
-    func testAMirroredGridCountsBoardMillimetresFromTheRight() throws {
+    @Test func testAMirroredGridCountsBoardMillimetresFromTheRight() throws {
         // Grid lines are where the mirrored board's millimetres are: the
         // mirrored grid is the grid flipped, but for its labels, which read
         // the right way round on both.
@@ -156,7 +156,7 @@ final class BoardDrawingMirroredTests: XCTestCase {
         var mirroredGrid = grid
         mirroredGrid["mirrored"] = true
         let plain = try picture(grid, contrast: 15), mirrored = try picture(mirroredGrid, contrast: 15)
-        XCTAssertEqual(mirrored.width, plain.width)
+        #expect(mirrored.width == plain.width)
         // The x = 5 and x = 10 lines stand 4.5 mm and 9.5 mm from the left
         // edge, and from the right edge when mirrored. A column that is a
         // grid line is drawn nearly all the way up.
@@ -166,13 +166,13 @@ final class BoardDrawingMirroredTests: XCTestCase {
             }
         }
         let plainColumns = lineColumns(plain), mirroredColumns = lineColumns(mirrored)
-        XCTAssertFalse(plainColumns.isEmpty)
+        #expect(!plainColumns.isEmpty)
         let perMM = Double(plain.width) / 10.5
         for expected in [4.5, 9.5] {
-            XCTAssertTrue(plainColumns.contains { abs(Double($0) - expected * perMM) <= 2 },
-                          "plain \(plainColumns) of \(plain.width) has a line \(expected) mm in")
-            XCTAssertTrue(mirroredColumns.contains { abs(Double(plain.width - 1 - $0) - expected * perMM) <= 2 },
-                          "mirrored \(mirroredColumns) of \(plain.width) has a line \(expected) mm from the right")
+            #expect(plainColumns.contains { abs(Double($0) - expected * perMM) <= 2 },
+                    "plain \(plainColumns) of \(plain.width) has a line \(expected) mm in")
+            #expect(mirroredColumns.contains { abs(Double(plain.width - 1 - $0) - expected * perMM) <= 2 },
+                    "mirrored \(mirroredColumns) of \(plain.width) has a line \(expected) mm from the right")
         }
     }
 }

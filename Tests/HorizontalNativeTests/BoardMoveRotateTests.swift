@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// R during a board move turns what is being moved (105): the commit keeps
@@ -15,7 +15,7 @@ import XCTest
 /// turned in place, with nothing rebuilt, and what it draws is what the
 /// rebuilt scene draws after the commit, texts included.
 @MainActor
-final class BoardMoveRotateTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMoveRotateTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -103,8 +103,8 @@ final class BoardMoveRotateTests: XCTestCase {
     /// moves, not about the pointer (123). Before, R turned about wherever the
     /// real pointer was, so these tests failed when it rested over their window.
     private func restPointer(in window: NSWindow) throws {
-        let monitorView = try XCTUnwrap(window.contentView.flatMap { monitor(in: $0) })
-        let event = try XCTUnwrap(NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 400, y: 300), modifierFlags: [],
+        let monitorView = try #require(window.contentView.flatMap { monitor(in: $0) })
+        let event = try #require(NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 400, y: 300), modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
         _ = monitorView.makeEventHandler()(event)
     }
@@ -118,7 +118,7 @@ final class BoardMoveRotateTests: XCTestCase {
 
     /// Mounts the canvas, selects the package and returns a key sender.
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -129,19 +129,19 @@ final class BoardMoveRotateTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         // 104: the workspace learns whether a pushed selection changed the canvas.
-        XCTAssertEqual(state.actions?.selectComponents?(["component"]), true)
-        XCTAssertEqual(state.actions?.selectComponents?(["component"]), false, "already the selection")
+        #expect(state.actions?.selectComponents?(["component"]) == true)
+        #expect(state.actions?.selectComponents?(["component"]) == false, "already the selection")
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         return (window, key)
     }
 
@@ -162,42 +162,42 @@ final class BoardMoveRotateTests: XCTestCase {
         ((angle % 65_536) + 65_536) % 65_536 / 16_384
     }
 
-    func testRDuringAMoveTurnsWhatMovesAndTheCommitKeepsTheTurnAndTheMove() async throws {
+    @Test(.requiresMetal) func testRDuringAMoveTurnsWhatMovesAndTheCommitKeepsTheTurnAndTheMove() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
 
         try key(126, "\u{f700}")   // up: a keyboard move
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
+        #expect(moving)
         try restPointer(in: window)
         try key(15, "r")
-        XCTAssertEqual(state.committed.count, 0, "R while moving commits nothing")
-        XCTAssertEqual(state.actions?.canCommitInteraction, true, "and the move carries on")
+        #expect(state.committed.count == 0, "R while moving commits nothing")
+        #expect(state.actions?.canCommitInteraction == true, "and the move carries on")
         try key(126, "\u{f700}")   // and on from the turned package
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
+        #expect(committed)
 
-        let placed = try XCTUnwrap(package(state.committed.last))
-        XCTAssertEqual(quarterTurns(placed.angle), 3, "turned a quarter, as R turns")
-        XCTAssertEqual(placed.position.x, start.x, accuracy: 1)
-        XCTAssertGreaterThan(placed.position.y, start.y, "moved up by both key presses")
+        let placed = try #require(package(state.committed.last))
+        #expect(quarterTurns(placed.angle) == 3, "turned a quarter, as R turns")
+        expectEqual(placed.position.x, start.x, accuracy: 1)
+        #expect(placed.position.y > start.y, "moved up by both key presses")
 
-        XCTAssertTrue(state.undo.canUndo)
+        #expect(state.undo.canUndo)
         state.undo.undo()
         let undone = await settle { state.committed.count == 2 }
-        XCTAssertTrue(undone)
-        let restored = try XCTUnwrap(package(state.committed.last))
-        XCTAssertEqual(restored.angle, 0, "one undo step back to before the move")
-        XCTAssertEqual(restored.position, start)
-        XCTAssertFalse(state.undo.canUndo)
+        #expect(undone)
+        let restored = try #require(package(state.committed.last))
+        #expect(restored.angle == 0, "one undo step back to before the move")
+        #expect(restored.position == start)
+        #expect(!state.undo.canUndo)
     }
 
     /// R on a part at rest turns it about its own centre, wherever the pointer
     /// rests on the canvas (124). Before, it turned about the pointer and the
     /// part jumped.
-    func testRAtRestTurnsThePartInPlaceWhereverThePointerRests() async throws {
+    @Test(.requiresMetal) func testRAtRestTurnsThePartInPlaceWhereverThePointerRests() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
@@ -205,15 +205,15 @@ final class BoardMoveRotateTests: XCTestCase {
         try restPointer(in: window)
         try key(15, "r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let placed = try XCTUnwrap(package(state.committed.last))
-        XCTAssertEqual(quarterTurns(placed.angle), 3, "turned a quarter")
-        XCTAssertEqual(placed.position, start, "in place, about its own centre")
+        #expect(committed)
+        let placed = try #require(package(state.committed.last))
+        #expect(quarterTurns(placed.angle) == 3, "turned a quarter")
+        #expect(placed.position == start, "in place, about its own centre")
     }
 
     /// A move that follows the pointer (M) still turns about the pointer, which
     /// is holding what moves (124).
-    func testRInAMoveThatFollowsThePointerStillTurnsAboutThePointer() async throws {
+    @Test(.requiresMetal) func testRInAMoveThatFollowsThePointerStillTurnsAboutThePointer() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
@@ -221,86 +221,86 @@ final class BoardMoveRotateTests: XCTestCase {
         try restPointer(in: window)
         try key(46, "m")
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
+        #expect(moving)
         // Back where the move began, as the real pointer may have wandered.
         try restPointer(in: window)
         try key(15, "r")
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let placed = try XCTUnwrap(package(state.committed.last))
-        XCTAssertEqual(quarterTurns(placed.angle), 3, "turned a quarter")
-        XCTAssertNotEqual(placed.position, start, "about the pointer, away from the part, so not in place")
+        #expect(committed)
+        let placed = try #require(package(state.committed.last))
+        #expect(quarterTurns(placed.angle) == 3, "turned a quarter")
+        #expect(placed.position != start, "about the pointer, away from the part, so not in place")
     }
 
-    func testRDuringAMoveTurnsTheResidentSceneInPlaceAndDrawsWhatTheCommitDraws() async throws {
+    @Test(.requiresMetal) func testRDuringAMoveTurnsTheResidentSceneInPlaceAndDrawsWhatTheCommitDraws() async throws {
         let state = State(fixture(artwork: true))
         let (window, key) = try await mount(state)
         defer { window.close() }
-        let hosted = try XCTUnwrap(window.contentView)
+        let hosted = try #require(window.contentView)
         let mounted = await settle { self.renderer(in: hosted)?.presentedContentKey != nil }
-        XCTAssertTrue(mounted)
-        let renderer = try XCTUnwrap(renderer(in: hosted))
+        #expect(mounted)
+        let renderer = try #require(renderer(in: hosted))
         let silkscreen = BoardLayerStyle.compositeGroup(for: HorizontalBoardLayers.topSilkscreen)
         let before = renderer.residentLineEndpoints(compositeGroup: silkscreen)
         // The outline, then the name's strokes.
-        XCTAssertGreaterThan(before.count, 2)
+        #expect(before.count > 2)
         func outlineIsUpright(_ strokes: Strokes) -> Bool {
             guard let outline = strokes.first else { return false }
             return abs(outline.from.x - outline.to.x) < 2 && abs(outline.from.y - outline.to.y) > 2_000_000
         }
-        XCTAssertFalse(outlineIsUpright(before))
+        #expect(!outlineIsUpright(before))
 
         try key(126, "\u{f700}")   // up: a keyboard move, patched in Metal
         let previewed = await settle {
             let moved = renderer.residentLineEndpoints(compositeGroup: silkscreen)
             return moved.count == before.count && moved[0].from.y > before[0].from.y + 1
         }
-        XCTAssertTrue(previewed)
+        #expect(previewed)
         try await Task.sleep(for: .milliseconds(300))
         let uploads = renderer.residentSceneUploads
 
         try restPointer(in: window)
         try key(15, "r")
         let turned = await settle { outlineIsUpright(renderer.residentLineEndpoints(compositeGroup: silkscreen)) }
-        XCTAssertTrue(turned, "the preview turns")
-        let turnedOutline = try XCTUnwrap(renderer.residentLineEndpoints(compositeGroup: silkscreen).first)
+        #expect(turned, "the preview turns")
+        let turnedOutline = try #require(renderer.residentLineEndpoints(compositeGroup: silkscreen).first)
         try key(126, "\u{f700}")   // and the turned part moves on
         let movedOn = await settle {
             guard let outline = renderer.residentLineEndpoints(compositeGroup: silkscreen).first else { return false }
             return outline.from.y > turnedOutline.from.y + 1 && abs(outline.from.x - turnedOutline.from.x) < 2
         }
-        XCTAssertTrue(movedOn)
+        #expect(movedOn)
         try await Task.sleep(for: .milliseconds(300))
         let preview = renderer.residentLineEndpoints(compositeGroup: silkscreen)
-        XCTAssertTrue(outlineIsUpright(preview))
-        XCTAssertEqual(renderer.residentSceneUploads, uploads,
-                       "R turned the resident scene in place: nothing was built or uploaded again")
-        XCTAssertTrue(state.committed.isEmpty)
+        #expect(outlineIsUpright(preview))
+        #expect(renderer.residentSceneUploads == uploads,
+                "R turned the resident scene in place: nothing was built or uploaded again")
+        #expect(state.committed.isEmpty)
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(quarterTurns(try XCTUnwrap(package(board)).angle), 3)
+        #expect(committed)
+        let board = try #require(state.committed.last)
+        #expect(quarterTurns(try unwrap(package(board)).angle) == 3)
         // Turned clockwise, the name sits at an angle the scene draws the other
         // way round, so the preview could not just turn its strokes: it drew
         // them as the committed text draws.
-        let name = try XCTUnwrap(board.packageTexts.first)
-        XCTAssertEqual(name.angle, 49_152)
+        let name = try #require(board.packageTexts.first)
+        #expect(name.angle == 49_152)
         let nameStrokes: Strokes = HorizontalOutlineTextRenderer.outlineSegments(for: name).map {
             (SIMD2(Float($0.0.x), Float($0.0.y)), SIMD2(Float($0.1.x), Float($0.1.y)))
         }
-        XCTAssertTrue(same(Array(preview.dropFirst()), nameStrokes), "the preview draws the name as the board has it")
+        #expect(same(Array(preview.dropFirst()), nameStrokes), "the preview draws the name as the board has it")
         // The commit rebuilds the scene, as every package move's does, and
         // draws what the preview drew.
         let rebuilt = await settle { renderer.residentSceneUploads > uploads }
-        XCTAssertTrue(rebuilt)
+        #expect(rebuilt)
         let drawn = await settle { self.same(renderer.residentLineEndpoints(compositeGroup: silkscreen), preview) }
-        XCTAssertTrue(drawn, "the preview is what the committed board draws")
+        #expect(drawn, "the preview is what the committed board draws")
     }
 
-    func testRThenEnterWithoutMovingAgainStillTurns() async throws {
+    @Test(.requiresMetal) func testRThenEnterWithoutMovingAgainStillTurns() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
@@ -310,11 +310,11 @@ final class BoardMoveRotateTests: XCTestCase {
         try key(15, "r")
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed, "a turn with no move after it still lands")
-        XCTAssertEqual(quarterTurns(try XCTUnwrap(package(state.committed.last)).angle), 3)
+        #expect(committed, "a turn with no move after it still lands")
+        #expect(quarterTurns(try unwrap(package(state.committed.last)).angle) == 3)
     }
 
-    func testEscAfterRDuringAMoveLeavesTheBoardAsItWas() async throws {
+    @Test(.requiresMetal) func testEscAfterRDuringAMoveLeavesTheBoardAsItWas() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
@@ -324,19 +324,19 @@ final class BoardMoveRotateTests: XCTestCase {
         try key(15, "r")
         try key(53, "\u{1b}")
         let stopped = await settle { state.actions?.canCommitInteraction != true }
-        XCTAssertTrue(stopped)
-        XCTAssertTrue(state.committed.isEmpty)
-        XCTAssertFalse(state.undo.canUndo)
+        #expect(stopped)
+        #expect(state.committed.isEmpty)
+        #expect(!state.undo.canUndo)
 
         // Nothing of the cancelled turn is left in the canvas: the next move
         // starts from the package as it was.
         let reselected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(reselected)
+        #expect(reselected)
         try key(126, "\u{f700}")
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        XCTAssertEqual(try XCTUnwrap(package(state.committed.last)).angle, 0)
+        #expect(committed)
+        #expect(try unwrap(package(state.committed.last)).angle == 0)
     }
 }
 #endif

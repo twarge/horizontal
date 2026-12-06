@@ -3,14 +3,14 @@ import AppKit
 import MetalKit
 import SwiftUI
 #endif
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Moving a track moves its two ends, and an end on a pad stays on it
 /// (`BoardTrackPadEnds`): a track from a pad to a junction swings about the
 /// pad, and one from pad to pad stays put. A package the selection moves
 /// still carries the ends on its pads.
-final class BoardTrackPadEndMoveTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardTrackPadEndMoveTests {
     private let pad = HorizontalPoint(x: 0, y: 0)
     private let otherPad = HorizontalPoint(x: 0, y: 2_000_000)
     private let corner = HorizontalPoint(x: 1_000_000, y: 0)
@@ -38,74 +38,77 @@ final class BoardTrackPadEndMoveTests: XCTestCase {
             vias: [], packagePads: [], packageHoles: packageHoles, padPositions: padPositions)
     }
 
-    func testPadEndsAreThePadCentres() {
+    @Test func testPadEndsAreThePadCentres() {
         var ends = BoardTrackPadEnds(padPositions: padPositions)
-        XCTAssertTrue(ends.isOnPad(pad))
-        XCTAssertTrue(ends.isOnPad(otherPad))
-        XCTAssertFalse(ends.isOnPad(corner))
+        // `isOnPad` is mutating, which `#expect` cannot call on its own.
+        let onPad = ends.isOnPad(pad), onOtherPad = ends.isOnPad(otherPad), onCorner = ends.isOnPad(corner)
+        #expect(onPad)
+        #expect(onOtherPad)
+        #expect(!onCorner)
         var none = BoardTrackPadEnds(padPositions: [:])
-        XCTAssertFalse(none.isOnPad(pad))
+        let onPadOfNone = none.isOnPad(pad)
+        #expect(!onPadOfNone)
     }
 
     /// A track with no junction ends used to shift whole, both ends off
     /// their pads.
-    func testTrackFromPadToPadStaysPut() {
+    @Test func testTrackFromPadToPadStaysPut() {
         let result = plan([ref("t1")], tracks: [track("t1", pad, otherPad)])
-        XCTAssertNil(result.segmentMoves[ref("t1")])
-        XCTAssertFalse(result.translatedRefs.contains(ref("t1")))
+        #expect(result.segmentMoves[ref("t1")] == nil)
+        #expect(!result.translatedRefs.contains(ref("t1")))
     }
 
-    func testTrackFromPadToFreeEndMovesOnlyTheFreeEnd() {
+    @Test func testTrackFromPadToFreeEndMovesOnlyTheFreeEnd() {
         let result = plan([ref("t1")], tracks: [track("t1", pad, corner)])
-        XCTAssertEqual(result.segmentMoves[ref("t1")], BoardResidentSegmentMove(movesFrom: false, movesTo: true))
+        #expect(result.segmentMoves[ref("t1")] == BoardResidentSegmentMove(movesFrom: false, movesTo: true))
     }
 
     /// The track's own junction end carries the copper there, as before; the
     /// pad end is left.
-    func testTrackFromPadToJunctionMovesTheJunctionEnd() {
+    @Test func testTrackFromPadToJunctionMovesTheJunctionEnd() {
         let next = track("t2", corner, HorizontalPoint(x: 1_000_000, y: 1_000_000))
         let result = plan([ref("t1")], tracks: [track("t1", pad, corner), next], junctions: ["j1": corner])
-        XCTAssertEqual(result.segmentMoves[ref("t1")], BoardResidentSegmentMove(movesFrom: false, movesTo: true))
-        XCTAssertEqual(result.segmentMoves[ref("t2")], BoardResidentSegmentMove(movesFrom: true, movesTo: false))
+        #expect(result.segmentMoves[ref("t1")] == BoardResidentSegmentMove(movesFrom: false, movesTo: true))
+        #expect(result.segmentMoves[ref("t2")] == BoardResidentSegmentMove(movesFrom: true, movesTo: false))
     }
 
     /// A junction at a pad's centre is on the pad too, so it stays, and so do
     /// the other tracks on it.
-    func testJunctionOnAPadStaysWithIt() {
+    @Test func testJunctionOnAPadStaysWithIt() {
         let next = track("t2", pad, otherPad)
         let result = plan([ref("t1")], tracks: [track("t1", pad, corner), next], junctions: ["j1": pad])
-        XCTAssertEqual(result.segmentMoves[ref("t1")], BoardResidentSegmentMove(movesFrom: false, movesTo: true))
-        XCTAssertNil(result.segmentMoves[ref("t2")])
+        #expect(result.segmentMoves[ref("t1")] == BoardResidentSegmentMove(movesFrom: false, movesTo: true))
+        #expect(result.segmentMoves[ref("t2")] == nil)
     }
 
     /// An arc's centre moves with both ends only: with one left on its pad,
     /// the arc is reshaped by its moving end, as moving its junction would.
-    func testArcCentreStaysWhenAnEndIsOnAPad() {
+    @Test func testArcCentreStaysWhenAnEndIsOnAPad() {
         let arc = track("t1", pad, corner, center: HorizontalPoint(x: 500_000, y: 0))
         let result = plan([ref("t1")], tracks: [arc])
-        XCTAssertEqual(result.segmentMoves[ref("t1")], BoardResidentSegmentMove(movesFrom: false, movesTo: true, movesCenter: false))
+        #expect(result.segmentMoves[ref("t1")] == BoardResidentSegmentMove(movesFrom: false, movesTo: true, movesCenter: false))
 
         let free = track("t2", corner, HorizontalPoint(x: 2_000_000, y: 0), center: HorizontalPoint(x: 1_500_000, y: 0))
-        XCTAssertEqual(plan([ref("t2")], tracks: [free]).segmentMoves[ref("t2")],
-                       BoardResidentSegmentMove(movesFrom: true, movesTo: true, movesCenter: true))
+        #expect(plan([ref("t2")], tracks: [free]).segmentMoves[ref("t2")]
+                == BoardResidentSegmentMove(movesFrom: true, movesTo: true, movesCenter: true))
     }
 
     /// A selected package still carries the track ends on its pads.
-    func testSelectedPackageCarriesTheEndOnItsPad() {
+    @Test func testSelectedPackageCarriesTheEndOnItsPad() {
         let hole = HorizontalHole(id: "pkg1/hole/h1", position: pad, diameter: 300_000, plated: true, netID: "n")
         let package = HorizontalSelectableRef(id: "pkg1", type: .boardPackage)
         let result = plan([package, ref("t1")], tracks: [track("t1", pad, corner)], packageHoles: [hole])
-        XCTAssertTrue(result.translatedRefs.contains(package))
-        XCTAssertEqual(result.segmentMoves[ref("t1")]?.movesFrom, true)
+        #expect(result.translatedRefs.contains(package))
+        #expect(result.segmentMoves[ref("t1")]?.movesFrom == true)
     }
 
     /// A move takes a selected track's junctions along, but not one on a pad.
-    func testExpandedSelectionLeavesOutJunctionsOnPads() {
+    @Test func testExpandedSelectionLeavesOutJunctionsOnPads() {
         let expanded = BoardMovePlanner.expandedSelection(
             [ref("t1")], tracks: [track("t1", pad, corner)], netTies: [],
             junctions: ["j-pad": pad, "j-corner": corner], junctionNetIDs: ["j-pad": "n", "j-corner": "n"],
             vias: [], padPositions: padPositions)
-        XCTAssertEqual(Set(expanded), [ref("t1"), HorizontalSelectableRef(id: "j-corner", type: .junction)])
+        #expect(Set(expanded) == [ref("t1"), HorizontalSelectableRef(id: "j-corner", type: .junction)])
     }
 }
 
@@ -113,7 +116,7 @@ final class BoardTrackPadEndMoveTests: XCTestCase {
 /// The board canvas's own moves and turns, through its keys: what the move
 /// commits, and R at rest.
 @MainActor
-final class BoardTrackPadEndCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardTrackPadEndCanvasTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -201,7 +204,7 @@ final class BoardTrackPadEndCanvasTests: XCTestCase {
     private func mountWithOverlay(_ state: State) async throws -> (
         window: NSWindow, overlay: () -> HorizontalMetalCanvasLayer?, key: (UInt16, String) throws -> Void
     ) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -212,17 +215,17 @@ final class BoardTrackPadEndCanvasTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         return (window, { self.overlayRenderer(in: hosted) }, key)
     }
 
@@ -230,7 +233,7 @@ final class BoardTrackPadEndCanvasTests: XCTestCase {
         Dictionary(uniqueKeysWithValues: board.tracks.map { ($0.id, $0) })
     }
 
-    func testAKeyMoveLeavesTrackEndsOnTheirPads() async throws {
+    @Test(.requiresMetal) func testAKeyMoveLeavesTrackEndsOnTheirPads() async throws {
         let state = State(board())
         let (window, key) = try await mount(state)
         defer { window.close() }
@@ -238,22 +241,22 @@ final class BoardTrackPadEndCanvasTests: XCTestCase {
         try key(126, "\u{f700}")   // up
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        let board = try #require(state.committed.last)
         let moved = tracks(board)
-        let delta = try XCTUnwrap(board.junctions["j1"]) - corner
-        XCTAssertGreaterThan(delta.y, 0, "the junctions moved up")
-        XCTAssertEqual(moved["t1"]?.from, pad, "t1 keeps to its pad")
-        XCTAssertEqual(moved["t1"]?.to, corner + delta, "and its junction end moved")
-        XCTAssertEqual(moved["t2"]?.from, corner + delta)
-        XCTAssertEqual(moved["t2"]?.to, far + delta)
-        XCTAssertEqual(moved["t3"]?.from, pad, "a track from pad to pad stays put")
-        XCTAssertEqual(moved["t3"]?.to, otherPad)
+        let delta = try #require(board.junctions["j1"]) - corner
+        #expect(delta.y > 0, "the junctions moved up")
+        #expect(moved["t1"]?.from == pad, "t1 keeps to its pad")
+        #expect(moved["t1"]?.to == corner + delta, "and its junction end moved")
+        #expect(moved["t2"]?.from == corner + delta)
+        #expect(moved["t2"]?.to == far + delta)
+        #expect(moved["t3"]?.from == pad, "a track from pad to pad stays put")
+        #expect(moved["t3"]?.to == otherPad)
     }
 
     /// The box `BoardTrackSelectionOutline` outlines a straight track by.
     private func outlineCorners(_ segment: HorizontalSegment) throws -> [HorizontalPoint] {
-        try XCTUnwrap(
+        try #require(
             HorizontalCanvasModeSupport.segmentSelectables([segment], type: .track).first { !$0.isPoint }
         ).corners
     }
@@ -272,65 +275,65 @@ final class BoardTrackPadEndCanvasTests: XCTestCase {
     /// way: a track's box swings about its pad end with the track, and a
     /// track from pad to pad keeps its box where it is. The selection used to
     /// shift whole, boxes and all, off the tracks it outlined.
-    func testAKeyMoveOutlinesTheTracksWhereTheyAre() async throws {
+    @Test(.requiresMetal) func testAKeyMoveOutlinesTheTracksWhereTheyAre() async throws {
         let original = board()
         let state = State(original)
         let (window, overlay, key) = try await mountWithOverlay(state)
         defer { window.close() }
         let found = await settle { overlay()?.presentedContentKey != nil }
-        XCTAssertTrue(found, "the selection is drawn")
-        let renderer = try XCTUnwrap(overlay())
+        #expect(found, "the selection is drawn")
+        let renderer = try #require(overlay())
         let before = original.tracks
         let shown = await settle {
             let strokes = renderer.residentLineEndpoints(compositeGroup: 0)
             return before.allSatisfy { (try? self.outlines(self.outlineCorners($0), in: strokes)) == true }
         }
-        XCTAssertTrue(shown, "each track is outlined")
+        #expect(shown, "each track is outlined")
 
         try key(126, "\u{f700}")   // up: a keyboard move, patched in Metal
-        let t1 = try XCTUnwrap(before.first { $0.id == "t1" })
+        let t1 = try #require(before.first { $0.id == "t1" })
         let previewed = await settle {
             let strokes = renderer.residentLineEndpoints(compositeGroup: 0)
             return (try? self.outlines(self.outlineCorners(t1), in: strokes)) == false
         }
-        XCTAssertTrue(previewed, "the move redrew t1's outline")
+        #expect(previewed, "the move redrew t1's outline")
         let strokes = renderer.residentLineEndpoints(compositeGroup: 0)
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let moved = tracks(try XCTUnwrap(state.committed.last))
-        let delta = try XCTUnwrap(moved["t2"]).from - corner
-        XCTAssertGreaterThan(delta.y, 0, "the move went up")
+        #expect(committed)
+        let moved = tracks(try #require(state.committed.last))
+        let delta = try #require(moved["t2"]).from - corner
+        #expect(delta.y > 0, "the move went up")
         for id in ["t1", "t2", "t3"] {
-            let track = try XCTUnwrap(moved[id])
-            XCTAssertTrue(try outlines(outlineCorners(track), in: strokes), "\(id) was outlined where the move took it")
+            let track = try #require(moved[id])
+            #expect(try outlines(outlineCorners(track), in: strokes), "\(id) was outlined where the move took it")
         }
-        var shiftedPadToPad = try XCTUnwrap(before.first { $0.id == "t3" })
+        var shiftedPadToPad = try #require(before.first { $0.id == "t3" })
         shiftedPadToPad.from = shiftedPadToPad.from + delta
         shiftedPadToPad.to = shiftedPadToPad.to + delta
-        XCTAssertFalse(try outlines(outlineCorners(shiftedPadToPad), in: strokes), "t3's outline stayed with t3")
+        #expect(try !outlines(outlineCorners(shiftedPadToPad), in: strokes), "t3's outline stayed with t3")
         var shiftedPadEnd = t1
         shiftedPadEnd.from = shiftedPadEnd.from + delta
         shiftedPadEnd.to = shiftedPadEnd.to + delta
-        XCTAssertFalse(try outlines(outlineCorners(shiftedPadEnd), in: strokes), "t1's outline kept to its pad")
+        #expect(try !outlines(outlineCorners(shiftedPadEnd), in: strokes), "t1's outline kept to its pad")
     }
 
-    func testRLeavesTrackEndsOnTheirPads() async throws {
+    @Test(.requiresMetal) func testRLeavesTrackEndsOnTheirPads() async throws {
         let state = State(board())
         let (window, key) = try await mount(state)
         defer { window.close() }
 
         try key(15, "r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        let board = try #require(state.committed.last)
         let turned = tracks(board)
-        XCTAssertNotEqual(board.junctions["j1"], corner, "the junctions turned")
-        XCTAssertEqual(turned["t1"]?.from, pad, "t1 keeps to its pad")
-        XCTAssertEqual(turned["t1"]?.to, board.junctions["j1"], "and its other end went with its junction")
-        XCTAssertEqual(turned["t3"]?.from, pad, "a track from pad to pad stays put")
-        XCTAssertEqual(turned["t3"]?.to, otherPad)
+        #expect(board.junctions["j1"] != corner, "the junctions turned")
+        #expect(turned["t1"]?.from == pad, "t1 keeps to its pad")
+        #expect(turned["t1"]?.to == board.junctions["j1"], "and its other end went with its junction")
+        #expect(turned["t3"]?.from == pad, "a track from pad to pad stays put")
+        #expect(turned["t3"]?.to == otherPad)
     }
 }
 #endif

@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A schematic highlight draws what it highlights again over the dimmed
 /// sheet, as the sheet draws it, so it changes nothing it shows.
 /// `SchematicHighlightSubset` is what it draws: the highlighted nets and the
 /// highlighted components' symbols, and nothing else.
-final class SchematicHighlightSubsetTests: XCTestCase {
+@Suite struct SchematicHighlightSubsetTests {
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
     private func wire(_ id: String, net: String?) -> HorizontalSegment {
@@ -43,25 +44,25 @@ final class SchematicHighlightSubsetTests: XCTestCase {
         return sheet
     }
 
-    func testANetsHighlightIsItsWiringAndItsPins() {
+    @Test func testANetsHighlightIsItsWiringAndItsPins() {
         let subset = SchematicHighlightSubset.sheet(makeSheet(), netIDs: ["gnd"], componentIDs: [])
-        XCTAssertEqual(subset.netLines.map(\.id), ["w-gnd"], "ids are matched lowercased")
-        XCTAssertEqual(subset.netLabels.map(\.id), ["l-gnd"])
-        XCTAssertEqual(Array(subset.junctions.keys), ["J-GND"], "a junction's net is found whatever its id's case")
-        XCTAssertEqual(subset.symbolPins.map(\.id), ["sym1/pin/a", "sym2/pin/a"], "the pins on the net, not their symbols")
-        XCTAssertTrue(subset.symbols.isEmpty)
-        XCTAssertTrue(subset.symbolLines.isEmpty)
-        XCTAssertTrue(subset.texts.isEmpty)
-        XCTAssertTrue(subset.frameLines.isEmpty, "the frame is no part of a net")
+        #expect(subset.netLines.map(\.id) == ["w-gnd"], "ids are matched lowercased")
+        #expect(subset.netLabels.map(\.id) == ["l-gnd"])
+        #expect(Array(subset.junctions.keys) == ["J-GND"], "a junction's net is found whatever its id's case")
+        #expect(subset.symbolPins.map(\.id) == ["sym1/pin/a", "sym2/pin/a"], "the pins on the net, not their symbols")
+        #expect(subset.symbols.isEmpty)
+        #expect(subset.symbolLines.isEmpty)
+        #expect(subset.texts.isEmpty)
+        #expect(subset.frameLines.isEmpty, "the frame is no part of a net")
     }
 
-    func testAComponentsHighlightIsItsSymbolWhole() {
+    @Test func testAComponentsHighlightIsItsSymbolWhole() {
         let subset = SchematicHighlightSubset.sheet(makeSheet(), netIDs: [], componentIDs: ["u1-id"])
-        XCTAssertEqual(subset.symbols.map(\.id), ["sym1"])
-        XCTAssertEqual(subset.symbolLines.map(\.id), ["sym1/line/body"])
-        XCTAssertEqual(subset.symbolPins.map(\.id), ["sym1/pin/a", "sym1/pin/b"], "every pin, whatever its net")
-        XCTAssertEqual(subset.texts.map(\.id), ["smashed-u1"], "its smashed texts, which are the sheet's")
-        XCTAssertTrue(subset.netLines.isEmpty)
-        XCTAssertTrue(subset.junctions.isEmpty)
+        #expect(subset.symbols.map(\.id) == ["sym1"])
+        #expect(subset.symbolLines.map(\.id) == ["sym1/line/body"])
+        #expect(subset.symbolPins.map(\.id) == ["sym1/pin/a", "sym1/pin/b"], "every pin, whatever its net")
+        #expect(subset.texts.map(\.id) == ["smashed-u1"], "its smashed texts, which are the sheet's")
+        #expect(subset.netLines.isEmpty)
+        #expect(subset.junctions.isEmpty)
     }
 }

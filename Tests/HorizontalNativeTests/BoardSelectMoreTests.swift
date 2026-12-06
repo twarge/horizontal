@@ -1,4 +1,4 @@
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Horizon's Select More (+) and Select More (stop at vias) (=), which a
@@ -6,7 +6,7 @@ import XCTest
 /// along its junctions, through its vias or stopping at them, and out to its
 /// pads, where it ends (`BoardSelectMore`, the keys that ask for it, and a
 /// mounted board canvas taking them).
-final class BoardSelectMoreTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSelectMoreTests {
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
@@ -77,81 +77,81 @@ final class BoardSelectMoreTests: XCTestCase {
         in board: HorizontalBoard? = nil
     ) -> (tracks: Set<String>, junctions: Set<String>) {
         let refs = BoardSelectMore.selection(from: seeds, in: board ?? self.board(), stopsAtVias: stopsAtVias)
-        XCTAssertEqual(Set(refs.map(\.type)).subtracting([.track, .junction]), [], "only tracks and junctions")
+        #expect(Set(refs.map(\.type)).subtracting([.track, .junction]) == [], "only tracks and junctions")
         return (Set(refs.filter { $0.type == .track }.map(\.id)), Set(refs.filter { $0.type == .junction }.map(\.id)))
     }
 
     // MARK: - The run
 
-    func testSelectMoreFollowsTheJunctionsThroughTheViaOutToThePads() {
+    @Test func testSelectMoreFollowsTheJunctionsThroughTheViaOutToThePads() {
         let run = selected([track("t1")])
-        XCTAssertEqual(run.tracks, ["t1", "t2", "t3", "t10", "t4", "t5"], "the branch and the via's bottom side, not past pad P2")
-        XCTAssertEqual(run.junctions, ["j1", "j2", "j9", "jv", "j3"])
+        #expect(run.tracks == ["t1", "t2", "t3", "t10", "t4", "t5"], "the branch and the via's bottom side, not past pad P2")
+        #expect(run.junctions == ["j1", "j2", "j9", "jv", "j3"])
     }
 
-    func testStopAtViasEndsTheRunAtTheVia() {
+    @Test func testStopAtViasEndsTheRunAtTheVia() {
         let run = selected([track("t1")], stopsAtVias: true)
-        XCTAssertEqual(run.tracks, ["t1", "t2", "t3", "t10"])
-        XCTAssertEqual(run.junctions, ["j1", "j2", "j9"], "the via's junction is left out")
+        #expect(run.tracks == ["t1", "t2", "t3", "t10"])
+        #expect(run.junctions == ["j1", "j2", "j9"], "the via's junction is left out")
     }
 
-    func testAViaInTheSelectionStandsForItsJunctionEvenStoppingAtVias() {
+    @Test func testAViaInTheSelectionStandsForItsJunctionEvenStoppingAtVias() {
         let via = HorizontalSelectableRef(id: "v1", type: .via, layer: top)
         for stopsAtVias in [false, true] {
             let run = selected([via], stopsAtVias: stopsAtVias)
-            XCTAssertEqual(run.tracks, ["t1", "t2", "t3", "t10", "t4", "t5"], "stopsAtVias \(stopsAtVias)")
-            XCTAssertEqual(run.junctions, ["j1", "j2", "j9", "jv", "j3"], "stopsAtVias \(stopsAtVias)")
+            #expect(run.tracks == ["t1", "t2", "t3", "t10", "t4", "t5"], "stopsAtVias \(stopsAtVias)")
+            #expect(run.junctions == ["j1", "j2", "j9", "jv", "j3"], "stopsAtVias \(stopsAtVias)")
         }
     }
 
-    func testASelectedJunctionStartsTheRunAndStaysSelected() {
+    @Test func testASelectedJunctionStartsTheRunAndStaysSelected() {
         let run = selected([HorizontalSelectableRef(id: "J9", type: .junction)], stopsAtVias: true)
-        XCTAssertEqual(run.tracks, ["t1", "t2", "t3", "t10"])
-        XCTAssertEqual(run.junctions, ["j1", "j2", "j9"])
+        #expect(run.tracks == ["t1", "t2", "t3", "t10"])
+        #expect(run.junctions == ["j1", "j2", "j9"])
     }
 
-    func testTheRunPastAPadIsARunOfItsOwn() {
+    @Test func testTheRunPastAPadIsARunOfItsOwn() {
         let run = selected([track("t7")])
-        XCTAssertEqual(run.tracks, ["t6", "t7"])
-        XCTAssertEqual(run.junctions, ["j4"])
+        #expect(run.tracks == ["t6", "t7"])
+        #expect(run.junctions == ["j4"])
     }
 
-    func testTracksOnTwoLayersEndingAtOnePointWithNoViaStayApart() {
+    @Test func testTracksOnTwoLayersEndingAtOnePointWithNoViaStayApart() {
         let run = selected([track("t8")])
-        XCTAssertEqual(run.tracks, ["t8"])
-        XCTAssertEqual(run.junctions, ["j5", "j6"])
+        #expect(run.tracks == ["t8"])
+        #expect(run.junctions == ["j5", "j6"])
     }
 
     /// Horizon's via has one junction; here a point may hold one a layer,
     /// which the via joins.
-    func testAViaJoinsTheJunctionsOfEachLayerAtItsPoint() throws {
+    @Test func testAViaJoinsTheJunctionsOfEachLayerAtItsPoint() throws {
         var board = board()
         board.junctions["jb"] = point(20, 10)
-        let index = try XCTUnwrap(board.tracks.firstIndex { $0.id == "t4" })
+        let index = try #require(board.tracks.firstIndex { $0.id == "t4" })
         board.tracks[index].fromJunctionID = "jb"
         let through = selected([track("t3")], in: board)
-        XCTAssertTrue(through.tracks.isSuperset(of: ["t4", "t5"]), "\(through.tracks)")
-        XCTAssertTrue(through.junctions.isSuperset(of: ["jv", "jb"]))
+        #expect(through.tracks.isSuperset(of: ["t4", "t5"]), "\(through.tracks)")
+        #expect(through.junctions.isSuperset(of: ["jv", "jb"]))
         let stopped = selected([track("t3")], stopsAtVias: true, in: board)
-        XCTAssertTrue(stopped.tracks.isDisjoint(with: ["t4", "t5"]), "\(stopped.tracks)")
-        XCTAssertTrue(stopped.junctions.isDisjoint(with: ["jv", "jb"]))
+        #expect(stopped.tracks.isDisjoint(with: ["t4", "t5"]), "\(stopped.tracks)")
+        #expect(stopped.junctions.isDisjoint(with: ["jv", "jb"]))
     }
 
-    func testTheRefsAreTheBoardsSelectablesInTheBoardsOrder() {
+    @Test func testTheRefsAreTheBoardsSelectablesInTheBoardsOrder() {
         let refs = BoardSelectMore.selection(from: [track("t5")], in: board(), stopsAtVias: false)
-        XCTAssertEqual(refs.filter { $0.type == .track }.map(\.id), ["t1", "t2", "t3", "t10", "t4", "t5"])
-        XCTAssertTrue(refs.contains(HorizontalSelectableRef(id: "t4", type: .track, layer: bottom)), "a track's ref has its layer")
-        XCTAssertTrue(refs.contains(HorizontalSelectableRef(id: "jv", type: .junction)), "a junction's has none")
+        #expect(refs.filter { $0.type == .track }.map(\.id) == ["t1", "t2", "t3", "t10", "t4", "t5"])
+        #expect(refs.contains(HorizontalSelectableRef(id: "t4", type: .track, layer: bottom)), "a track's ref has its layer")
+        #expect(refs.contains(HorizontalSelectableRef(id: "jv", type: .junction)), "a junction's has none")
     }
 
-    func testOnlyATrackJunctionOrViaHasARun() {
+    @Test func testOnlyATrackJunctionOrViaHasARun() {
         let package = HorizontalSelectableRef(id: "pkg", type: .boardPackage)
-        XCTAssertFalse(BoardSelectMore.canSelectMore(from: [package]))
-        XCTAssertEqual(BoardSelectMore.selection(from: [package], in: board(), stopsAtVias: false), [])
-        XCTAssertEqual(BoardSelectMore.selection(from: [track("gone")], in: board(), stopsAtVias: false), [])
-        XCTAssertTrue(BoardSelectMore.canSelectMore(from: [package, track("t1")]))
+        #expect(!BoardSelectMore.canSelectMore(from: [package]))
+        #expect(BoardSelectMore.selection(from: [package], in: board(), stopsAtVias: false) == [])
+        #expect(BoardSelectMore.selection(from: [track("gone")], in: board(), stopsAtVias: false) == [])
+        #expect(BoardSelectMore.canSelectMore(from: [package, track("t1")]))
         // Horizon's selection is the run alone.
-        XCTAssertEqual(selected([package, track("t8")]).tracks, ["t8"])
+        #expect(selected([package, track("t8")]).tracks == ["t8"])
     }
 
     // MARK: - Keys
@@ -165,26 +165,26 @@ final class BoardSelectMoreTests: XCTestCase {
         return stopsAtVias
     }
 
-    func testPlusSelectsMoreAndEqualsStopsAtVias() {
+    @Test func testPlusSelectsMoreAndEqualsStopsAtVias() {
         // US: + is Shift-=.
-        XCTAssertEqual(command("+", typed: "+", .shift), false)
-        XCTAssertEqual(command("=", typed: "=", []), true)
+        #expect(command("+", typed: "+", .shift) == false)
+        #expect(command("=", typed: "=", []) == true)
         // German: + is a key of its own, = is Shift-0.
-        XCTAssertEqual(command("+", typed: "+", []), false)
-        XCTAssertEqual(command("=", typed: "=", .shift), true)
+        #expect(command("+", typed: "+", []) == false)
+        #expect(command("=", typed: "=", .shift) == true)
         // UIKit leaves Shift out of charactersIgnoringModifiers.
-        XCTAssertEqual(command("=", typed: "+", .shift), false)
+        #expect(command("=", typed: "+", .shift) == false)
         // No typed characters: the characters decide.
-        XCTAssertEqual(command("+"), false)
-        XCTAssertEqual(command("="), true)
+        #expect(command("+") == false)
+        #expect(command("=") == true)
     }
 
-    func testPlusWithCommandOrOffTheBoardIsNotSelectMore() {
-        XCTAssertNil(command("+", typed: "+", [.command, .shift]))
-        XCTAssertNil(command("=", typed: "=", .command), "⌘= stays the menu's")
-        XCTAssertNil(command("=", typed: "≠", .option))
-        XCTAssertNil(command("+", typed: "+", .shift, board: false))
-        XCTAssertNil(command("=", typed: "=", [], board: false))
+    @Test func testPlusWithCommandOrOffTheBoardIsNotSelectMore() {
+        #expect(command("+", typed: "+", [.command, .shift]) == nil)
+        #expect(command("=", typed: "=", .command) == nil, "⌘= stays the menu's")
+        #expect(command("=", typed: "≠", .option) == nil)
+        #expect(command("+", typed: "+", .shift, board: false) == nil)
+        #expect(command("=", typed: "=", [], board: false) == nil)
     }
 }
 
@@ -195,7 +195,7 @@ import SwiftUI
 /// + and = on a mounted board canvas: the selection becomes the run, as the
 /// Edit menu's items, which the selection enables, make it.
 @MainActor
-final class BoardSelectMoreCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSelectMoreCanvasTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var actions: HorizontalCanvasCommandActions?
@@ -271,7 +271,7 @@ final class BoardSelectMoreCanvasTests: XCTestCase {
         return view.subviews.lazy.compactMap { self.monitor(in: $0) }.first
     }
 
-    func testPlusAndEqualsMakeTheSelectionTheRun() async throws {
+    @Test func testPlusAndEqualsMakeTheSelectionTheRun() async throws {
         _ = NSApplication.shared
         let state = State(board())
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -284,14 +284,14 @@ final class BoardSelectMoreCanvasTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        XCTAssertEqual(state.actions?.canSelectMore, false, "nothing selected, nothing to start from")
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        #expect(state.actions?.canSelectMore == false, "nothing selected, nothing to start from")
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         func key(_ code: UInt16, _ characters: String, _ flags: NSEvent.ModifierFlags = []) throws {
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event), "the canvas takes \(characters)")
+            #expect(handle(event) == nil, "the canvas takes \(characters)")
         }
         func types() -> Set<HorizontalObjectType> { Set(state.details.groups.map(\.type)) }
         func count(_ type: HorizontalObjectType) -> Int? { state.details.groups.first { $0.type == type }?.items.count }
@@ -300,17 +300,17 @@ final class BoardSelectMoreCanvasTests: XCTestCase {
         for (characters, flags) in [("+", NSEvent.ModifierFlags.shift), ("=", [])] {
             state.actions?.dispatch(.selectAll)
             let all = await settle { types().isSuperset(of: [.boardPackage, .via, .track]) }
-            XCTAssertTrue(all, "\(types())")
-            XCTAssertEqual(state.actions?.canSelectMore, true)
+            #expect(all, "\(types())")
+            #expect(state.actions?.canSelectMore == true)
 
             try key(24, characters, flags)
             let run = await settle { types() == [.track, .junction] }
-            XCTAssertTrue(run, "\(characters): \(types())")
+            #expect(run, "\(characters): \(types())")
             // From both tracks, through the via or stopping at it, the run is
             // both; the via's junction comes with them, but not the via or
             // the part.
-            XCTAssertEqual(count(.track), 2)
-            XCTAssertEqual(count(.junction), 1)
+            #expect(count(.track) == 2)
+            #expect(count(.junction) == 1)
         }
     }
 }

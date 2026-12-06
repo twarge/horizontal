@@ -1,12 +1,13 @@
 import simd
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A click in the 3D view picks the part whose model it lands on first; the
 /// board in front of a part hides it, and a part on a hidden group can't be
 /// picked. Models drawn as instances of one mesh are picked one by one.
 @MainActor
-final class BoardScenePickingTests: XCTestCase {
+@Suite struct BoardScenePickingTests {
     private func scene(extraParts: Int = 0) -> BoardSceneEntities {
         let board = HorizontalBoard.poolEditorBoard(uuid: "pick", name: "Pick", url: URL(fileURLWithPath: "/tmp/pick"))
         let asset = BoardSceneModelLibrary.shared.boxAsset(
@@ -34,26 +35,26 @@ final class BoardScenePickingTests: XCTestCase {
         (SIMD3(x, 50, 0), SIMD3(0, -1, 0))
     }
 
-    func testAClickFromAbovePicksThePartUnderIt() {
+    @Test func testAClickFromAbovePicksThePartUnderIt() {
         let scene = scene()
-        XCTAssertEqual(scene.statistics.modelDraws, 2, "the two parts on top share one draw")
-        XCTAssertEqual(scene.componentID(along: down(atX: -5)), "c-a")
-        XCTAssertEqual(scene.componentID(along: down(atX: 5)), "c-b")
-        XCTAssertNil(scene.componentID(along: down(atX: 0)), "the board, not the part under it")
-        XCTAssertNil(scene.componentID(along: down(atX: 30)), "nothing")
+        #expect(scene.statistics.modelDraws == 2, "the two parts on top share one draw")
+        #expect(scene.componentID(along: down(atX: -5)) == "c-a")
+        #expect(scene.componentID(along: down(atX: 5)) == "c-b")
+        #expect(scene.componentID(along: down(atX: 0)) == nil, "the board, not the part under it")
+        #expect(scene.componentID(along: down(atX: 30)) == nil, "nothing")
     }
 
-    func testFromBelowThePartUnderneathIsInFront() {
+    @Test func testFromBelowThePartUnderneathIsInFront() {
         let scene = scene()
-        XCTAssertEqual(scene.componentID(along: (SIMD3(0, -50, 0), SIMD3(0, 1, 0))), "c-under")
+        #expect(scene.componentID(along: (SIMD3(0, -50, 0), SIMD3(0, 1, 0))) == "c-under")
     }
 
-    func testHiddenGroupsAndExplodedLayersAreWhereTheViewShowsThem() {
+    @Test func testHiddenGroupsAndExplodedLayersAreWhereTheViewShowsThem() {
         let scene = scene()
         var options = BoardDisplayOptions()
         options.threeDModelMode = .none
         scene.applyDisplayOptions(options, copperColor: .orange, materialColors: HorizontalBoardColors(silkscreen: nil, solderMask: nil, substrate: nil), layerColors: [:])
-        XCTAssertNil(scene.componentID(along: down(atX: -5)), "models hidden")
+        #expect(scene.componentID(along: down(atX: -5)) == nil, "models hidden")
 
         options = BoardDisplayOptions()
         options.threeDExplode = 10
@@ -61,42 +62,42 @@ final class BoardScenePickingTests: XCTestCase {
         scene.applyDisplayOptions(options, copperColor: .orange, materialColors: HorizontalBoardColors(silkscreen: nil, solderMask: nil, substrate: nil), layerColors: [:])
         // Exploded, the top parts ride 30 mm up: a ray level with where they
         // were misses them, one level with where they are now hits.
-        XCTAssertNil(scene.componentID(along: (SIMD3(-50, 1.1, 0), SIMD3(1, 0, 0))))
-        XCTAssertEqual(scene.componentID(along: (SIMD3(-50, 31.1, 0), SIMD3(1, 0, 0))), "c-a")
+        #expect(scene.componentID(along: (SIMD3(-50, 1.1, 0), SIMD3(1, 0, 0))) == nil)
+        #expect(scene.componentID(along: (SIMD3(-50, 31.1, 0), SIMD3(1, 0, 0))) == "c-a")
     }
 
-    func testMarksFollowTheParts() {
+    @Test func testMarksFollowTheParts() {
         let scene = scene()
         scene.applyHighlight(componentIDs: ["C-A", "c-under"])
         scene.applySelection(componentIDs: ["c-b"])
-        XCTAssertEqual(scene.markCount, 3, "ids match whatever their case")
+        #expect(scene.markCount == 3, "ids match whatever their case")
         scene.applyHighlight(componentIDs: ["c-a"])
-        XCTAssertEqual(scene.markCount, 2)
+        #expect(scene.markCount == 2)
         scene.applyHighlight(componentIDs: [])
         scene.applySelection(componentIDs: [])
-        XCTAssertEqual(scene.markCount, 0)
+        #expect(scene.markCount == 0)
     }
 
-    func testAHighlightLightsTheSideOfTheBoardItsPartIsOn() {
+    @Test func testAHighlightLightsTheSideOfTheBoardItsPartIsOn() {
         let scene = scene()
         scene.applyHighlight(componentIDs: ["c-a", "c-under"])
         scene.applySelection(componentIDs: ["c-b"])
         let heights = scene.highlightLights.map { $0.position(relativeTo: nil).y }.sorted()
-        XCTAssertEqual(heights.count, 2, "one light a highlighted part, none for the selection")
-        XCTAssertLessThan(heights[0], -2.2, "under the part on the bottom, which ends 2.2 mm down")
-        XCTAssertGreaterThan(heights[1], 1.6, "over the part on top, which stands 1.6 mm up")
+        #expect(heights.count == 2, "one light a highlighted part, none for the selection")
+        #expect(heights[0] < -2.2, "under the part on the bottom, which ends 2.2 mm down")
+        #expect(heights[1] > 1.6, "over the part on top, which stands 1.6 mm up")
         scene.applyHighlight(componentIDs: [])
-        XCTAssertTrue(scene.highlightLights.isEmpty)
+        #expect(scene.highlightLights.isEmpty)
     }
 
-    func testPastTheBudgetHighlightsAreBoxesAlone() {
+    @Test func testPastTheBudgetHighlightsAreBoxesAlone() {
         let budget = BoardSceneEntities.highlightLightBudget
         let scene = scene(extraParts: budget)
         let all = Set((0..<budget).map { "c-extra\($0)" } + ["c-a"])
         scene.applyHighlight(componentIDs: all)
-        XCTAssertEqual(scene.markCount, budget + 1)
-        XCTAssertTrue(scene.highlightLights.isEmpty, "\(budget + 1) lights would flood the board")
+        #expect(scene.markCount == budget + 1)
+        #expect(scene.highlightLights.isEmpty, "\(budget + 1) lights would flood the board")
         scene.applyHighlight(componentIDs: all.subtracting(["c-a"]))
-        XCTAssertEqual(scene.highlightLights.count, budget, "back within the budget, every part lights again")
+        #expect(scene.highlightLights.count == budget, "back within the budget, every part lights again")
     }
 }

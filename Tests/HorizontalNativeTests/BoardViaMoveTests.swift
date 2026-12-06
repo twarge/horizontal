@@ -1,4 +1,4 @@
-import XCTest
+import Testing
 #if os(macOS)
 import AppKit
 import MetalKit
@@ -12,7 +12,7 @@ import SwiftUI
 /// keyboard move's preview left it behind. And a via whose junction was in the
 /// selection too (a selected track brings its junctions) moved twice on
 /// commit: the junction's move found the via where the via's own had put it.
-final class BoardViaMoveTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardViaMoveTests {
     private static let net = "n"
     private static let top = HorizontalBoardLayers.topCopper
 
@@ -73,13 +73,13 @@ final class BoardViaMoveTests: XCTestCase {
 
     // MARK: - The points a change carries
 
-    func testAViaHoleNamesItsVia() {
-        XCTAssertEqual(HorizontalBoard.viaHoleID(ofVia: "V"), "V/hole")
-        XCTAssertEqual(HorizontalBoard.viaID(ofViaHole: "V/hole"), "V")
-        XCTAssertNil(HorizontalBoard.viaID(ofViaHole: "V"))
+    @Test func testAViaHoleNamesItsVia() {
+        #expect(HorizontalBoard.viaHoleID(ofVia: "V") == "V/hole")
+        #expect(HorizontalBoard.viaID(ofViaHole: "V/hole") == "V")
+        #expect(HorizontalBoard.viaID(ofViaHole: "V") == nil)
     }
 
-    func testAViaAndItsJunctionMoveOnceAndTakeTheDrill() {
+    @Test func testAViaAndItsJunctionMoveOnceAndTakeTheDrill() {
         let original = viaBoard()
         let a = original.junctions["a"]!, b = original.junctions["b"]!
         let delta = HorizontalPoint(x: 1_270_000, y: 0)
@@ -90,17 +90,17 @@ final class BoardViaMoveTests: XCTestCase {
         var moved = original
         points.apply(from: original, to: &moved)
 
-        XCTAssertEqual(moved.vias[0].position, a + delta, "the via moved once")
-        XCTAssertEqual(moved.viaHoles[0].position, a + delta, "its drill went with it")
-        XCTAssertEqual(moved.junctions["a"], a + delta)
-        XCTAssertEqual(moved.junctions["b"], b + delta)
-        XCTAssertEqual(moved.tracks[0].from, a + delta)
-        XCTAssertEqual(moved.tracks[0].to, b + delta)
-        XCTAssertEqual(moved.tracks[1].from, b + delta, "the track beyond stretches to the moved bend")
-        XCTAssertEqual(moved.tracks[1].to, original.tracks[1].to)
+        #expect(moved.vias[0].position == a + delta, "the via moved once")
+        #expect(moved.viaHoles[0].position == a + delta, "its drill went with it")
+        #expect(moved.junctions["a"] == a + delta)
+        #expect(moved.junctions["b"] == b + delta)
+        #expect(moved.tracks[0].from == a + delta)
+        #expect(moved.tracks[0].to == b + delta)
+        #expect(moved.tracks[1].from == b + delta, "the track beyond stretches to the moved bend")
+        #expect(moved.tracks[1].to == original.tracks[1].to)
     }
 
-    func testATrackOneStepLongKeepsItsLengthAndBothJunctions() {
+    @Test func testATrackOneStepLongKeepsItsLengthAndBothJunctions() {
         // A nudge as long as the track along it put the first end where the
         // second was, and the second's move took the first along again.
         let step = 1_270_000.0
@@ -113,12 +113,12 @@ final class BoardViaMoveTests: XCTestCase {
         var moved = original
         points.apply(from: original, to: &moved)
 
-        XCTAssertEqual(moved.tracks[0].from, HorizontalPoint(x: step, y: 0))
-        XCTAssertEqual(moved.tracks[0].to, HorizontalPoint(x: 2 * step, y: 0))
-        XCTAssertEqual(moved.junctions.count, 2, "two junctions one step apart are not folded into one")
+        #expect(moved.tracks[0].from == HorizontalPoint(x: step, y: 0))
+        #expect(moved.tracks[0].to == HorizontalPoint(x: 2 * step, y: 0))
+        #expect(moved.junctions.count == 2, "two junctions one step apart are not folded into one")
     }
 
-    func testWhatTheChangeHasMovedAlreadyStaysWhereItWent() {
+    @Test func testWhatTheChangeHasMovedAlreadyStaysWhereItWent() {
         let original = viaBoard()
         let a = original.junctions["a"]!
         var moved = original
@@ -127,11 +127,11 @@ final class BoardViaMoveTests: XCTestCase {
         var points = BoardMovingPoints()
         points.add(a, to: a + HorizontalPoint(x: 1_000_000, y: 0), netID: Self.net)
         points.apply(from: original, to: &moved)
-        XCTAssertEqual(moved.tracks[0].from, elsewhere)
-        XCTAssertEqual(moved.vias[0].position, a + HorizontalPoint(x: 1_000_000, y: 0))
+        #expect(moved.tracks[0].from == elsewhere)
+        #expect(moved.vias[0].position == a + HorizontalPoint(x: 1_000_000, y: 0))
     }
 
-    func testOnlyCopperOfThePointsNetGoes() {
+    @Test func testOnlyCopperOfThePointsNetGoes() {
         let junctions = ["a": HorizontalPoint(x: 0, y: 0), "b": HorizontalPoint(x: 5_000_000, y: 0), "z": HorizontalPoint(x: 0, y: 5_000_000)]
         let original = board(junctions: junctions, tracks: [
             track("mine", "a", "b", in: junctions),
@@ -142,11 +142,11 @@ final class BoardViaMoveTests: XCTestCase {
         points.add(junctions["a"]!, to: junctions["a"]! + delta, netID: Self.net)
         var moved = original
         points.apply(from: original, to: &moved)
-        XCTAssertEqual(moved.tracks[0].from, junctions["a"]! + delta)
-        XCTAssertEqual(moved.tracks[1].from, junctions["a"]!, "another net's track there stays")
+        #expect(moved.tracks[0].from == junctions["a"]! + delta)
+        #expect(moved.tracks[1].from == junctions["a"]!, "another net's track there stays")
     }
 
-    func testAJunctionCarriesTheEndsOfLinesButNotOfOnesMovedWhole() {
+    @Test func testAJunctionCarriesTheEndsOfLinesButNotOfOnesMovedWhole() {
         let silk = HorizontalBoardLayers.topSilkscreen
         let point = HorizontalPoint(x: 1_000_000, y: 1_000_000)
         let original = board(junctions: ["a": point], tracks: [], lines: [
@@ -158,8 +158,8 @@ final class BoardViaMoveTests: XCTestCase {
         points.add(point, to: point + delta, netID: nil, carriesGraphics: true)
         var moved = original
         points.apply(from: original, to: &moved, graphicsMovedWhole: ["whole"])
-        XCTAssertEqual(moved.lines[0].from, point + delta)
-        XCTAssertEqual(moved.lines[1].from, point, "the selection moves that line itself")
+        #expect(moved.lines[0].from == point + delta)
+        #expect(moved.lines[1].from == point, "the selection moves that line itself")
     }
 
     // MARK: - The canvas
@@ -215,7 +215,7 @@ final class BoardViaMoveTests: XCTestCase {
     @MainActor private func mount(_ state: State) async throws -> (
         window: NSWindow, renderer: HorizontalMetalCanvasLayer, key: (UInt16, String) throws -> Void
     ) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -228,18 +228,18 @@ final class BoardViaMoveTests: XCTestCase {
         let mounted = await settle {
             state.actions != nil && self.monitor(in: hosted) != nil && self.renderer(in: hosted)?.presentedContentKey != nil
         }
-        XCTAssertTrue(mounted)
-        let renderer = try XCTUnwrap(renderer(in: hosted))
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let renderer = try #require(renderer(in: hosted))
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         return (window, renderer, key)
     }
 
@@ -252,47 +252,47 @@ final class BoardViaMoveTests: XCTestCase {
         hypot(lhs.x - rhs.x, lhs.y - rhs.y)
     }
 
-    @MainActor func testAKeyboardMoveCarriesTheDrillAndTheCommitMovesTheViaOnce() async throws {
+    @MainActor @Test(.requiresMetal) func testAKeyboardMoveCarriesTheDrillAndTheCommitMovesTheViaOnce() async throws {
         let original = viaBoard()
         let state = State(original)
         let (window, renderer, key) = try await mount(state)
         defer { window.close() }
 
         let drill = renderer.residentLineEndpoints(compositeGroup: Self.holesGroup)
-        XCTAssertFalse(drill.isEmpty, "the drill is drawn")
-        XCTAssertLessThan(distance(center(of: drill), original.vias[0].position), 1_000)
+        #expect(!drill.isEmpty, "the drill is drawn")
+        #expect(distance(center(of: drill), original.vias[0].position) < 1_000)
 
         try key(124, "\u{f703}")   // right: a keyboard move, patched in Metal
         let previewed = await settle {
             let moved = renderer.residentLineEndpoints(compositeGroup: Self.holesGroup)
             return moved.count == drill.count && self.center(of: moved).x > self.center(of: drill).x + 1
         }
-        XCTAssertTrue(previewed, "the preview takes the drill along with the via")
+        #expect(previewed, "the preview takes the drill along with the via")
         let previewDrill = center(of: renderer.residentLineEndpoints(compositeGroup: Self.holesGroup))
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        let board = try #require(state.committed.last)
 
         let delta = board.vias[0].position - original.vias[0].position
-        XCTAssertGreaterThan(delta.x, 0, "it moved right")
-        XCTAssertEqual(delta.y, 0)
-        XCTAssertEqual(board.viaHoles[0].position, board.vias[0].position, "the drill is in the via")
-        XCTAssertLessThan(distance(previewDrill, board.vias[0].position), 1_000, "where the preview drew it")
+        #expect(delta.x > 0, "it moved right")
+        #expect(delta.y == 0)
+        #expect(board.viaHoles[0].position == board.vias[0].position, "the drill is in the via")
+        #expect(distance(previewDrill, board.vias[0].position) < 1_000, "where the preview drew it")
         for before in original.tracks {
-            let moved = try XCTUnwrap(board.tracks.first { $0.id == before.id })
-            XCTAssertEqual(moved.from - before.from, delta, "\(moved.id) moved once, as the via did")
-            XCTAssertEqual(moved.to - before.to, delta, "\(moved.id) moved once, as the via did")
+            let moved = try #require(board.tracks.first { $0.id == before.id })
+            #expect(moved.from - before.from == delta, "\(moved.id) moved once, as the via did")
+            #expect(moved.to - before.to == delta, "\(moved.id) moved once, as the via did")
         }
-        XCTAssertEqual(try track("t1", in: board).from, board.vias[0].position, "the track still ends on the via")
+        #expect(try track("t1", in: board).from == board.vias[0].position, "the track still ends on the via")
     }
 
     private func track(_ id: String, in board: HorizontalBoard) throws -> HorizontalSegment {
-        try XCTUnwrap(board.tracks.first { $0.id == id })
+        try #require(board.tracks.first { $0.id == id })
     }
 
-    @MainActor func testRTurnsTheViaOnceWithItsDrill() async throws {
+    @MainActor @Test(.requiresMetal) func testRTurnsTheViaOnceWithItsDrill() async throws {
         let original = viaBoard()
         let state = State(original)
         let (window, _, key) = try await mount(state)
@@ -300,21 +300,21 @@ final class BoardViaMoveTests: XCTestCase {
 
         try key(15, "r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        let board = try #require(state.committed.last)
 
         let via = board.vias[0].position
-        XCTAssertNotEqual(via, original.vias[0].position, "the via turned with the rest")
-        XCTAssertEqual(board.viaHoles[0].position, via, "the drill is in the via")
+        #expect(via != original.vias[0].position, "the via turned with the rest")
+        #expect(board.viaHoles[0].position == via, "the drill is in the via")
         let turned = try track("t1", in: board), before = try track("t1", in: original)
-        XCTAssertEqual(turned.from, via, "the track still ends on the via")
+        #expect(turned.from == via, "the track still ends on the via")
         let run = turned.to - turned.from, wasRun = before.to - before.from
-        XCTAssertEqual(hypot(run.x, run.y), hypot(wasRun.x, wasRun.y), accuracy: 1, "the track kept its length")
-        XCTAssertEqual(run.x * wasRun.x + run.y * wasRun.y, 0, accuracy: 1, "a quarter turn, made once")
-        XCTAssertEqual(try track("t2", in: board).from, turned.to, "the next track still meets it")
+        expectEqual(hypot(run.x, run.y), hypot(wasRun.x, wasRun.y), accuracy: 1, "the track kept its length")
+        expectEqual(run.x * wasRun.x + run.y * wasRun.y, 0, accuracy: 1, "a quarter turn, made once")
+        #expect(try track("t2", in: board).from == turned.to, "the next track still meets it")
     }
 
-    @MainActor func testEMirrorsTheViaWithItsDrill() async throws {
+    @MainActor @Test(.requiresMetal) func testEMirrorsTheViaWithItsDrill() async throws {
         let original = viaBoard()
         let state = State(original)
         let (window, _, key) = try await mount(state)
@@ -322,14 +322,14 @@ final class BoardViaMoveTests: XCTestCase {
 
         try key(14, "e")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        let board = try #require(state.committed.last)
 
         let via = board.vias[0].position
-        XCTAssertNotEqual(via, original.vias[0].position, "the via mirrored with the rest")
-        XCTAssertEqual(via.y, original.vias[0].position.y)
-        XCTAssertEqual(board.viaHoles[0].position, via, "the drill is in the via")
-        XCTAssertEqual(try track("t1", in: board).from, via, "the track still ends on the via")
+        #expect(via != original.vias[0].position, "the via mirrored with the rest")
+        #expect(via.y == original.vias[0].position.y)
+        #expect(board.viaHoles[0].position == via, "the drill is in the via")
+        #expect(try track("t1", in: board).from == via, "the track still ends on the via")
     }
     #endif
 }

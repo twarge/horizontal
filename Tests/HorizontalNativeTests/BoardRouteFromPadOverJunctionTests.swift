@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A route begun on a pad is written as on the pad, whatever stands under
@@ -9,7 +9,13 @@ import XCTest
 /// junction at its point before it looked for a pad, so a top route from that
 /// pad was saved onto the bottom track's junction, and read back as taken
 /// off the pad.
-final class BoardRouteFromPadOverJunctionTests: XCTestCase {
+@Suite final class BoardRouteFromPadOverJunctionTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
@@ -21,11 +27,11 @@ final class BoardRouteFromPadOverJunctionTests: XCTestCase {
     private var archive: HorizontalProjectArchive!
     private var project: HorizontalProject!
 
-    override func setUpWithError() throws {
+    init() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-route-from-pad-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Route.horizontal")
         try HorizontalProjectArchive.newProject(pool: HorizontalProjectPoolTemplate(defaultViaUUID: HorizontalProjectArchive.horizonPoolCircularVia), blankBoard: true).write(to: url)
         archive = try HorizontalProjectArchive.completeProject(from: url)
@@ -39,11 +45,11 @@ final class BoardRouteFromPadOverJunctionTests: XCTestCase {
     ) throws -> (from: JSONDictionary, to: JSONDictionary) {
         try HorizontalProjectJSONApplicator.apply(
             board: HorizontalBoardConnectivity.recompute(board), in: project, to: &archive)
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
-        let id = try XCTUnwrap(board.tracks.first { $0.from == from && $0.to == to }?.id)
-        let track = try XCTUnwrap((json["tracks"] as? JSONDictionary)?[id] as? JSONDictionary)
-        return (try XCTUnwrap(track["from"] as? JSONDictionary), try XCTUnwrap(track["to"] as? JSONDictionary))
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let id = try #require(board.tracks.first { $0.from == from && $0.to == to }?.id)
+        let track = try #require((json["tracks"] as? JSONDictionary)?[id] as? JSONDictionary)
+        return (try #require(track["from"] as? JSONDictionary), try #require(track["to"] as? JSONDictionary))
     }
 
     /// One straight leg, as the route tool lays it.
@@ -58,28 +64,28 @@ final class BoardRouteFromPadOverJunctionTests: XCTestCase {
         _ = BoardTrackRouting.lay(legs, to: to, endsOnPad: false, via: nil, from: head, on: &board)
     }
 
-    func testARouteFromAPadOverAnotherLayersJunctionIsWrittenOnThePad() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testARouteFromAPadOverAnotherLayersJunctionIsWrittenOnThePad() throws {
+        var board = try #require(project.board)
         let pad = point(10, 0)
         board.packagePadPositions["pkg/pad"] = pad
         // The other side's track, ending under the pad on a junction of its own.
         route(point(0, 0), pad, layer: bottom, on: &board)
-        let under = try XCTUnwrap(board.junctions.first { $0.value == pad }?.key)
+        let under = try #require(board.junctions.first { $0.value == pad }?.key)
 
         route(pad, point(20, 0), layer: top, fromPad: true, on: &board)
         let ends = try writtenEnds(of: board, from: pad, to: point(20, 0))
-        XCTAssertEqual(ends.from["pad"] as? String, "pkg/pad")
-        XCTAssertNil(ends.from["junc"] as? String, "not the bottom track's junction, \(under)")
-        XCTAssertNotNil(ends.to["junc"] as? String)
+        #expect((ends.from["pad"] as? String) == "pkg/pad")
+        #expect((ends.from["junc"] as? String) == nil, "not the bottom track's junction, \(under)")
+        #expect((ends.to["junc"] as? String) != nil)
     }
 
     /// With nothing under the pad the end was on the pad already.
-    func testARouteFromAPadIsWrittenOnThePad() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testARouteFromAPadIsWrittenOnThePad() throws {
+        var board = try #require(project.board)
         let pad = point(10, 0)
         board.packagePadPositions["pkg/pad"] = pad
         route(pad, point(20, 0), layer: top, fromPad: true, on: &board)
         let ends = try writtenEnds(of: board, from: pad, to: point(20, 0))
-        XCTAssertEqual(ends.from["pad"] as? String, "pkg/pad")
+        #expect((ends.from["pad"] as? String) == "pkg/pad")
     }
 }

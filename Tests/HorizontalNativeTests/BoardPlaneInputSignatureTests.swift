@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The fingerprint that decides whether plane fills are out of date.
@@ -7,7 +8,7 @@ import XCTest
 /// pour reads and the app shows fills that no longer describe the board, saying
 /// nothing; include the pour's own output and every pour instantly invalidates
 /// itself, so the control never stops asking to be pressed.
-final class BoardPlaneInputSignatureTests: XCTestCase {
+@Suite struct BoardPlaneInputSignatureTests {
     private let mm = 1_000_000.0
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
@@ -61,42 +62,42 @@ final class BoardPlaneInputSignatureTests: XCTestCase {
         HorizontalBoardPlaneInputs.signature(of: board)
     }
 
-    func testIdenticalBoardsMatch() {
-        XCTAssertEqual(signature(makeBoard()), signature(makeBoard()))
+    @Test func testIdenticalBoardsMatch() {
+        #expect(signature(makeBoard()) == signature(makeBoard()))
     }
 
     /// The critical exclusion: pouring changes only `fragments`, so a poured
     /// board must fingerprint the same as the board that went in. Otherwise
     /// every pour would leave the fills marked stale the instant it finished.
-    func testPouringDoesNotChangeTheSignature() {
+    @Test func testPouringDoesNotChangeTheSignature() {
         let board = makeBoard()
         let poured = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board)
 
-        XCTAssertFalse(poured.planes.contains { $0.fragments.isEmpty },
-                       "precondition: the pour must have produced fills to ignore")
-        XCTAssertEqual(signature(board), signature(poured))
+        #expect(!(poured.planes.contains { $0.fragments.isEmpty }),
+                "precondition: the pour must have produced fills to ignore")
+        #expect(signature(board) == signature(poured))
     }
 
     /// Copper the pour clips around.
-    func testMovingATrackInvalidatesTheFills() {
+    @Test func testMovingATrackInvalidatesTheFills() {
         var board = makeBoard()
         board.tracks[0].to = p(6 * mm, 0)
-        XCTAssertNotEqual(signature(makeBoard()), signature(board))
+        #expect(signature(makeBoard()) != signature(board))
     }
 
-    func testAddingAViaInvalidatesTheFills() {
+    @Test func testAddingAViaInvalidatesTheFills() {
         var board = makeBoard()
         board.vias = [HorizontalMarker(id: "v", position: p(mm, 0), size: 600_000, layer: nil)]
-        XCTAssertNotEqual(signature(makeBoard()), signature(board))
+        #expect(signature(makeBoard()) != signature(board))
     }
 
-    func testMovingAPadInvalidatesTheFills() {
+    @Test func testMovingAPadInvalidatesTheFills() {
         var board = makeBoard()
         board.packagePads = [square("pkg/pad/a", cx: 9 * mm, cy: 8 * mm, half: 500_000, net: "gnd")]
-        XCTAssertNotEqual(signature(makeBoard()), signature(board))
+        #expect(signature(makeBoard()) != signature(board))
     }
 
-    func testAKeepoutInvalidatesTheFills() {
+    @Test func testAKeepoutInvalidatesTheFills() {
         var board = makeBoard()
         board.keepouts = [HorizontalKeepout(
             id: "k1",
@@ -107,33 +108,33 @@ final class BoardPlaneInputSignatureTests: XCTestCase {
             exposedCopperOnly: false,
             copperPatchTypes: []
         )]
-        XCTAssertNotEqual(signature(makeBoard()), signature(board))
+        #expect(signature(makeBoard()) != signature(board))
     }
 
     /// A plane's own definition — priority decides which tier pours first, so it
     /// changes the result even though no copper moved.
-    func testChangingAPlaneDefinitionInvalidatesTheFills() {
+    @Test func testChangingAPlaneDefinitionInvalidatesTheFills() {
         var board = makeBoard()
         board.planes[0].priority = 3
-        XCTAssertNotEqual(signature(makeBoard()), signature(board))
+        #expect(signature(makeBoard()) != signature(board))
 
         var widened = makeBoard()
         widened.planes[0].minWidth = 500_000
-        XCTAssertNotEqual(signature(makeBoard()), signature(widened))
+        #expect(signature(makeBoard()) != signature(widened))
     }
 
     /// Clearances come from the rules, so a rule edit changes the fill without
     /// touching a single object on the board.
-    func testChangingRulesInvalidatesTheFills() {
+    @Test func testChangingRulesInvalidatesTheFills() {
         var board = makeBoard()
         board.rules.planeRules = [HorizontalRulePlane(json: ["enabled": true, "order": 1])]
-        XCTAssertNotEqual(signature(makeBoard()), signature(board))
+        #expect(signature(makeBoard()) != signature(board))
     }
 
     /// The loader builds the board's arrays from JSON objects, whose keys come
     /// back in a different order on every load. The same board reloaded from
     /// the archive — after a sheet rename, say — must not read as new copper.
-    func testReloadOrderDoesNotInvalidateTheFills() {
+    @Test func testReloadOrderDoesNotInvalidateTheFills() {
         var board = makeBoard()
         board.tracks.append(HorizontalSegment(id: "t2", from: p(0, mm), to: p(5 * mm, mm),
                                               width: 200_000, layer: 0, netID: "gnd"))
@@ -144,23 +145,23 @@ final class BoardPlaneInputSignatureTests: XCTestCase {
         reloaded.tracks.reverse()
         reloaded.packagePads.reverse()
         reloaded.planes.reverse()
-        XCTAssertEqual(signature(board), signature(reloaded))
+        #expect(signature(board) == signature(reloaded))
     }
 
     /// Unordered, but still a multiset: a second copy of a track is new copper.
-    func testDuplicatingATrackInvalidatesTheFills() {
+    @Test func testDuplicatingATrackInvalidatesTheFills() {
         var board = makeBoard()
         board.tracks.append(board.tracks[0])
-        XCTAssertNotEqual(signature(makeBoard()), signature(board))
+        #expect(signature(makeBoard()) != signature(board))
     }
 
     /// Things the pour never reads must not claim the fills are out of date, or
     /// the control cries wolf and gets ignored.
-    func testCosmeticEditsDoNotInvalidateTheFills() {
+    @Test func testCosmeticEditsDoNotInvalidateTheFills() {
         var board = makeBoard()
         board.dimensions = [HorizontalDimension(
             id: "d1", p0: p(0, 0), p1: p(mm, 0),
             labelDistance: 0, labelSize: 1_500_000, mode: .horizontal)]
-        XCTAssertEqual(signature(makeBoard()), signature(board), "a dimension is not copper")
+        #expect(signature(makeBoard()) == signature(board), "a dimension is not copper")
     }
 }

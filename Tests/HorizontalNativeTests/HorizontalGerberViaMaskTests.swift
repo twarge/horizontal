@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Via solder-mask openings. A via padstack with mask shapes produces a circle
@@ -7,7 +8,7 @@ import XCTest
 /// nothing — verified against Horizon's own fabrication output, whose mask
 /// Gerbers contain no openings for tented vias. These tests drive the real
 /// Gerber writer and read the files back.
-final class HorizontalGerberViaMaskTests: XCTestCase {
+@Suite struct HorizontalGerberViaMaskTests {
     private typealias Fixture = HorizontalGerberExportFixture
     private let top = HorizontalGerberExportFixture.top
     private let inner1 = HorizontalGerberExportFixture.inner1
@@ -41,7 +42,7 @@ final class HorizontalGerberViaMaskTests: XCTestCase {
         return "X\(Int64(via.position.x + diameter / 2))Y\(Int64(via.position.y))D02*"
     }
 
-    func testThroughViaOpensBothMasks() throws {
+    @Test func testThroughViaOpensBothMasks() throws {
         let through = via(
             "v-through", at: HorizontalPoint(x: 10_000_000, y: 5_000_000),
             size: 600_000, layers: [top, inner1, bottom], maskExpansion: 100_000
@@ -50,52 +51,52 @@ final class HorizontalGerberViaMaskTests: XCTestCase {
 
         for layer in [topMask, bottomMask] {
             guard let gerber = gerbers[layer] else {
-                XCTFail("no mask Gerber written for \(HorizontalBoardLayers.name(for: layer) ?? "\(layer)")")
+                Issue.record("no mask Gerber written for \(HorizontalBoardLayers.name(for: layer) ?? "\(layer)")")
                 continue
             }
-            XCTAssertTrue(
+            #expect(
                 gerber.contains("G36*\n\(openingStart(through, on: layer))"),
                 "mask opening missing on \(HorizontalBoardLayers.name(for: layer) ?? "\(layer)")"
             )
         }
         // Opening diameter = via diameter + 2 × expansion.
-        XCTAssertEqual(through.maskDiameter(on: topMask), 800_000)
+        #expect(through.maskDiameter(on: topMask) == 800_000)
     }
 
-    func testBlindViaOpensOnlyTheSideItReaches() throws {
+    @Test func testBlindViaOpensOnlyTheSideItReaches() throws {
         let blind = via(
             "v-blind", at: HorizontalPoint(x: 20_000_000, y: 5_000_000),
             size: 500_000, layers: [top, inner1], maskExpansion: 100_000
         )
         let gerbers = try Fixture.exportGerbers(board: Fixture.board(vias: [blind]))
 
-        XCTAssertNotNil(blind.maskDiameter(on: topMask))
-        XCTAssertNil(blind.maskDiameter(on: bottomMask), "a blind via must not open the far-side mask")
-        XCTAssertTrue(gerbers[topMask]?.contains(openingStart(blind, on: topMask)) ?? false)
+        #expect(blind.maskDiameter(on: topMask) != nil)
+        #expect(blind.maskDiameter(on: bottomMask) == nil, "a blind via must not open the far-side mask")
+        #expect(gerbers[topMask]?.contains(openingStart(blind, on: topMask)) ?? false)
         let bottomDiameter = blind.size + 2 * 100_000
         let phantomStart = "X\(Int64(blind.position.x + bottomDiameter / 2))Y\(Int64(blind.position.y))D02*"
-        XCTAssertFalse(gerbers[bottomMask]?.contains(phantomStart) ?? false)
+        #expect(!(gerbers[bottomMask]?.contains(phantomStart) ?? false))
     }
 
-    func testTentedViaWritesNoMaskOpenings() throws {
+    @Test func testTentedViaWritesNoMaskOpenings() throws {
         let tented = via(
             "v-tented", at: HorizontalPoint(x: 30_000_000, y: 5_000_000),
             size: 600_000, layers: [top, inner1, bottom], maskExpansion: nil
         )
         let gerbers = try Fixture.exportGerbers(board: Fixture.board(vias: [tented]))
 
-        XCTAssertEqual(tented.maskLayers, [])
-        XCTAssertNil(gerbers[topMask], "a tented-only board must not even write a mask file")
-        XCTAssertNil(gerbers[bottomMask])
+        #expect(tented.maskLayers == [])
+        #expect(gerbers[topMask] == nil, "a tented-only board must not even write a mask file")
+        #expect(gerbers[bottomMask] == nil)
     }
 
-    func testMaskOutlineIsEmptyOffMaskLayers() {
+    @Test func testMaskOutlineIsEmptyOffMaskLayers() {
         let through = via(
             "v", at: .zero, size: 600_000,
             layers: [top, bottom], maskExpansion: 50_000
         )
-        XCTAssertTrue(through.maskOutline(on: top).isEmpty)
-        XCTAssertEqual(through.maskOutline(on: topMask).count, 32)
-        XCTAssertEqual(through.maskLayers, [topMask, bottomMask])
+        #expect(through.maskOutline(on: top).isEmpty)
+        #expect(through.maskOutline(on: topMask).count == 32)
+        #expect(through.maskLayers == [topMask, bottomMask])
     }
 }

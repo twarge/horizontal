@@ -1,12 +1,12 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A via armed on a route drops in a pad of the route's net when clicked
 /// there, at the point clicked, so an exposed pad takes ground vias: the click
 /// is not snapped to the pad's centre, and does not end the route in the pad.
 /// A pad of another net, or one with a hole, takes the route as before.
-final class BoardViaInPadTests: XCTestCase {
+@Suite struct BoardViaInPadTests {
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
@@ -50,27 +50,27 @@ final class BoardViaInPadTests: XCTestCase {
             loopStart: nil, routeTrackIDs: [], removesLoops: true, on: &board)
     }
 
-    func testAnArmedViaDropsInAPadOfTheRoutesNetAndNotInAnothersOrOneWithAHole() {
+    @Test func testAnArmedViaDropsInAPadOfTheRoutesNetAndNotInAnothersOrOneWithAHole() {
         let center = point(10, 10)
-        XCTAssertTrue(BoardTrackRouting.viaDropsInPad(
+        #expect(BoardTrackRouting.viaDropsInPad(
             center: center, padNetID: gnd.uppercased(), routeNetID: gnd, packageHoles: []))
-        XCTAssertTrue(BoardTrackRouting.viaDropsInPad(
+        #expect(BoardTrackRouting.viaDropsInPad(
             center: center, padNetID: gnd, routeNetID: nil, packageHoles: []), "a route with no net yet takes the pad's")
-        XCTAssertTrue(BoardTrackRouting.viaDropsInPad(
+        #expect(BoardTrackRouting.viaDropsInPad(
             center: center, padNetID: nil, routeNetID: gnd, packageHoles: []))
-        XCTAssertFalse(BoardTrackRouting.viaDropsInPad(
+        #expect(!BoardTrackRouting.viaDropsInPad(
             center: center, padNetID: "another-net", routeNetID: gnd, packageHoles: []))
         let hole = HorizontalHole(id: "h", position: center, diameter: 800_000, plated: true, netID: gnd)
-        XCTAssertFalse(BoardTrackRouting.viaDropsInPad(
+        #expect(!BoardTrackRouting.viaDropsInPad(
             center: center, padNetID: gnd, routeNetID: gnd, packageHoles: [hole]), "a through-hole pad needs no via")
         let elsewhere = HorizontalHole(id: "h", position: point(30, 30), diameter: 800_000, plated: true, netID: gnd)
-        XCTAssertTrue(BoardTrackRouting.viaDropsInPad(
+        #expect(BoardTrackRouting.viaDropsInPad(
             center: center, padNetID: gnd, routeNetID: gnd, packageHoles: [elsewhere]))
     }
 
     /// A route from outside the pad, clicked into it off its centre: the via
     /// goes where the click was, and the route goes on from it on the bottom.
-    func testAClickInAPadOffItsCentreDropsTheViaWhereItWasClicked() throws {
+    @Test func testAClickInAPadOffItsCentreDropsTheViaWhereItWasClicked() throws {
         var board = boardWithExposedPad()
         let start = point(0, 11), inPad = point(11, 11)
         let head = BoardTrackRouteHead(
@@ -78,19 +78,19 @@ final class BoardViaInPadTests: XCTestCase {
             width: 200_000, layer: top, placesVia: true)
         let step = lay(from: head, to: inPad, on: &board)
 
-        XCTAssertEqual(step.laid.vias, 1)
-        XCTAssertFalse(step.endsRoute, "the route goes on from the via")
-        XCTAssertEqual(board.vias.map(\.position), [inPad], "not at the pad's centre")
-        XCTAssertEqual(board.vias.first?.netID, gnd)
-        XCTAssertEqual(step.laid.head.anchor, inPad)
-        XCTAssertEqual(step.laid.head.layer, bottom)
-        let junction = try XCTUnwrap(step.laid.head.anchorJunctionID)
-        XCTAssertEqual(board.junctions[junction], inPad)
+        #expect(step.laid.vias == 1)
+        #expect(!step.endsRoute, "the route goes on from the via")
+        #expect(board.vias.map(\.position) == [inPad], "not at the pad's centre")
+        #expect(board.vias.first?.netID == gnd)
+        #expect(step.laid.head.anchor == inPad)
+        #expect(step.laid.head.layer == bottom)
+        let junction = try #require(step.laid.head.anchorJunctionID)
+        #expect(board.junctions[junction] == inPad)
     }
 
     /// A route started on the pad, which is at its centre, takes a via
     /// elsewhere in the pad, on a track from the centre.
-    func testARouteStartedOnThePadDropsAViaElsewhereInIt() {
+    @Test func testARouteStartedOnThePadDropsAViaElsewhereInIt() {
         var board = boardWithExposedPad()
         let inPad = point(9, 10)
         let head = BoardTrackRouteHead(
@@ -98,21 +98,21 @@ final class BoardViaInPadTests: XCTestCase {
             width: 200_000, layer: top, placesVia: true)
         let step = lay(from: head, to: inPad, on: &board)
 
-        XCTAssertEqual(step.laid.vias, 1)
-        XCTAssertEqual(board.vias.map(\.position), [inPad])
-        XCTAssertEqual(board.tracks.count, 1, "one leg, from the pad's centre to the via")
-        XCTAssertFalse(board.junctions.values.contains(point(10, 10)), "the pad takes the track with no junction")
+        #expect(step.laid.vias == 1)
+        #expect(board.vias.map(\.position) == [inPad])
+        #expect(board.tracks.count == 1, "one leg, from the pad's centre to the via")
+        #expect(!board.junctions.values.contains(point(10, 10)), "the pad takes the track with no junction")
     }
 
     /// At the pad's very centre too, where the cursor snaps: the via drops
     /// there rather than the route ending in the pad.
-    func testAClickOnAPadsCentreDropsTheViaThere() {
+    @Test func testAClickOnAPadsCentreDropsTheViaThere() {
         var board = boardWithExposedPad()
         let head = BoardTrackRouteHead(
             anchor: point(0, 10), anchorJunctionID: nil, anchorOnPad: false, netID: gnd,
             width: 200_000, layer: top, placesVia: true)
         let step = lay(from: head, to: point(10, 10), on: &board)
-        XCTAssertEqual(step.laid.vias, 1)
-        XCTAssertEqual(board.vias.map(\.position), [point(10, 10)])
+        #expect(step.laid.vias == 1)
+        #expect(board.vias.map(\.position) == [point(10, 10)])
     }
 }

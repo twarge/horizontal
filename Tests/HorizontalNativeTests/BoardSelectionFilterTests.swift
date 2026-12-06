@@ -1,64 +1,64 @@
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The board's selection filter (`BoardSelectionFilter`): which objects it
 /// lets a pick take, and that a filtered object doesn't hide the one under
 /// it from a click.
-final class BoardSelectionFilterTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSelectionFilterTests {
     private func ref(_ type: HorizontalObjectType, _ id: String = "x") -> HorizontalSelectableRef {
         HorizontalSelectableRef(id: id, type: type)
     }
 
-    func testByDefaultEverythingIsPicked() {
+    @Test func testByDefaultEverythingIsPicked() {
         let filter = BoardSelectionFilter()
-        XCTAssertFalse(filter.isFiltering)
+        #expect(!filter.isFiltering)
         for type in [HorizontalObjectType.boardPackage, .track, .via, .polygonEdge, .text, .boardHole, .dimension] {
-            XCTAssertTrue(filter.admits(ref(type)))
+            #expect(filter.admits(ref(type)))
         }
     }
 
-    func testAKindSwitchedOffIsLeftOutWithAllItsParts() {
+    @Test func testAKindSwitchedOffIsLeftOutWithAllItsParts() {
         var filter = BoardSelectionFilter()
         filter.set(.polygons, admitted: false)
         filter.set(.packages, admitted: false)
-        XCTAssertFalse(filter.admits(ref(.polygonEdge)))
-        XCTAssertFalse(filter.admits(ref(.polygonVertex)))
-        XCTAssertFalse(filter.admits(ref(.polygonArcCenter)))
-        XCTAssertFalse(filter.admits(ref(.boardPackage)))
-        XCTAssertFalse(filter.admits(ref(.pad)), "a package's pads go with it")
-        XCTAssertTrue(filter.admits(ref(.track)))
-        XCTAssertTrue(filter.admits(ref(.schematicSymbol)), "nothing of the schematic's is the board filter's")
+        #expect(!filter.admits(ref(.polygonEdge)))
+        #expect(!filter.admits(ref(.polygonVertex)))
+        #expect(!filter.admits(ref(.polygonArcCenter)))
+        #expect(!filter.admits(ref(.boardPackage)))
+        #expect(!filter.admits(ref(.pad)), "a package's pads go with it")
+        #expect(filter.admits(ref(.track)))
+        #expect(filter.admits(ref(.schematicSymbol)), "nothing of the schematic's is the board filter's")
 
         filter.set(.packages, admitted: true)
-        XCTAssertTrue(filter.admits(ref(.boardPackage)))
-        XCTAssertEqual(filter.excluded, [.polygons])
+        #expect(filter.admits(ref(.boardPackage)))
+        #expect(filter.excluded == [.polygons])
     }
 
-    func testOnlyPicksOneKind() {
+    @Test func testOnlyPicksOneKind() {
         var filter = BoardSelectionFilter()
         filter.only(.vias)
-        XCTAssertTrue(filter.admits(ref(.via)))
+        #expect(filter.admits(ref(.via)))
         for kind in BoardSelectionKind.allCases where kind != .vias {
-            XCTAssertFalse(filter.admits(kind), "\(kind) is off")
+            #expect(!filter.admits(kind), "\(kind) is off")
         }
-        XCTAssertFalse(filter.admits(ref(.track)))
-        XCTAssertFalse(filter.admits(ref(.junction)))
+        #expect(!filter.admits(ref(.track)))
+        #expect(!filter.admits(ref(.junction)))
     }
 
-    func testEveryBoardObjectTypeHasAKind() {
+    @Test func testEveryBoardObjectTypeHasAKind() {
         let boardTypes: [HorizontalObjectType] = [
             .boardPackage, .pad, .track, .via, .junction, .polygonEdge, .polygonVertex, .polygonArcCenter, .plane,
             .keepout, .text, .boardHole, .boardLine, .boardArc, .dimension, .boardDecal, .boardNetTie, .connectionLine,
             .boardPanel,
         ]
         for type in boardTypes {
-            XCTAssertNotNil(BoardSelectionKind(type), "\(type)")
+            #expect(BoardSelectionKind(type) != nil, "\(type)")
         }
-        XCTAssertEqual(Set(boardTypes.compactMap(BoardSelectionKind.init)), Set(BoardSelectionKind.allCases),
-                       "and every kind offered stands for something")
+        #expect(Set(boardTypes.compactMap(BoardSelectionKind.init)) == Set(BoardSelectionKind.allCases),
+                "and every kind offered stands for something")
     }
 
-    func testAClickPassesOverAFilteredObjectToTheOneUnderIt() {
+    @Test func testAClickPassesOverAFilteredObjectToTheOneUnderIt() {
         // A small via on a large polygon edge's box: the via, the smaller,
         // wins a plain click; with vias filtered the click takes the edge.
         let point = HorizontalPoint(x: 0, y: 0)
@@ -73,20 +73,20 @@ final class BoardSelectionFilterTests: XCTestCase {
             fallbackCenter: point, fallbackSize: 10_000_000
         )
         let scene = HorizontalCanvasSelectableScene(selectables: [via, text])
-        XCTAssertEqual(scene.hitSelectable(at: point, worldUnitsPerPoint: 1_000)?.id, "via")
+        #expect(scene.hitSelectable(at: point, worldUnitsPerPoint: 1_000)?.id == "via")
 
         var filter = BoardSelectionFilter()
         filter.set(.vias, admitted: false)
-        XCTAssertEqual(scene.hitSelectable(at: point, worldUnitsPerPoint: 1_000, admits: filter.admits)?.id, "text")
+        #expect(scene.hitSelectable(at: point, worldUnitsPerPoint: 1_000, admits: filter.admits)?.id == "text")
         filter.set(.texts, admitted: false)
-        XCTAssertNil(scene.hitSelectable(at: point, worldUnitsPerPoint: 1_000, admits: filter.admits))
+        #expect(scene.hitSelectable(at: point, worldUnitsPerPoint: 1_000, admits: filter.admits) == nil)
     }
 
-    func testTheFilterTravelsWithTheSelectionToolSettings() {
+    @Test func testTheFilterTravelsWithTheSelectionToolSettings() {
         var settings = HorizontalSelectionToolSettings()
-        XCTAssertFalse(settings.boardFilter.isFiltering)
+        #expect(!settings.boardFilter.isFiltering)
         settings.boardFilter.only(.packages)
-        XCTAssertNotEqual(settings, HorizontalSelectionToolSettings(), "a change to the filter is a change to the settings")
+        #expect(settings != HorizontalSelectionToolSettings(), "a change to the filter is a change to the settings")
     }
 }
 
@@ -97,7 +97,7 @@ import SwiftUI
 /// The filter on the board canvas: Select All takes only the kinds it lets
 /// through.
 @MainActor
-final class BoardSelectionFilterCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSelectionFilterCanvasTests {
     @MainActor private final class State: ObservableObject {
         var actions: HorizontalCanvasCommandActions?
     }
@@ -159,23 +159,22 @@ final class BoardSelectionFilterCanvasTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canCopySelection == true }
-        XCTAssertTrue(selected, "Select All selected something")
+        #expect(selected, "Select All selected something")
         _ = await settle { (state.actions?.alignableSelectionCount ?? 0) > 0 }
         return state.actions?.alignableSelectionCount ?? 0
     }
 
-    func testSelectAllTakesOnlyTheKindsTheFilterLetsThrough() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testSelectAllTakesOnlyTheKindsTheFilterLetsThrough() async throws {
         let unfiltered = try await partsSelectedBySelectAll(with: BoardSelectionFilter())
-        XCTAssertEqual(unfiltered, 2, "both parts, unfiltered")
+        #expect(unfiltered == 2, "both parts, unfiltered")
 
         var tracksOnly = BoardSelectionFilter()
         tracksOnly.only(.tracks)
         let filtered = try await partsSelectedBySelectAll(with: tracksOnly)
-        XCTAssertEqual(filtered, 0, "the track alone, no part")
+        #expect(filtered == 0, "the track alone, no part")
     }
 }
 #endif

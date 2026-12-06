@@ -1,4 +1,4 @@
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Spotlight (L) on planes. A plane's net is the plane's, not its polygon's,
@@ -7,7 +7,7 @@ import XCTest
 /// with the rest of the selection's, and a spotlight on a net lights its
 /// planes, fill and polygon, and its polygons, and frames them; another
 /// net's stay dimmed, and a polygon on no net and in no plane gives nothing.
-final class BoardSpotlightPlaneNetTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSpotlightPlaneNetTests {
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
 
@@ -57,40 +57,40 @@ final class BoardSpotlightPlaneNetTests: XCTestCase {
 
     // MARK: - Which net
 
-    func testAPolygonAPlaneIsPouredInIsOnThePlanesNet() {
+    @Test func testAPolygonAPlaneIsPouredInIsOnThePlanesNet() {
         let board = board()
         let nets = BoardSpotlightNets(board)
         let outlines = Dictionary(uniqueKeysWithValues: board.outlinePolygons.map { ($0.id, $0) })
-        XCTAssertNil(outlines["poly-gnd-plane"]?.netID, "the polygon has no net of its own")
-        XCTAssertEqual(outlines["poly-gnd-plane"].flatMap(nets.netID(of:)), "gnd", "it is on its plane's")
-        XCTAssertEqual(outlines["poly-vcc-plane"].flatMap(nets.netID(of:)), "vcc", "an unpoured plane's too")
+        #expect(outlines["poly-gnd-plane"]?.netID == nil, "the polygon has no net of its own")
+        #expect(outlines["poly-gnd-plane"].flatMap(nets.netID(of:)) == "gnd", "it is on its plane's")
+        #expect(outlines["poly-vcc-plane"].flatMap(nets.netID(of:)) == "vcc", "an unpoured plane's too")
 
         let own = Dictionary(uniqueKeysWithValues: board.polygons.map { ($0.id, $0) })
-        XCTAssertEqual(own["poly-own-gnd"].flatMap(nets.netID(of:)), "GND", "a polygon with no plane keeps its own net")
-        XCTAssertNil(own["poly-stray"].flatMap(nets.netID(of:)), "a polygon on no net and in no plane is on none")
+        #expect(own["poly-own-gnd"].flatMap(nets.netID(of:)) == "GND", "a polygon with no plane keeps its own net")
+        #expect(own["poly-stray"].flatMap(nets.netID(of:)) == nil, "a polygon on no net and in no plane is on none")
 
         // A plane's net is the polygon's even when the polygon has one of
         // its own; a plane with no net leaves the polygon its own.
         let both = square("both", from: 0, 0, to: 1, 1, net: "vcc")
-        XCTAssertEqual(BoardSpotlightNets(planes: [plane("p", net: "gnd", in: both)]).netID(of: both), "gnd")
-        XCTAssertEqual(BoardSpotlightNets(planes: [plane("p", net: nil, in: both)]).netID(of: both), "vcc")
+        #expect(BoardSpotlightNets(planes: [plane("p", net: "gnd", in: both)]).netID(of: both) == "gnd")
+        #expect(BoardSpotlightNets(planes: [plane("p", net: nil, in: both)]).netID(of: both) == "vcc")
     }
 
     /// Select All's thousands of refs are looked up by an index of the
     /// polygons, which gives a plane's polygon its plane's net as one at a
     /// time does.
-    func testThePolygonIndexGivesAPlanesPolygonItsPlanesNet() {
+    @Test func testThePolygonIndexGivesAPlanesPolygonItsPlanesNet() {
         let nets = BoardSpotlightNets.polygonNetIDs(in: board())
-        XCTAssertEqual(nets["poly-gnd-plane"], .some("gnd"))
-        XCTAssertEqual(nets["poly-vcc-plane"], .some("vcc"))
-        XCTAssertEqual(nets["poly-own-gnd"], .some("GND"))
-        XCTAssertEqual(nets["poly-stray"], .some(nil), "picked, on no net")
-        XCTAssertNil(nets["nothing"], "no such polygon")
+        #expect(nets["poly-gnd-plane"] == .some("gnd"))
+        #expect(nets["poly-vcc-plane"] == .some("vcc"))
+        #expect(nets["poly-own-gnd"] == .some("GND"))
+        #expect(nets["poly-stray"] == .some(nil), "picked, on no net")
+        #expect(nets["nothing"] == nil, "no such polygon")
     }
 
     // MARK: - What a spotlight lights
 
-    func testASpotlitNetLightsItsPlanesAndPolygonsAndNoOtherNets() {
+    @Test func testASpotlitNetLightsItsPlanesAndPolygonsAndNoOtherNets() {
         let board = board()
         let nets = BoardSpotlightNets(board)
         let planes = Dictionary(uniqueKeysWithValues: board.planes.map { ($0.id, $0) })
@@ -99,51 +99,51 @@ final class BoardSpotlightPlaneNetTests: XCTestCase {
             Set(planes.values.filter { BoardSpotlightNets.lights($0, spotlighting: spotlit) }.map(\.id))
                 .union(polygons.values.filter { nets.lights($0, spotlighting: spotlit) }.map(\.id))
         }
-        XCTAssertEqual(lit(["gnd"]), ["plane-gnd", "poly-gnd-plane", "poly-own-gnd"],
-                       "GND's plane, fill and polygon, and its own polygon; not VCC's, the stray polygon or the board outline")
-        XCTAssertEqual(lit(["vcc"]), ["plane-vcc", "poly-vcc-plane"])
-        XCTAssertEqual(lit(["gnd", "vcc"]), ["plane-gnd", "poly-gnd-plane", "poly-own-gnd", "plane-vcc", "poly-vcc-plane"])
-        XCTAssertEqual(lit([]), [], "nothing spotlit lights nothing")
+        #expect(lit(["gnd"]) == ["plane-gnd", "poly-gnd-plane", "poly-own-gnd"],
+                "GND's plane, fill and polygon, and its own polygon; not VCC's, the stray polygon or the board outline")
+        #expect(lit(["vcc"]) == ["plane-vcc", "poly-vcc-plane"])
+        #expect(lit(["gnd", "vcc"]) == ["plane-gnd", "poly-gnd-plane", "poly-own-gnd", "plane-vcc", "poly-vcc-plane"])
+        #expect(lit([]) == [], "nothing spotlit lights nothing")
     }
 
     /// The highlight draws again what the spotlight lights. A plane's polygon
     /// is among the board's own while an edit has it there, and is drawn then
     /// with its plane, lit.
-    func testTheHighlightDrawsANetsPlanesAndPolygons() {
+    @Test func testTheHighlightDrawsANetsPlanesAndPolygons() {
         var board = board()
         _ = board.liftPlaneOutlines()
         let subset = BoardHighlightSubset.board(board, netIDs: ["gnd"], componentIDs: [])
-        XCTAssertEqual(subset.planes.map(\.id), ["plane-gnd"])
-        XCTAssertEqual(Set(subset.polygons.map(\.id)), ["poly-gnd-plane", "poly-own-gnd"],
-                       "the plane's polygon with its own; not VCC's plane's, the stray or the board outline")
-        XCTAssertEqual(subset.tracks.map(\.id), [])
+        #expect(subset.planes.map(\.id) == ["plane-gnd"])
+        #expect(Set(subset.polygons.map(\.id)) == ["poly-gnd-plane", "poly-own-gnd"],
+                "the plane's polygon with its own; not VCC's plane's, the stray or the board outline")
+        #expect(subset.tracks.map(\.id) == [])
 
         let vcc = BoardHighlightSubset.board(board, netIDs: ["vcc"], componentIDs: [])
-        XCTAssertEqual(vcc.planes.map(\.id), ["plane-vcc"])
-        XCTAssertEqual(vcc.polygons.map(\.id), ["poly-vcc-plane"])
-        XCTAssertEqual(vcc.tracks.map(\.id), ["t-vcc"])
+        #expect(vcc.planes.map(\.id) == ["plane-vcc"])
+        #expect(vcc.polygons.map(\.id) == ["poly-vcc-plane"])
+        #expect(vcc.tracks.map(\.id) == ["t-vcc"])
     }
 
     // MARK: - Framing
 
-    func testSpotlightFramesANetsPlanesAndPolygons() {
+    @Test func testSpotlightFramesANetsPlanesAndPolygons() {
         let board = board()
         func assertRect(_ rect: HorizontalRect?, _ minX: Double, _ minY: Double, _ maxX: Double, _ maxY: Double,
-                        _ message: String, line: UInt = #line) {
+                        _ message: String, sourceLocation: SourceLocation = #_sourceLocation) {
             guard let rect else {
-                return XCTFail("no rectangle: \(message)", line: line)
+                Issue.record("no rectangle: \(message)", sourceLocation: sourceLocation); return
             }
-            XCTAssertEqual(rect.minX / mm, minX, accuracy: 0.001, "minX: \(message)", line: line)
-            XCTAssertEqual(rect.minY / mm, minY, accuracy: 0.001, "minY: \(message)", line: line)
-            XCTAssertEqual(rect.maxX / mm, maxX, accuracy: 0.001, "maxX: \(message)", line: line)
-            XCTAssertEqual(rect.maxY / mm, maxY, accuracy: 0.001, "maxY: \(message)", line: line)
+            expectEqual(rect.minX / mm, minX, accuracy: 0.001, "minX: \(message)", sourceLocation: sourceLocation)
+            expectEqual(rect.minY / mm, minY, accuracy: 0.001, "minY: \(message)", sourceLocation: sourceLocation)
+            expectEqual(rect.maxX / mm, maxX, accuracy: 0.001, "maxX: \(message)", sourceLocation: sourceLocation)
+            expectEqual(rect.maxY / mm, maxY, accuracy: 0.001, "maxY: \(message)", sourceLocation: sourceLocation)
         }
         assertRect(HorizontalSpotlightFraming.boardRect(board, netIDs: ["GND"], componentIDs: [], margin: 0),
                    12, 0, 75, 28, "GND's plane, where it is filled, and its own polygon at 70…75 × 0…5 mm")
         assertRect(HorizontalSpotlightFraming.boardRect(board, netIDs: ["vcc"], componentIDs: [], margin: 0),
                    0, 10, 60, 50, "VCC's track and its unpoured plane's outline")
-        XCTAssertNil(HorizontalSpotlightFraming.boardRect(board, netIDs: ["n3"], componentIDs: []),
-                     "a net with nothing on the board")
+        #expect(HorizontalSpotlightFraming.boardRect(board, netIDs: ["n3"], componentIDs: []) == nil,
+                "a net with nothing on the board")
     }
 }
 
@@ -154,7 +154,7 @@ import SwiftUI
 /// L on the board canvas, with a plane's polygon selected: the plane's net is
 /// spotlit with every other selected object's.
 @MainActor
-final class BoardSpotlightPlanePolygonCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSpotlightPlanePolygonCanvasTests {
     private let mm = 1_000_000.0
 
     @MainActor private final class State: ObservableObject {
@@ -244,32 +244,30 @@ final class BoardSpotlightPlanePolygonCanvasTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canCopySelection == true }
-        XCTAssertTrue(selected, "Select All selected something")
+        #expect(selected, "Select All selected something")
         state.actions?.dispatch(.highlightNet)
         _ = await settle { state.spotlit != nil }
         return (state.spotlit, state.selected)
     }
 
-    func testLOnAPlanesPolygonSpotlightsThePlanesNetWithTheRestOfTheSelections() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testLOnAPlanesPolygonSpotlightsThePlanesNetWithTheRestOfTheSelections() async throws {
         // A square, a few refs looked up one by one; and a polygon of many
         // sides, more refs than that, looked up by an index.
         for sides in [4, 48] {
             let result = try await spotlitBySelectingPolygonsAndTracks(on: board(sides: sides))
-            XCTAssertEqual(result.spotlit, ["gnd", "vcc"],
-                           "\(sides) sides: the plane's net and the track's; the stray polygon adds none")
-            XCTAssertEqual(result.selected, ["gnd", "vcc"], "\(sides) sides: the selection is on both")
+            #expect(result.spotlit == ["gnd", "vcc"],
+                    "\(sides) sides: the plane's net and the track's; the stray polygon adds none")
+            #expect(result.selected == ["gnd", "vcc"], "\(sides) sides: the selection is on both")
         }
     }
 
     /// Select Net (⇧L) leaves a plane's outline out though Spotlight takes it
     /// to be on the plane's net: Select Net, and a Delete after it, take a
     /// net's copper and leave its planes.
-    func testSelectNetLeavesAPlanesOutlineOut() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testSelectNetLeavesAPlanesOutlineOut() async throws {
         var board = board(sides: 4)
         board.tracks.append(HorizontalSegment(id: "t-gnd", from: p(0, 2), to: p(30, 2), width: 200_000,
                                               layer: HorizontalBoardLayers.topCopper, netID: "gnd"))
@@ -289,36 +287,35 @@ final class BoardSpotlightPlanePolygonCanvasTests: XCTestCase {
         defer { window.close() }
         let polygonParts: Set<HorizontalObjectType> = [.polygonEdge, .polygonVertex, .polygonArcCenter]
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         state.actions?.dispatch(.selectAll)
         let selectedAll = await settle { state.selectedTypes.contains(where: polygonParts.contains) }
-        XCTAssertTrue(selectedAll, "Select All takes the plane's outline")
+        #expect(selectedAll, "Select All takes the plane's outline")
 
         state.actions?.dispatch(.selectNet)
         let selectedNet = await settle {
             state.selectedTypes.contains(.track) && !state.selectedTypes.contains(where: polygonParts.contains)
         }
-        XCTAssertTrue(selectedNet, "Select Net keeps the tracks and leaves the plane's outline: \(state.selectedTypes)")
+        #expect(selectedNet, "Select Net keeps the tracks and leaves the plane's outline: \(state.selectedTypes)")
     }
 
-    func testLOnAPolygonOnNoNetAndInNoPlaneSpotlightsNoNet() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testLOnAPolygonOnNoNetAndInNoPlaneSpotlightsNoNet() async throws {
         var board = board(sides: 4, track: false)
         board.planes = []
         let result = try await spotlitBySelectingPolygonsAndTracks(on: board)
-        XCTAssertEqual(result.spotlit, [], "a polygon with no plane and no net gives Spotlight nothing")
+        #expect(result.spotlit == [], "a polygon with no plane and no net gives Spotlight nothing")
     }
 
     /// On a real board (HORIZONTAL_REAL_BOARD_FOLDER, a project folder): every
     /// polygon selected, L spotlights every plane's net, and the spotlight
     /// draws every one of those planes and frames each of them.
+    @Test(.requiresMetal, .requiresRealBoard)
     func testOnARealBoardLOnThePlanesPolygonsSpotlightsAndFramesThePlanes() async throws {
         let base = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HORIZONTAL_REAL_BOARD_FOLDER"] ?? "/nonexistent")
         guard FileManager.default.fileExists(atPath: base.appendingPathComponent("board.json").path) else {
-            throw XCTSkip("set HORIZONTAL_REAL_BOARD_FOLDER to a real board's project folder to run")
+            try Test.cancel("set HORIZONTAL_REAL_BOARD_FOLDER to a real board's project folder to run")
         }
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
         var diagnostics = [HorizontalDiagnostic]()
         let board = try HorizontalBoard.load(
             from: base.appendingPathComponent("board.json"),
@@ -328,24 +325,24 @@ final class BoardSpotlightPlanePolygonCanvasTests: XCTestCase {
             diagnostics: &diagnostics
         )
         let planes = board.planes.filter { $0.netID != nil && $0.fallbackPolygon != nil }
-        guard !planes.isEmpty else { throw XCTSkip("the board has no planes") }
+        guard !planes.isEmpty else { try Test.cancel("the board has no planes") }
         let planeNets = Set(planes.compactMap { $0.netID?.lowercased() })
 
         var settings = HorizontalSelectionToolSettings()
         settings.boardFilter.only(.polygons)
         let result = try await spotlitBySelecting(on: board, settings: settings)
-        XCTAssertEqual(result.spotlit.map { $0.intersection(planeNets) }, planeNets, "every plane's net")
+        #expect(result.spotlit.map { $0.intersection(planeNets) } == planeNets, "every plane's net")
         // The board's own polygons are on no net.
-        XCTAssertEqual(result.spotlit, planeNets, "and no other")
+        #expect(result.spotlit == planeNets, "and no other")
 
         let subset = BoardHighlightSubset.board(board, netIDs: planeNets, componentIDs: [])
-        XCTAssertEqual(Set(subset.planes.map(\.id)), Set(planes.map(\.id)), "every plane drawn lit")
+        #expect(Set(subset.planes.map(\.id)) == Set(planes.map(\.id)), "every plane drawn lit")
         for plane in planes {
-            let net = try XCTUnwrap(plane.netID)
-            let rect = try XCTUnwrap(HorizontalSpotlightFraming.boardRect(board, netIDs: [net], componentIDs: [], margin: 0))
+            let net = try #require(plane.netID)
+            let rect = try #require(HorizontalSpotlightFraming.boardRect(board, netIDs: [net], componentIDs: [], margin: 0))
             let fill = HorizontalRect(points: plane.points)
-            XCTAssertTrue(rect.minX <= fill.minX && rect.minY <= fill.minY && rect.maxX >= fill.maxX && rect.maxY >= fill.maxY,
-                          "plane \(plane.id) is framed")
+            #expect(rect.minX <= fill.minX && rect.minY <= fill.minY && rect.maxX >= fill.maxX && rect.maxY >= fill.maxY,
+                    "plane \(plane.id) is framed")
         }
     }
 }

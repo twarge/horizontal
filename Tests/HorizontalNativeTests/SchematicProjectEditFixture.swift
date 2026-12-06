@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
@@ -17,10 +18,10 @@ final class SchematicProjectEditFixture {
     let poolURL: URL
     let url: URL
 
-    init(testCase: XCTestCase) throws {
+    init(teardown: Teardown) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("schematic-project-edit-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        testCase.addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Test.horizontal")
         self.url = url
         try HorizontalProjectArchive.newProject().write(to: url)
@@ -32,7 +33,7 @@ final class SchematicProjectEditFixture {
         pins = [first.lowercased(), second.lowercased()]
         var entity = HorizontalPoolItemFactory.newEntity(for: unit)
         entity.prefix = "R"
-        gate = try XCTUnwrap(entity.gates.keys.first).lowercased()
+        gate = try #require(entity.gates.keys.first).lowercased()
         var symbol = HorizontalPoolItemFactory.newSymbol(for: unit)
         symbol.name = "Resistor"
         symbol.pins = [
@@ -102,7 +103,7 @@ final class SchematicProjectEditFixture {
     }
 
     var sheet: HorizontalSchematicSheet {
-        get throws { try XCTUnwrap(project.schematic?.sheets.first) }
+        get throws { try #require(project.schematic?.sheets.first) }
     }
 
     /// R1 (and more) drawn on the first sheet, nothing wired.
@@ -115,27 +116,27 @@ final class SchematicProjectEditFixture {
 
     func symbol(_ refdes: String) throws -> HorizontalPlacement {
         let sheet = try sheet
-        return try XCTUnwrap(sheet.symbols.first { symbol in
+        return try #require(sheet.symbols.first { symbol in
             symbol.componentID.flatMap { sheet.componentInfo[$0.lowercased()]?.refdes } == refdes
         })
     }
 
     /// The top block's JSON as the archive holds it.
     func blockJSON() throws -> JSONDictionary {
-        let filename = try XCTUnwrap(project.blocks.first(where: \.isTop)?.blockFilename ?? project.blockFilename)
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: filename))
-        return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let filename = try #require(project.blocks.first(where: \.isTop)?.blockFilename ?? project.blockFilename)
+        let data = try #require(archive.regularFileData(relativePath: filename))
+        return try #require(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
     }
 
     /// The first sheet's JSON rewritten in the archive, as a file Horizon
     /// wrote might have it, and the project read again.
     func editSheetJSON(_ body: (inout JSONDictionary) -> Void) throws {
-        let filename = try XCTUnwrap(project.blocks.first(where: \.isTop)?.schematicFilename ?? project.schematicFilename)
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: filename))
-        var schematic = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let filename = try #require(project.blocks.first(where: \.isTop)?.schematicFilename ?? project.schematicFilename)
+        let data = try #require(archive.regularFileData(relativePath: filename))
+        var schematic = try #require(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
         var sheets = schematic.dictionaryMap("sheets")
-        let id = try XCTUnwrap(sheets.keys.first { $0.lowercased() == (try? sheet.id.lowercased()) })
-        var sheetJSON = try XCTUnwrap(sheets[id])
+        let id = try #require(sheets.keys.first { $0.lowercased() == (try? sheet.id.lowercased()) })
+        var sheetJSON = try #require(sheets[id])
         body(&sheetJSON)
         sheets[id] = sheetJSON
         schematic["sheets"] = sheets
@@ -148,10 +149,10 @@ final class SchematicProjectEditFixture {
 
     /// The first sheet's JSON as the archive holds it.
     func sheetJSON() throws -> JSONDictionary {
-        let filename = try XCTUnwrap(project.blocks.first(where: \.isTop)?.schematicFilename ?? project.schematicFilename)
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: filename))
-        let schematic = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let filename = try #require(project.blocks.first(where: \.isTop)?.schematicFilename ?? project.schematicFilename)
+        let data = try #require(archive.regularFileData(relativePath: filename))
+        let schematic = try #require(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
         let id = try sheet.id.lowercased()
-        return try XCTUnwrap(schematic.dictionaryMap("sheets").first { $0.key.lowercased() == id }?.value)
+        return try #require(schematic.dictionaryMap("sheets").first { $0.key.lowercased() == id }?.value)
     }
 }

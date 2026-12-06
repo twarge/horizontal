@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The board shows its origin mark as the schematic does: the sided layer
@@ -6,38 +7,38 @@ import XCTest
 /// of the view furniture. They used to switch it off, and since a board opens
 /// on one of them and the rail offers nothing else, the board's origin never
 /// showed.
-final class BoardOriginMarkTests: XCTestCase {
-    func testSidedLayerViewsShowTheOrigin() {
+@Suite struct BoardOriginMarkTests {
+    @Test func testSidedLayerViewsShowTheOrigin() {
         let sided = HorizontalBoardLayerPreset.allCases.filter { preset in
             [.top, .bottom].contains { preset.resolved(for: $0).side != nil }
         }
-        XCTAssertFalse(sided.isEmpty)
+        #expect(!sided.isEmpty)
 
         for preset in sided {
             for side in [HorizontalBoardSide.top, .bottom] {
                 var options = BoardDisplayOptions()
                 options.origin = false
                 options.applyLayerPreset(preset.resolved(for: side))
-                XCTAssertTrue(options.origin, "\(preset.rawValue) on the \(side.rawValue) must show the origin")
-                XCTAssertTrue(options.grid, "\(preset.rawValue) on the \(side.rawValue) must show the grid")
+                #expect(options.origin, "\(preset.rawValue) on the \(side.rawValue) must show the origin")
+                #expect(options.grid, "\(preset.rawValue) on the \(side.rawValue) must show the grid")
             }
         }
     }
 
     /// The schematic shows its origin from the start, and so does a board.
-    func testTheOriginShowsByDefaultOnBothCanvases() {
-        XCTAssertTrue(BoardDisplayOptions().origin)
-        XCTAssertTrue(SchematicDisplayOptions().origin)
+    @Test func testTheOriginShowsByDefaultOnBothCanvases() {
+        #expect(BoardDisplayOptions().origin)
+        #expect(SchematicDisplayOptions().origin)
     }
 
     /// The clean view is the one that leaves the furniture out, on both.
-    func testTheCleanViewStillHidesTheOrigin() {
+    @Test func testTheCleanViewStillHidesTheOrigin() {
         var board = BoardDisplayOptions()
         board.applyLayerPreset(.clean)
-        XCTAssertFalse(board.origin)
+        #expect(!board.origin)
 
         var schematic = SchematicDisplayOptions()
         schematic.cleanView()
-        XCTAssertFalse(schematic.origin)
+        #expect(!schematic.origin)
     }
 }

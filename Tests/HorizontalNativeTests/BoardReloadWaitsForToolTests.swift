@@ -1,17 +1,18 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The netlist reload a placement asks for waits while the board canvas has
 /// a tool in use, so it doesn't replace the board under a move.
 @MainActor
-final class BoardReloadWaitsForToolTests: XCTestCase {
-    func testReturnsAtOnceWithNoToolInUse() async {
+@Suite struct BoardReloadWaitsForToolTests {
+    @Test func testReturnsAtOnceWithNoToolInUse() async {
         let hold = BoardCanvasToolHold()
         await hold.waitUntilFree()
-        XCTAssertFalse(hold.isHeld)
+        #expect(!hold.isHeld)
     }
 
-    func testWaitsUntilTheToolIsDone() async {
+    @Test func testWaitsUntilTheToolIsDone() async {
         let hold = BoardCanvasToolHold()
         hold.set(true)
         var reloaded = false
@@ -21,13 +22,13 @@ final class BoardReloadWaitsForToolTests: XCTestCase {
         }
         // Long enough for the reload to have run, were it not waiting.
         try? await Task.sleep(for: .milliseconds(50))
-        XCTAssertFalse(reloaded)
+        #expect(!reloaded)
         hold.set(false)
         await reload.value
-        XCTAssertTrue(reloaded)
+        #expect(reloaded)
     }
 
-    func testAToolTakenUpAgainBeforeTheReloadRunsIsWaitedOutToo() async {
+    @Test func testAToolTakenUpAgainBeforeTheReloadRunsIsWaitedOutToo() async {
         let hold = BoardCanvasToolHold()
         hold.set(true)
         let reload = Task { @MainActor in
@@ -41,6 +42,6 @@ final class BoardReloadWaitsForToolTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(20))
         hold.set(false)
         let heldWhenReloaded = await reload.value
-        XCTAssertFalse(heldWhenReloaded)
+        #expect(!heldWhenReloaded)
     }
 }

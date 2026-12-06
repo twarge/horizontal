@@ -1,13 +1,13 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// H on a package smashed already selects its smashed refdes, where it did
 /// nothing, the package having nothing left to smash.
 @MainActor
-final class BoardSmashSelectsRefdesTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSmashSelectsRefdesTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -98,17 +98,17 @@ final class BoardSmashSelectsRefdesTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         state.actions?.dispatch(.selectAll)
         let all = await settle { Set(state.details.groups.map(\.type)) == [.boardPackage, .text] }
-        XCTAssertTrue(all, "\(state.details.groups.map(\.type))")
+        #expect(all, "\(state.details.groups.map(\.type))")
 
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
-        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
             characters: "h", charactersIgnoringModifiers: "h", isARepeat: false, keyCode: 4))
-        XCTAssertNil(handle(event), "the canvas takes H")
+        #expect(handle(event) == nil, "the canvas takes H")
         return window
     }
 
@@ -116,46 +116,46 @@ final class BoardSmashSelectsRefdesTests: XCTestCase {
         state.details.groups.flatMap { $0.items.map(\.ref.id) }.sorted()
     }
 
-    func testHOnASmashedPackageSelectsItsRefdes() async throws {
+    @Test func testHOnASmashedPackageSelectsItsRefdes() async throws {
         let state = State(board(unsmashed: false))
         let window = try await pressHOnEverything(state)
         defer { window.close() }
 
         let refdes = await settle { self.selectedIDs(state) == ["pa/text/rd"] }
-        XCTAssertTrue(refdes, "the refdes alone, not the package or its value: \(selectedIDs(state))")
-        XCTAssertEqual(state.committed.count, 0, "nothing changed")
-        XCTAssertFalse(state.undo.canUndo, "and there is nothing to undo")
+        #expect(refdes, "the refdes alone, not the package or its value: \(selectedIDs(state))")
+        #expect(state.committed.count == 0, "nothing changed")
+        #expect(!state.undo.canUndo, "and there is nothing to undo")
     }
 
     /// With a package not smashed yet beside it, H smashes that one and
     /// selects the texts the smash made, with the other's refdes.
-    func testHSmashesTheOthersAndSelectsTheirTextsWithTheRefdes() async throws {
+    @Test func testHSmashesTheOthersAndSelectsTheirTextsWithTheRefdes() async throws {
         let state = State(board(unsmashed: true))
         let window = try await pressHOnEverything(state)
         defer { window.close() }
 
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(board.packages.map(\.smashed), [true, true])
-        let made = try XCTUnwrap(board.packageTexts.first { $0.fromSmash && $0.id.hasPrefix("pb/text/") })
+        #expect(committed)
+        let board = try #require(state.committed.last)
+        #expect(board.packages.map(\.smashed) == [true, true])
+        let made = try #require(board.packageTexts.first { $0.fromSmash && $0.id.hasPrefix("pb/text/") })
         let selected = await settle { self.selectedIDs(state) == [made.id, "pa/text/rd"].sorted() }
-        XCTAssertTrue(selected, "\(selectedIDs(state))")
+        #expect(selected, "\(selectedIDs(state))")
     }
 
-    func testRefdesIsWhatTheTextStores() {
+    @Test func testRefdesIsWhatTheTextStores() {
         func stored(_ text: String) -> HorizontalText {
             HorizontalText(id: "t", text: "R1", position: .zero, size: mm, layer: silk, fromSmash: true,
                            placeholder: HorizontalTextPlaceholder(stored: text, drawn: "R1"))
         }
         for text in ["$RD", "$REFDES", "$REF", "${RD}", "$rd", "Part $RD"] {
-            XCTAssertTrue(HorizontalSmash.isRefdes(stored(text)), text)
+            #expect(HorizontalSmash.isRefdes(stored(text)), Comment(rawValue: text))
         }
         for text in ["$VALUE", "$VAL", "$RDX", "RD", "$project_title"] {
-            XCTAssertFalse(HorizontalSmash.isRefdes(stored(text)), text)
+            #expect(!HorizontalSmash.isRefdes(stored(text)), Comment(rawValue: text))
         }
-        XCTAssertFalse(HorizontalSmash.isRefdes(HorizontalText(id: "t", text: "R1", position: .zero, size: mm, layer: silk)),
-                       "a text typed as R1 is a text")
+        #expect(!HorizontalSmash.isRefdes(HorizontalText(id: "t", text: "R1", position: .zero, size: mm, layer: silk)),
+                "a text typed as R1 is a text")
     }
 }
 #endif

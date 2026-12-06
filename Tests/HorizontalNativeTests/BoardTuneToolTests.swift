@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 #if os(macOS)
 import AppKit
 import SwiftUI
@@ -11,7 +11,7 @@ import SwiftUI
 /// meander laid under ids that don't change, the inspector and the hint say
 /// where it stands, and the canvas arms and ends the tool.
 @MainActor
-final class BoardTuneToolTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardTuneToolTests {
     private let mm = 1_000_000.0
     private let net = "aaaaaaaa-0000-4000-8000-000000000001"
 
@@ -42,62 +42,64 @@ final class BoardTuneToolTests: XCTestCase {
         )
     }
 
-    func testAClickStartsTheTuneAndTheCursorStretchesIt() throws {
+    @Test func testAClickStartsTheTuneAndTheCursorStretchesIt() throws {
         var state = BoardTuneState(board: board())
         let settings = HorizontalMeander.Settings()
-        XCTAssertFalse(state.start(at: p(20, 15), reach: 100_000, target: 34 * mm, settings: settings), "no track there")
-        XCTAssertNotNil(state.refusal)
-        XCTAssertTrue(state.hint.contains("no straight track"), state.hint)
+        let startedOffTrack = state.start(at: p(20, 15), reach: 100_000, target: 34 * mm, settings: settings)
+        #expect(!startedOffTrack, "no track there")
+        #expect(state.refusal != nil)
+        #expect(state.hint.contains("no straight track"), Comment(rawValue: state.hint))
 
-        XCTAssertTrue(state.start(at: HorizontalPoint(x: 6 * mm + 0.4, y: 10 * mm + 20_000), reach: 100_000,
-                                  target: 34 * mm, settings: settings))
-        XCTAssertEqual(state.trackID, "t")
-        XCTAssertEqual(state.anchor, p(6, 10), "on the track, in whole nanometres")
-        XCTAssertFalse(state.result?.hasCells ?? true, "the cursor hasn't moved along it yet")
+        let started = state.start(at: HorizontalPoint(x: 6 * mm + 0.4, y: 10 * mm + 20_000), reach: 100_000,
+                                  target: 34 * mm, settings: settings)
+        #expect(started)
+        #expect(state.trackID == "t")
+        #expect(state.anchor == p(6, 10), "on the track, in whole nanometres")
+        #expect(!(state.result?.hasCells ?? true), "the cursor hasn't moved along it yet")
 
         state.move(to: p(34, 11), target: 34 * mm, settings: settings)
-        let result = try XCTUnwrap(state.result)
-        XCTAssertEqual(result.status, .reached)
-        XCTAssertTrue(result.plan.cells.allSatisfy { $0.side == 1 }, "the cursor's side")
-        XCTAssertTrue(state.hint.contains("click lays it"), state.hint)
+        let result = try #require(state.result)
+        #expect(result.status == .reached)
+        #expect(result.plan.cells.allSatisfy { $0.side == 1 }, "the cursor's side")
+        #expect(state.hint.contains("click lays it"), Comment(rawValue: state.hint))
 
         let inspector = state.inspectorState(target: 34 * mm, source: .reference)
-        XCTAssertEqual(inspector.netName, "CLK")
-        XCTAssertEqual(inspector.netLength ?? 0, 30 * mm, accuracy: 1e-6)
-        XCTAssertEqual(inspector.tunedLength ?? 0, 34 * mm, accuracy: 2)
-        XCTAssertEqual(inspector.cells, result.plan.cells.count)
-        XCTAssertFalse(inspector.isShort)
+        #expect(inspector.netName == "CLK")
+        expectEqual(inspector.netLength ?? 0, 30 * mm, accuracy: 1e-6)
+        expectEqual(inspector.tunedLength ?? 0, 34 * mm, accuracy: 2)
+        #expect(inspector.cells == result.plan.cells.count)
+        #expect(!inspector.isShort)
 
         // The preview is the board with it laid, under ids that stay put.
         let preview = state.preview(of: board())
-        XCTAssertNil(preview.tracks.first { $0.id == "t" })
-        XCTAssertTrue(preview.tracks.allSatisfy { $0.id.hasPrefix(BoardTuneState.previewIDPrefix) })
-        XCTAssertEqual(state.preview(of: board()).tracks, preview.tracks)
-        XCTAssertEqual(HorizontalTrackLength.routedLength(ofNet: net, in: preview.tracks), result.tunedLength, accuracy: 1e-3)
-        let signature = try XCTUnwrap(state.previewSignature)
+        #expect(preview.tracks.first { $0.id == "t" } == nil)
+        #expect(preview.tracks.allSatisfy { $0.id.hasPrefix(BoardTuneState.previewIDPrefix) })
+        #expect(state.preview(of: board()).tracks == preview.tracks)
+        expectEqual(HorizontalTrackLength.routedLength(ofNet: net, in: preview.tracks), result.tunedLength, accuracy: 1e-3)
+        let signature = try #require(state.previewSignature)
         state.move(to: p(30, 11), target: 34 * mm, settings: settings)
-        XCTAssertEqual(state.previewSignature?.hash, signature.hash, "the same cells, the same preview")
+        #expect(state.previewSignature?.hash == signature.hash, "the same cells, the same preview")
         state.move(to: p(34, 9), target: 34 * mm, settings: settings)
-        XCTAssertNotEqual(state.previewSignature?.hash, signature.hash, "the other side is another meander")
+        #expect(state.previewSignature?.hash != signature.hash, "the other side is another meander")
 
         // A target it can't reach in the stretch says how much is missing.
         state.move(to: p(8, 11), target: 34 * mm, settings: settings)
-        guard case .short = state.result?.status else { return XCTFail("\(String(describing: state.result?.status))") }
-        XCTAssertTrue(state.inspectorState(target: 34 * mm, source: .typed).isShort)
+        guard case .short = state.result?.status else { Issue.record("\(String(describing: state.result?.status))"); return }
+        #expect(state.inspectorState(target: 34 * mm, source: .typed).isShort)
 
         state.restart()
-        XCTAssertFalse(state.hasStarted)
-        XCTAssertNil(state.previewSignature)
-        XCTAssertEqual(state.preview(of: board()).tracks.map(\.id), ["t"])
+        #expect(!state.hasStarted)
+        #expect(state.previewSignature == nil)
+        #expect(state.preview(of: board()).tracks.map(\.id) == ["t"])
     }
 
-    func testNoTargetLaysNothing() {
+    @Test func testNoTargetLaysNothing() {
         var state = BoardTuneState(board: board())
         state.start(at: p(6, 10), reach: 100_000, target: nil, settings: HorizontalMeander.Settings())
         state.move(to: p(34, 11), target: nil, settings: HorizontalMeander.Settings())
-        XCTAssertNil(state.result)
-        XCTAssertTrue(state.hint.contains("no target"), state.hint)
-        XCTAssertEqual(state.inspectorState(target: nil, source: .none).targetSource, .none)
+        #expect(state.result == nil)
+        #expect(state.hint.contains("no target"), Comment(rawValue: state.hint))
+        #expect(state.inspectorState(target: nil, source: .none).targetSource == .none)
     }
 
     #if os(macOS)
@@ -131,8 +133,7 @@ final class BoardTuneToolTests: XCTestCase {
 
     /// Design ▸ Tune Track arms the tool on a board canvas: the inspector
     /// takes it, with the window's reference for the target, and Esc ends it.
-    func testTheCanvasArmsAndEndsTheTool() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheCanvasArmsAndEndsTheTool() async throws {
         _ = NSApplication.shared
         let host = Host(board())
         let hosted = NSHostingView(rootView: Pane(host: host)
@@ -146,19 +147,19 @@ final class BoardTuneToolTests: XCTestCase {
         defer { window.close() }
 
         let mounted = await settle { host.actions != nil }
-        XCTAssertTrue(mounted)
-        XCTAssertEqual(host.actions?.canTuneTrack, true)
+        #expect(mounted)
+        #expect(host.actions?.canTuneTrack == true)
         host.actions?.dispatch(.tuneTrack)
         let armed = await settle { host.routeInspector.tune != nil && host.actions?.canCancelInteraction == true }
-        XCTAssertTrue(armed)
-        XCTAssertTrue(host.routeInspector.isRouting, "the host shows the inspector as for a route")
-        XCTAssertEqual(host.routeInspector.tune?.target, 34_000_000)
-        XCTAssertEqual(host.routeInspector.tune?.targetSource, .reference)
+        #expect(armed)
+        #expect(host.routeInspector.isRouting, "the host shows the inspector as for a route")
+        #expect(host.routeInspector.tune?.target == 34_000_000)
+        #expect(host.routeInspector.tune?.targetSource == .reference)
 
         host.actions?.dispatch(.cancelInteraction)
         let ended = await settle { host.routeInspector.tune == nil && host.actions?.canCancelInteraction == false }
-        XCTAssertTrue(ended)
-        XCTAssertFalse(host.routeInspector.isRouting)
+        #expect(ended)
+        #expect(!host.routeInspector.isRouting)
     }
     #endif
 }

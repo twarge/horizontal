@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A plane poured on a board with a notch in it keeps the board edge
@@ -6,7 +7,7 @@ import XCTest
 /// chords, and chords too few cut inside the arc they stand for: the fill
 /// then came nearer the corner than the rules allow, and the clearance
 /// check, which measures to the corner itself, reported it.
-final class BoardPlaneOutlineCornerClearanceTests: XCTestCase {
+@Suite struct BoardPlaneOutlineCornerClearanceTests {
     private let mm = 1_000_000.0
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x * mm, y: y * mm) }
 
@@ -44,16 +45,16 @@ final class BoardPlaneOutlineCornerClearanceTests: XCTestCase {
 
     /// The radius of the round the pour cuts at the corner follows the
     /// plane's minimum width, and with it how the chords fall.
-    func testAFillClearsTheBoardsInsideCornerAtAnyMinimumWidth() throws {
+    @Test func testAFillClearsTheBoardsInsideCornerAtAnyMinimumWidth() throws {
         var gaps = [Double]()
         for width in stride(from: 0.0, through: 1.0, by: 0.05) {
             var poured = board(minWidth: width * mm)
             poured.planes = HorizontalBoardPlaneUpdater.updateAllPlanes(in: poured).planes
-            let fragment = try XCTUnwrap(poured.planes.first?.fragments.first, "the plane pours at \(width) mm")
+            let fragment = try #require(poured.planes.first?.fragments.first, "the plane pours at \(width) mm")
             let findings = HorizontalBoardClearanceCheck.run(board: poured)
-            XCTAssertEqual(findings.map { "\($0.title): \($0.detail)" }, [], "a minimum width of \(width) mm")
+            #expect(findings.map { "\($0.title): \($0.detail)" } == [], "a minimum width of \(width) mm")
 
-            let outer = try XCTUnwrap(fragment.paths.first)
+            let outer = try #require(fragment.paths.first)
             var nearest = Double.infinity
             for index in outer.indices {
                 nearest = min(nearest, HorizontalRouteClearanceProbe.segmentDistance(
@@ -62,7 +63,7 @@ final class BoardPlaneOutlineCornerClearanceTests: XCTestCase {
             gaps.append(nearest)
         }
         // Every width leaves the same gap to within the pour's allowance.
-        let least = try XCTUnwrap(gaps.min()), most = try XCTUnwrap(gaps.max())
-        XCTAssertLessThan(most - least, 10_000, "the gap to the corner, by minimum width: \(gaps)")
+        let least = try #require(gaps.min()), most = try #require(gaps.max())
+        #expect(most - least < 10_000, "the gap to the corner, by minimum width: \(gaps)")
     }
 }

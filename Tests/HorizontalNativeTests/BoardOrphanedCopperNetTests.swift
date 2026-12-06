@@ -1,5 +1,6 @@
 import HorizontalProjectIO
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Copper whose pad goes, or whose pad's pin leaves its net, keeps no net
@@ -8,7 +9,13 @@ import XCTest
 /// drawn on, and the loader read it back as the copper's own, so a deleted
 /// symbol left its routing on the old net. Now, as Horizon writes them, they
 /// carry none, and the loader takes each from the pads its copper reaches.
-final class BoardOrphanedCopperNetTests: XCTestCase {
+@Suite final class BoardOrphanedCopperNetTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private struct Fixture {
         var project: HorizontalProject
         var archive: HorizontalProjectArchive
@@ -16,77 +23,77 @@ final class BoardOrphanedCopperNetTests: XCTestCase {
         var pin: String
     }
 
-    func testRoutingLeftByADeletedPackageHasNoNet() throws {
+    @Test func testRoutingLeftByADeletedPackageHasNoNet() throws {
         let fixture = try makeFixture()
-        let before = try XCTUnwrap(fixture.project.board)
-        let signal = try XCTUnwrap(before.tracks.first?.netID)
-        XCTAssertEqual(before.tracks.count, 2)
-        XCTAssertTrue(before.tracks.allSatisfy { $0.netID == signal })
+        let before = try #require(fixture.project.board)
+        let signal = try #require(before.tracks.first?.netID)
+        #expect(before.tracks.count == 2)
+        #expect(before.tracks.allSatisfy { $0.netID == signal })
 
         // What deleting R1's last symbol on the canvas does to the board.
         let board = try reloaded(fixture, applying: [["op": "remove_placement", "component": "R1"]])
-        XCTAssertEqual(board.packages.map(\.label), ["R3"])
-        XCTAssertEqual(board.tracks.count, 2, "The routing stays on junctions where the pad was")
-        XCTAssertTrue(board.tracks.allSatisfy { $0.netID == nil }, "No pad reaches the routing any more")
-        XCTAssertTrue(board.junctionNetIDs.isEmpty, "No pad reaches a junction")
-        XCTAssertTrue(board.airwires.isEmpty, "Net-less copper joins R3 to nothing")
-        XCTAssertEqual(board.tracks.map(\.netID), HorizontalBoardConnectivity.recompute(board).tracks.map(\.netID),
-                       "The board as read agrees with the editor's own pass")
+        #expect(board.packages.map(\.label) == ["R3"])
+        #expect(board.tracks.count == 2, "The routing stays on junctions where the pad was")
+        #expect(board.tracks.allSatisfy { $0.netID == nil }, "No pad reaches the routing any more")
+        #expect(board.junctionNetIDs.isEmpty, "No pad reaches a junction")
+        #expect(board.airwires.isEmpty, "Net-less copper joins R3 to nothing")
+        #expect(board.tracks.map(\.netID) == HorizontalBoardConnectivity.recompute(board).tracks.map(\.netID),
+                "The board as read agrees with the editor's own pass")
     }
 
-    func testSavingTheBoardStoresNoNetOnItsCopper() throws {
+    @Test func testSavingTheBoardStoresNoNetOnItsCopper() throws {
         let fixture = try makeFixture()
         var (project, archive) = try reloadedProject(fixture, applying: [
             ["op": "remove_placement", "component": "R1"]
         ])
-        let board = try XCTUnwrap(project.board)
-        XCTAssertTrue(try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive))
+        let board = try #require(project.board)
+        #expect(try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive))
         let saved = try boardJSON(in: archive)
-        XCTAssertEqual(saved.dictionaryMap("tracks").count, 2)
-        XCTAssertTrue(saved.dictionaryMap("tracks").values.allSatisfy { $0["net"] == nil },
-                      "A track's stored net goes with its pad")
-        XCTAssertTrue(saved.dictionaryMap("junctions").values.allSatisfy { $0["net"] == nil })
+        #expect(saved.dictionaryMap("tracks").count == 2)
+        #expect(saved.dictionaryMap("tracks").values.allSatisfy { $0["net"] == nil },
+                "A track's stored net goes with its pad")
+        #expect(saved.dictionaryMap("junctions").values.allSatisfy { $0["net"] == nil })
 
         // A track still on a pad stores no net either: the pad's, now
         // another, is what it is read back on.
         (project, archive) = try reloadedProject(fixture, applying: [
             ["op": "connect", "component": "R1", "pin": "\(fixture.gate)/\(fixture.pin)", "net": "OTHER", "create_net": true]
         ])
-        var moved = try XCTUnwrap(project.board)
-        let other = try XCTUnwrap(moved.tracks.first?.netID)
+        var moved = try #require(project.board)
+        let other = try #require(moved.tracks.first?.netID)
         moved.junctions[UUID().uuidString.lowercased()] = HorizontalPoint(x: 40_000_000, y: 40_000_000)
-        XCTAssertTrue(try HorizontalProjectJSONApplicator.apply(board: moved, in: project, to: &archive))
-        XCTAssertTrue(try boardJSON(in: archive).dictionaryMap("tracks").values.allSatisfy { $0["net"] == nil })
+        #expect(try HorizontalProjectJSONApplicator.apply(board: moved, in: project, to: &archive))
+        #expect(try boardJSON(in: archive).dictionaryMap("tracks").values.allSatisfy { $0["net"] == nil })
         var reread = try HorizontalProject.loadSnapshot(of: archive)
         reread.rebaseURLs(onto: project)
-        XCTAssertEqual(Set(try XCTUnwrap(reread.board).tracks.compactMap(\.netID)), [other])
+        #expect(Set(try unwrap(reread.board).tracks.compactMap(\.netID)) == [other])
     }
 
-    func testRoutingOnAPinTakenOffItsNetHasNoNet() throws {
+    @Test func testRoutingOnAPinTakenOffItsNetHasNoNet() throws {
         let fixture = try makeFixture()
         let board = try reloaded(fixture, applying: [
             ["op": "disconnect", "component": "R1", "pin": "\(fixture.gate)/\(fixture.pin)"]
         ])
-        XCTAssertEqual(Set(board.packages.map(\.label)), ["R1", "R3"])
-        XCTAssertTrue(board.tracks.allSatisfy { $0.netID == nil }, "R1's pad is on no net")
-        XCTAssertTrue(board.airwires.isEmpty)
+        #expect(Set(board.packages.map(\.label)) == ["R1", "R3"])
+        #expect(board.tracks.allSatisfy { $0.netID == nil }, "R1's pad is on no net")
+        #expect(board.airwires.isEmpty)
     }
 
-    func testRoutingFollowsItsPinOntoAnotherNet() throws {
+    @Test func testRoutingFollowsItsPinOntoAnotherNet() throws {
         let fixture = try makeFixture()
         let board = try reloaded(fixture, applying: [
             ["op": "connect", "component": "R1", "pin": "\(fixture.gate)/\(fixture.pin)", "net": "OTHER", "create_net": true]
         ])
-        let r1 = try XCTUnwrap(board.packages.first { $0.label == "R1" }?.id)
-        let other = try XCTUnwrap(board.packagePads.first { $0.id.hasPrefix(r1) }?.netID)
-        let signal = try XCTUnwrap(fixture.project.board?.tracks.first?.netID)
-        XCTAssertNotEqual(other, signal)
-        XCTAssertTrue(board.tracks.allSatisfy { $0.netID == other }, "The routing is on the net its pad is on now")
-        XCTAssertFalse(board.junctionNetIDs.values.contains(signal))
+        let r1 = try #require(board.packages.first { $0.label == "R1" }?.id)
+        let other = try #require(board.packagePads.first { $0.id.hasPrefix(r1) }?.netID)
+        let signal = try #require(fixture.project.board?.tracks.first?.netID)
+        #expect(other != signal)
+        #expect(board.tracks.allSatisfy { $0.netID == other }, "The routing is on the net its pad is on now")
+        #expect(!board.junctionNetIDs.values.contains(signal))
     }
 
     private func reloaded(_ fixture: Fixture, applying operations: [JSONDictionary]) throws -> HorizontalBoard {
-        try XCTUnwrap(try reloadedProject(fixture, applying: operations).project.board)
+        try #require(try reloadedProject(fixture, applying: operations).project.board)
     }
 
     /// The project as the app has it after `operations`, read again from
@@ -103,8 +110,8 @@ final class BoardOrphanedCopperNetTests: XCTestCase {
     }
 
     private func boardJSON(in archive: HorizontalProjectArchive) throws -> JSONDictionary {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
     }
 
     /// R1 and R3 with their one pin on SIG, and two tracks from R1's pad: one
@@ -112,7 +119,7 @@ final class BoardOrphanedCopperNetTests: XCTestCase {
     private func makeFixture() throws -> Fixture {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("orphaned-copper-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Test.horizontal")
         try HorizontalProjectArchive.newProject(blankBoard: true).write(to: url)
         let poolURL = url.appendingPathComponent("pool")
@@ -121,7 +128,7 @@ final class BoardOrphanedCopperNetTests: XCTestCase {
         unit.pins = [pin: HorizontalUnitPin(id: pin, primaryName: "1")]
         var entity = HorizontalPoolItemFactory.newEntity(for: unit)
         entity.prefix = "R"
-        let gate = try XCTUnwrap(entity.gates.keys.first)
+        let gate = try #require(entity.gates.keys.first)
         var padstack = HorizontalPoolItemFactory.newPadstack(type: .top)
         let shape = HorizontalPoolItemFactory.newUUID()
         padstack.shapes = [shape: HorizontalPadstackShape(id: shape, form: .rectangle, params: [800_000, 900_000])]
@@ -152,13 +159,13 @@ final class BoardOrphanedCopperNetTests: XCTestCase {
         var reloaded = try HorizontalProject.loadSnapshot(of: seeded)
         reloaded.rebaseURLs(onto: project)
         let board = try boardJSON(in: seeded)
-        XCTAssertEqual(board.dictionaryMap("tracks").count, 2)
-        XCTAssertTrue(board.dictionaryMap("tracks").values.allSatisfy { $0["net"] == nil },
-                      "The fixture's tracks store no net, as Horizon writes them")
-        XCTAssertTrue(board.dictionaryMap("junctions").values.allSatisfy { $0["net"] == nil },
-                      "The fixture's junctions store no net, as Horizon writes them")
-        XCTAssertEqual(Set(try XCTUnwrap(reloaded.board).tracks.compactMap(\.netID)).count, 1,
-                       "The loader puts the routing on the net of the pads it reaches")
+        #expect(board.dictionaryMap("tracks").count == 2)
+        #expect(board.dictionaryMap("tracks").values.allSatisfy { $0["net"] == nil },
+                "The fixture's tracks store no net, as Horizon writes them")
+        #expect(board.dictionaryMap("junctions").values.allSatisfy { $0["net"] == nil },
+                "The fixture's junctions store no net, as Horizon writes them")
+        #expect(Set(try unwrap(reloaded.board).tracks.compactMap(\.netID)).count == 1,
+                "The loader puts the routing on the net of the pads it reaches")
         return Fixture(project: reloaded, archive: seeded, gate: gate, pin: pin)
     }
 }

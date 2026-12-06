@@ -1,4 +1,4 @@
-import XCTest
+import Testing
 import SwiftUI
 @testable import HorizontalNative
 
@@ -11,7 +11,7 @@ import SwiftUI
 /// the glyph height rather than the containing feature and cull hard instead of
 /// fading — our labels are stroked polylines drawn opaque, so a per-label alpha
 /// would compound at stroke overlaps.
-final class BoardLabelZoomCullTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) @MainActor struct BoardLabelZoomCullTests {
     private let mm = 1_000_000.0
 
     private func line(_ x: Double) -> HorizontalMetalLinePrimitive {
@@ -28,7 +28,7 @@ final class BoardLabelZoomCullTests: XCTestCase {
 
     // MARK: - filtered(minimumLabelSize:)
 
-    func testFilterDropsOnlyLabelsBelowThreshold() {
+    @Test func testFilterDropsOnlyLabelsBelowThreshold() {
         var batch = BoardMetalElementBatch()
         batch.appendLine(line(0), owner: ref("big"), labelSize: 2 * mm)
         batch.appendLine(line(1), owner: ref("small"), labelSize: 0.1 * mm)
@@ -38,11 +38,11 @@ final class BoardLabelZoomCullTests: XCTestCase {
 
         // The 0.1mm label goes; the 2mm one stays; the threshold itself is
         // inclusive, so an exactly-threshold label survives.
-        XCTAssertEqual(filtered.lines.count, 2)
-        XCTAssertEqual(filtered.lineOwners.compactMap { $0?.id }, ["big", "exact"])
+        #expect(filtered.lines.count == 2)
+        #expect(filtered.lineOwners.compactMap { $0?.id } == ["big", "exact"])
     }
 
-    func testFilterNeverDropsNonLabelGeometry() {
+    @Test func testFilterNeverDropsNonLabelGeometry() {
         // Copper, holes, outlines etc. are recorded with labelSize 0 and must
         // survive any threshold — the cull is for generated text only.
         var batch = BoardMetalElementBatch()
@@ -51,11 +51,11 @@ final class BoardLabelZoomCullTests: XCTestCase {
 
         let filtered = batch.filtered(minimumLabelSize: 5 * mm)
 
-        XCTAssertEqual(filtered.lines.count, 1)
-        XCTAssertEqual(filtered.lineOwners.first??.id, "copper")
+        #expect(filtered.lines.count == 1)
+        #expect(filtered.lineOwners.first??.id == "copper")
     }
 
-    func testFilterKeepsOwnersAndSizesAligned() {
+    @Test func testFilterKeepsOwnersAndSizesAligned() {
         // concatenateMetalBuckets run-length-encodes selection metadata from
         // lineOwners positionally, so a filter that desynced the parallel
         // arrays would mis-attribute picks to the wrong object.
@@ -70,24 +70,24 @@ final class BoardLabelZoomCullTests: XCTestCase {
 
         let filtered = batch.filtered(minimumLabelSize: 1 * mm)
 
-        XCTAssertEqual(filtered.lines.count, 10)
-        XCTAssertEqual(filtered.lineOwners.count, filtered.lines.count)
-        XCTAssertEqual(filtered.lineLabelSizes.count, filtered.lines.count)
-        XCTAssertEqual(filtered.lineOwners.compactMap { $0?.id }, (0..<10).map { "owner-\($0 * 2)" })
-        XCTAssertTrue(filtered.lineLabelSizes.allSatisfy { $0 == 3 * mm })
+        #expect(filtered.lines.count == 10)
+        #expect(filtered.lineOwners.count == filtered.lines.count)
+        #expect(filtered.lineLabelSizes.count == filtered.lines.count)
+        #expect(filtered.lineOwners.compactMap { $0?.id } == (0..<10).map { "owner-\($0 * 2)" })
+        #expect(filtered.lineLabelSizes.allSatisfy { $0 == 3 * mm })
     }
 
-    func testFilterIsIdentityWhenNothingIsTooSmall() {
+    @Test func testFilterIsIdentityWhenNothingIsTooSmall() {
         var batch = BoardMetalElementBatch()
         batch.appendLine(line(0), owner: ref("a"), labelSize: 4 * mm)
         batch.appendLine(line(1), owner: ref("b"))
 
-        XCTAssertEqual(batch.filtered(minimumLabelSize: 1 * mm).lines.count, 2)
+        #expect(batch.filtered(minimumLabelSize: 1 * mm).lines.count == 2)
         // A zero/absent threshold disables culling entirely.
-        XCTAssertEqual(batch.filtered(minimumLabelSize: 0).lines.count, 2)
+        #expect(batch.filtered(minimumLabelSize: 0).lines.count == 2)
     }
 
-    func testTrianglesAndAnchoredRectsSurviveFiltering() {
+    @Test func testTrianglesAndAnchoredRectsSurviveFiltering() {
         var batch = BoardMetalElementBatch()
         batch.appendLine(line(0), owner: ref("tiny"), labelSize: 0.01 * mm)
         batch.appendAnchoredRect(
@@ -102,9 +102,9 @@ final class BoardLabelZoomCullTests: XCTestCase {
 
         let filtered = batch.filtered(minimumLabelSize: 1 * mm)
 
-        XCTAssertTrue(filtered.lines.isEmpty)
-        XCTAssertEqual(filtered.anchoredRects.count, 1)
-        XCTAssertEqual(filtered.anchoredRectOwners.compactMap { $0?.id }, ["rect"])
+        #expect(filtered.lines.isEmpty)
+        #expect(filtered.anchoredRects.count == 1)
+        #expect(filtered.anchoredRectOwners.compactMap { $0?.id } == ["rect"])
     }
 
     // MARK: - minimumLegibleLabelSize(for:)
@@ -122,17 +122,17 @@ final class BoardLabelZoomCullTests: XCTestCase {
         )
     }
 
-    func testThresholdTracksZoomInverselyAndCullsMoreWhenZoomedOut() {
+    @Test func testThresholdTracksZoomInverselyAndCullsMoreWhenZoomedOut() {
         let zoomedIn = BoardCanvasView.minimumLegibleLabelSize(for: transform(zoom: 8))
         let zoomedOut = BoardCanvasView.minimumLegibleLabelSize(for: transform(zoom: 0.25))
 
         // Zooming out means more world units per point, so the world-space size
         // a label must exceed to stay readable grows — i.e. more labels vanish.
-        XCTAssertGreaterThan(zoomedOut, zoomedIn)
-        XCTAssertGreaterThan(zoomedIn, 0)
+        #expect(zoomedOut > zoomedIn)
+        #expect(zoomedIn > 0)
     }
 
-    func testThresholdMatchesTheConfiguredPointSizeWithinAQuantizationStep() {
+    @Test func testThresholdMatchesTheConfiguredPointSizeWithinAQuantizationStep() {
         let t = transform(zoom: 1)
         let threshold = BoardCanvasView.minimumLegibleLabelSize(for: t)
 
@@ -142,23 +142,23 @@ final class BoardLabelZoomCullTests: XCTestCase {
         // 2^(1/4).
         let onScreenPoints = t.length(threshold)
         let step = pow(2.0, 1.0 / 4.0)
-        XCTAssertLessThanOrEqual(onScreenPoints, 4.0 + 1e-6)
-        XCTAssertGreaterThan(onScreenPoints, 4.0 / step - 1e-6)
+        #expect(onScreenPoints <= 4.0 + 1e-6)
+        #expect(onScreenPoints > 4.0 / step - 1e-6)
     }
 
-    func testThresholdIsStableAcrossSmallZoomChanges() {
+    @Test func testThresholdIsStableAcrossSmallZoomChanges() {
         // The threshold is the concat cache key, so it must NOT change on every
         // frame of a pinch — otherwise live zoom re-concatenates continuously.
         let base = BoardCanvasView.minimumLegibleLabelSize(for: transform(zoom: 1))
         let nudged = BoardCanvasView.minimumLegibleLabelSize(for: transform(zoom: 1.02))
-        XCTAssertEqual(base, nudged)
+        #expect(base == nudged)
 
         // ...but a large change must move it.
         let far = BoardCanvasView.minimumLegibleLabelSize(for: transform(zoom: 16))
-        XCTAssertNotEqual(base, far)
+        #expect(base != far)
     }
 
-    func testThresholdIsMonotonicAcrossAFullZoomSweep() {
+    @Test func testThresholdIsMonotonicAcrossAFullZoomSweep() {
         // Sweep the zoom range CanvasViewport actually allows (0.01x ... 128x,
         // ~14 octaves) densely, so the count below reflects quantization rather
         // than how finely we sampled.
@@ -170,15 +170,15 @@ final class BoardLabelZoomCullTests: XCTestCase {
         for step in 0...Int(octaves * samplesPerOctave) {
             let zoom = 0.01 * pow(2.0, Double(step) / samplesPerOctave)
             let value = BoardCanvasView.minimumLegibleLabelSize(for: transform(zoom: CGFloat(zoom)))
-            XCTAssertLessThanOrEqual(value, previous + 1e-9, "threshold must shrink as zoom grows")
+            #expect(value <= previous + 1e-9, "threshold must shrink as zoom grows")
             previous = value
             distinctValues.insert(value)
         }
 
         // 560 samples must collapse to ~4 distinct thresholds per octave — that
         // ratio is what keeps live zoom from re-concatenating every frame.
-        XCTAssertLessThanOrEqual(Double(distinctValues.count), octaves * 4 + 2)
-        XCTAssertGreaterThan(Double(distinctValues.count), octaves * 4 - 2)
+        #expect(Double(distinctValues.count) <= octaves * 4 + 2)
+        #expect(Double(distinctValues.count) > octaves * 4 - 2)
     }
 
     // MARK: - Deferral until zooming stops
@@ -216,7 +216,7 @@ final class BoardLabelZoomCullTests: XCTestCase {
     /// schedules promptly, which a loaded CI runner does not — this test failed
     /// there for exactly that reason while passing locally.
     @MainActor
-    func testThresholdIsNotAppliedWhileTheTransformKeepsMoving() async {
+    @Test func testThresholdIsNotAppliedWhileTheTransformKeepsMoving() async {
         let debouncer = BoardLabelLODDebouncer(quietPeriod: .seconds(30))
         let applied = AppliedValues()
 
@@ -224,7 +224,7 @@ final class BoardLabelZoomCullTests: XCTestCase {
             debouncer.schedule(value) { applied.values.append($0) }
         }
 
-        XCTAssertTrue(
+        #expect(
             applied.values.isEmpty,
             "applying mid-gesture re-runs the board body and re-concatenates buckets — that was the lag"
         )
@@ -233,7 +233,7 @@ final class BoardLabelZoomCullTests: XCTestCase {
     /// And once it stops, exactly one apply carrying the FINAL value — the
     /// intermediate steps of the sweep never reach @State.
     @MainActor
-    func testOnlyTheFinalValueAppliesOnceTheGestureStops() async {
+    @Test func testOnlyTheFinalValueAppliesOnceTheGestureStops() async {
         let debouncer = BoardLabelLODDebouncer(quietPeriod: .milliseconds(10))
         let applied = AppliedValues()
 
@@ -242,11 +242,11 @@ final class BoardLabelZoomCullTests: XCTestCase {
         }
 
         await waitForApplies(applied, toReach: 1)
-        XCTAssertEqual(applied.values, [4.0])
+        #expect(applied.values == [4.0])
     }
 
     @MainActor
-    func testDebouncerRearmsForLaterZoomChanges() async {
+    @Test func testDebouncerRearmsForLaterZoomChanges() async {
         // The waiter task is reused rather than respawned per frame, so its
         // teardown has to reset cleanly — otherwise the first zoom would be the
         // only one that ever applies and labels would freeze at that LOD.
@@ -255,15 +255,15 @@ final class BoardLabelZoomCullTests: XCTestCase {
 
         debouncer.schedule(1.0) { applied.values.append($0) }
         await waitForApplies(applied, toReach: 1)
-        XCTAssertEqual(applied.values, [1.0])
+        #expect(applied.values == [1.0])
 
         debouncer.schedule(2.0) { applied.values.append($0) }
         await waitForApplies(applied, toReach: 2)
-        XCTAssertEqual(applied.values, [1.0, 2.0])
+        #expect(applied.values == [1.0, 2.0])
     }
 
     @MainActor
-    func testTransientThresholdChangeThatReturnsCollapsesToOneApply() async {
+    @Test func testTransientThresholdChangeThatReturnsCollapsesToOneApply() async {
         // Zoom out past a step and back before settling: the intermediate value
         // must never reach @State.
         //
@@ -278,32 +278,32 @@ final class BoardLabelZoomCullTests: XCTestCase {
         debouncer.schedule(5.0) { applied.values.append($0) }
 
         await waitForApplies(applied, toReach: 1)
-        XCTAssertEqual(applied.values, [5.0], "the excursion to 9 must never land")
+        #expect(applied.values == [5.0], "the excursion to 9 must never land")
     }
 
     /// A canvas with no area (a pane kept mounted while hidden) schedules
     /// nothing, and the first threshold once it has one again lands at once,
     /// not after the quiet period: being shown is no gesture to sit out.
     @MainActor
-    func testTheFirstThresholdAfterTheCanvasHadNoAreaAppliesAtOnce() async {
+    @Test func testTheFirstThresholdAfterTheCanvasHadNoAreaAppliesAtOnce() async {
         let debouncer = BoardLabelLODDebouncer(quietPeriod: .seconds(30))
         let applied = AppliedValues()
 
         debouncer.schedule(1.0) { applied.values.append($0) }
         debouncer.canvasHasNoArea()
         debouncer.schedule(2.0) { applied.values.append($0) }
-        XCTAssertEqual(applied.values, [2.0], "shown again, the threshold for its size applies at once, and the one pending from before goes")
+        #expect(applied.values == [2.0], "shown again, the threshold for its size applies at once, and the one pending from before goes")
 
         debouncer.schedule(3.0) { applied.values.append($0) }
-        XCTAssertEqual(applied.values, [2.0], "after that, zooming waits for the quiet period again")
+        #expect(applied.values == [2.0], "after that, zooming waits for the quiet period again")
     }
 
-    func testDegenerateTransformDisablesCulling() {
+    @Test func testDegenerateTransformDisablesCulling() {
         // An empty/zero-size canvas must not cull everything on the way to a
         // first real layout.
         let degenerate = HorizontalCanvasTransform(bounds: .empty, size: .zero)
         let threshold = BoardCanvasView.minimumLegibleLabelSize(for: degenerate)
-        XCTAssertTrue(threshold.isFinite)
-        XCTAssertGreaterThanOrEqual(threshold, 0)
+        #expect(threshold.isFinite)
+        #expect(threshold >= 0)
     }
 }

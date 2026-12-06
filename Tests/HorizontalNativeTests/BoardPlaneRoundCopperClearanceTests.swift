@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A plane poured round copper with a curved edge keeps the clearance from
@@ -6,7 +7,7 @@ import XCTest
 /// chords that suits a small via strays tens of microns inside a mounting
 /// hole's pad: the fill then came closer than the rules allow, and the
 /// clearance check, which measures a via and a hole as discs, reported it.
-final class BoardPlaneRoundCopperClearanceTests: XCTestCase {
+@Suite struct BoardPlaneRoundCopperClearanceTests {
     private let mm = 1_000_000.0
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x * mm, y: y * mm) }
 
@@ -45,26 +46,26 @@ final class BoardPlaneRoundCopperClearanceTests: XCTestCase {
     /// edge round the copper at the origin no nearer its curve of `radius`
     /// mm than Horizon's 0.1 mm, and no further than 10 µm more.
     private func assertPouredClear(_ board: HorizontalBoard, radius: Double, _ what: String,
-                                   file: StaticString = #filePath, line: UInt = #line) throws {
+                                   sourceLocation: SourceLocation = #_sourceLocation) throws {
         var poured = board
         poured.planes = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes
-        let fragment = try XCTUnwrap(poured.planes.first?.fragments.first, "\(what): the plane pours", file: file, line: line)
+        let fragment = try #require(poured.planes.first?.fragments.first, "\(what): the plane pours", sourceLocation: sourceLocation)
         let findings = HorizontalBoardClearanceCheck.run(board: poured)
-        XCTAssertEqual(findings.map { "\($0.title): \($0.detail)" }, [], what, file: file, line: line)
+        #expect(findings.map { "\($0.title): \($0.detail)" } == [], Comment(rawValue: what), sourceLocation: sourceLocation)
 
         // The hole the copper leaves in the fill, edge by edge.
-        let hole = try XCTUnwrap(fragment.paths.dropFirst().first, "\(what): the fill is cut round it", file: file, line: line)
+        let hole = try #require(fragment.paths.dropFirst().first, "\(what): the fill is cut round it", sourceLocation: sourceLocation)
         var nearest = Double.infinity
         for index in hole.indices {
             nearest = min(nearest, HorizontalRouteClearanceProbe.segmentDistance(
                 .zero, .zero, hole[index], hole[(index + 1) % hole.count]))
         }
         let gap = nearest - radius * mm
-        XCTAssertGreaterThanOrEqual(gap, 100_000, "\(what): clear of the curve", file: file, line: line)
-        XCTAssertLessThan(gap, 110_000, "\(what): and no further than it need be", file: file, line: line)
+        #expect(gap >= 100_000, "\(what): clear of the curve", sourceLocation: sourceLocation)
+        #expect(gap < 110_000, "\(what): and no further than it need be", sourceLocation: sourceLocation)
     }
 
-    func testAFillClearsARoundViaOfAnySize() throws {
+    @Test func testAFillClearsARoundViaOfAnySize() throws {
         for diameter in [0.6, 1, 4, 10, 20] {
             let via = HorizontalMarker(id: "v", position: .zero, size: diameter * mm, holeSize: 300_000, layer: 0,
                                        connectedLayers: [0, -100], netID: "sig")
@@ -72,7 +73,7 @@ final class BoardPlaneRoundCopperClearanceTests: XCTestCase {
         }
     }
 
-    func testAFillClearsAHoleOfAnySize() throws {
+    @Test func testAFillClearsAHoleOfAnySize() throws {
         for diameter in [1.0, 4, 10, 20] {
             try assertPouredClear(board(holes: [HorizontalHole(id: "h", position: .zero, diameter: diameter * mm, plated: false)]),
                                   radius: diameter / 2, "a \(diameter) mm unplated hole")
@@ -84,7 +85,7 @@ final class BoardPlaneRoundCopperClearanceTests: XCTestCase {
 
     /// A circular pad is chords too, as many as its size asks, so the fill
     /// round it is clear of the circle the pad stands for.
-    func testAFillClearsACircularPadOfAnySize() throws {
+    @Test func testAFillClearsACircularPadOfAnySize() throws {
         for diameter in [1.0, 4, 10, 20] {
             let circle = HorizontalPlacementTransform(shift: .zero, angle: 0, mirrored: false).circle(diameter: diameter * mm)
             try assertPouredClear(board(pads: [HorizontalPolygon(id: "pkg/pad/1/shape/a", vertices: circle, layer: 0, netID: "sig")]),
@@ -98,7 +99,7 @@ final class BoardPlaneRoundCopperClearanceTests: XCTestCase {
     }
 
     /// A dot of very wide track is a disc, and its round end is cut as one.
-    func testAFillClearsAWideTracksRoundEnd() throws {
+    @Test func testAFillClearsAWideTracksRoundEnd() throws {
         for width in [0.2, 4, 12] {
             let dot = HorizontalSegment(id: "t", from: .zero, to: .zero, width: width * mm, layer: 0, netID: "sig")
             try assertPouredClear(board(tracks: [dot]), radius: width / 2, "a dot of \(width) mm track")
@@ -107,29 +108,29 @@ final class BoardPlaneRoundCopperClearanceTests: XCTestCase {
 
     /// Enough chords that none strays more than the tolerance from its
     /// curve, and never fewer than asked for.
-    func testChordsFollowTheRadius() {
+    @Test func testChordsFollowTheRadius() {
         for radius in [0.05, 0.3, 1, 5, 25, 200].map({ $0 * mm }) {
             let count = HorizontalArcChords.count(radius: radius, atLeast: 32)
-            XCTAssertGreaterThanOrEqual(count, 32)
-            XCTAssertLessThanOrEqual(radius * (1 - cos(Double.pi / Double(count))), HorizontalArcChords.tolerance + 1e-6)
+            #expect(count >= 32)
+            #expect(radius * (1 - cos(Double.pi / Double(count))) <= HorizontalArcChords.tolerance + 1e-6)
             if count > 32 {
-                XCTAssertGreaterThan(radius * (1 - cos(Double.pi / Double(count - 1))), HorizontalArcChords.tolerance)
+                #expect(radius * (1 - cos(Double.pi / Double(count - 1))) > HorizontalArcChords.tolerance)
             }
         }
         // A 0.6 mm via is cut in the 32 chords it always was.
-        XCTAssertEqual(HorizontalArcChords.count(radius: 300_000, atLeast: 32), 32)
+        #expect(HorizontalArcChords.count(radius: 300_000, atLeast: 32) == 32)
         // A quarter turn takes a quarter of the chords.
-        XCTAssertEqual(HorizontalArcChords.count(radius: 5 * mm, sweep: Double.pi / 2),
-                       Int((Double(HorizontalArcChords.count(radius: 5 * mm)) / 4).rounded(.up)), accuracy: 1)
-        XCTAssertEqual(HorizontalArcChords.count(radius: 0), 1)
+        expectEqual(HorizontalArcChords.count(radius: 5 * mm, sweep: Double.pi / 2),
+                    Int((Double(HorizontalArcChords.count(radius: 5 * mm)) / 4).rounded(.up)), accuracy: 1)
+        #expect(HorizontalArcChords.count(radius: 0) == 1)
         // A circle keeps a corner on each quarter turn, so it is as wide as
         // its diameter.
         for diameter in [0.5, 1.3, 7, 31] {
             let circle = HorizontalPlacementTransform(shift: .zero, angle: 0, mirrored: false).circle(diameter: diameter * mm)
-            XCTAssertEqual(circle.count % 4, 0)
+            #expect(circle.count % 4 == 0)
             let bounds = HorizontalRect(points: circle)
-            XCTAssertEqual(bounds.maxX - bounds.minX, diameter * mm, accuracy: 1)
-            XCTAssertEqual(bounds.maxY - bounds.minY, diameter * mm, accuracy: 1)
+            expectEqual(bounds.maxX - bounds.minX, diameter * mm, accuracy: 1)
+            expectEqual(bounds.maxY - bounds.minY, diameter * mm, accuracy: 1)
         }
     }
 }

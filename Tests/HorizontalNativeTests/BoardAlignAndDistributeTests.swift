@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Edit ▸ Align and Edit ▸ Distribute on the board (`BoardAlignment`): what
 /// each moves the objects by, what stays, and which objects take part.
-final class BoardAlignAndDistributeTests: XCTestCase {
+@Suite struct BoardAlignAndDistributeTests {
     private func box(_ minX: Double, _ minY: Double, _ maxX: Double, _ maxY: Double) -> HorizontalRect {
         HorizontalRect(points: [HorizontalPoint(x: minX, y: minY), HorizontalPoint(x: maxX, y: maxY)])
     }
@@ -16,50 +17,50 @@ final class BoardAlignAndDistributeTests: XCTestCase {
         ]
     }
 
-    func testAlignLeftLinesUpTheLeftEdgesOnTheLeftmost() {
+    @Test func testAlignLeftLinesUpTheLeftEdgesOnTheLeftmost() {
         let offsets = BoardAlignment.offsets(.left, items: three)
-        XCTAssertNil(offsets["a"], "the leftmost is already there")
-        XCTAssertEqual(offsets["b"], HorizontalPoint(x: -30, y: 0))
-        XCTAssertEqual(offsets["c"], HorizontalPoint(x: -100, y: 0))
+        #expect(offsets["a"] == nil, "the leftmost is already there")
+        #expect(offsets["b"] == HorizontalPoint(x: -30, y: 0))
+        #expect(offsets["c"] == HorizontalPoint(x: -100, y: 0))
     }
 
-    func testAlignRightTopAndBottomUseTheOutermostEdges() {
+    @Test func testAlignRightTopAndBottomUseTheOutermostEdges() {
         let right = BoardAlignment.offsets(.right, items: three)
-        XCTAssertEqual(right["a"], HorizontalPoint(x: 94, y: 0))
-        XCTAssertEqual(right["b"], HorizontalPoint(x: 54, y: 0))
-        XCTAssertNil(right["c"])
+        #expect(right["a"] == HorizontalPoint(x: 94, y: 0))
+        #expect(right["b"] == HorizontalPoint(x: 54, y: 0))
+        #expect(right["c"] == nil)
 
         let top = BoardAlignment.offsets(.top, items: three)
-        XCTAssertEqual(top["a"], HorizontalPoint(x: 0, y: 15))
-        XCTAssertNil(top["b"])
-        XCTAssertEqual(top["c"], HorizontalPoint(x: 0, y: 35))
+        #expect(top["a"] == HorizontalPoint(x: 0, y: 15))
+        #expect(top["b"] == nil)
+        #expect(top["c"] == HorizontalPoint(x: 0, y: 35))
 
         let bottom = BoardAlignment.offsets(.bottom, items: three)
-        XCTAssertEqual(bottom["a"], HorizontalPoint(x: 0, y: -20))
-        XCTAssertEqual(bottom["b"], HorizontalPoint(x: 0, y: -25))
-        XCTAssertNil(bottom["c"])
+        #expect(bottom["a"] == HorizontalPoint(x: 0, y: -20))
+        #expect(bottom["b"] == HorizontalPoint(x: 0, y: -25))
+        #expect(bottom["c"] == nil)
     }
 
-    func testCenterAndMiddleLineUpTheCentresOnTheMiddleOfTheWhole() {
+    @Test func testCenterAndMiddleLineUpTheCentresOnTheMiddleOfTheWhole() {
         // The whole spans x 0…104 and y −20…25: centre 52, middle 2.5.
         let center = BoardAlignment.offsets(.center, items: three)
-        XCTAssertEqual(center["a"], HorizontalPoint(x: 47, y: 0))
-        XCTAssertEqual(center["b"], HorizontalPoint(x: 12, y: 0))
-        XCTAssertEqual(center["c"], HorizontalPoint(x: -50, y: 0))
+        #expect(center["a"] == HorizontalPoint(x: 47, y: 0))
+        #expect(center["b"] == HorizontalPoint(x: 12, y: 0))
+        #expect(center["c"] == HorizontalPoint(x: -50, y: 0))
 
         let middle = BoardAlignment.offsets(.middle, items: three)
         // Whole nanometres, as the file stores them: 2.5 − 5 = −2.5 rounds away.
-        XCTAssertEqual(middle["a"], HorizontalPoint(x: 0, y: -3))
-        XCTAssertEqual(middle["b"], HorizontalPoint(x: 0, y: -13))
-        XCTAssertEqual(middle["c"], HorizontalPoint(x: 0, y: 18))
+        #expect(middle["a"] == HorizontalPoint(x: 0, y: -3))
+        #expect(middle["b"] == HorizontalPoint(x: 0, y: -13))
+        #expect(middle["c"] == HorizontalPoint(x: 0, y: 18))
     }
 
-    func testDistributeLeavesEqualGapsAndKeepsTheOutermostTwo() {
+    @Test func testDistributeLeavesEqualGapsAndKeepsTheOutermostTwo() {
         // Span 0…104, boxes 10 + 20 + 4 wide: two gaps of 35.
         let offsets = BoardAlignment.offsets(.distributeHorizontally, items: three)
-        XCTAssertNil(offsets["a"])
-        XCTAssertNil(offsets["c"])
-        XCTAssertEqual(offsets["b"], HorizontalPoint(x: 15, y: 0), "b's left edge goes to 10 + 35")
+        #expect(offsets["a"] == nil)
+        #expect(offsets["c"] == nil)
+        #expect(offsets["b"] == HorizontalPoint(x: 15, y: 0), "b's left edge goes to 10 + 35")
 
         let vertical = BoardAlignment.offsets(.distributeVertically, items: [
             BoardAlignItem(key: "low", bounds: box(0, 0, 1, 10)),
@@ -68,37 +69,37 @@ final class BoardAlignAndDistributeTests: XCTestCase {
             BoardAlignItem(key: "upper", bounds: box(5, 60, 6, 80)),
         ])
         // Span 100, boxes 10 + 10 + 20 + 10: three gaps of 50 / 3.
-        XCTAssertEqual(vertical["mid"], HorizontalPoint(x: 0, y: 7), "to 10 + 16.67")
-        XCTAssertEqual(vertical["upper"], HorizontalPoint(x: 0, y: -7), "from 60 to 36.67 + 16.67")
-        XCTAssertNil(vertical["low"])
-        XCTAssertNil(vertical["high"])
+        #expect(vertical["mid"] == HorizontalPoint(x: 0, y: 7), "to 10 + 16.67")
+        #expect(vertical["upper"] == HorizontalPoint(x: 0, y: -7), "from 60 to 36.67 + 16.67")
+        #expect(vertical["low"] == nil)
+        #expect(vertical["high"] == nil)
     }
 
-    func testAFixedObjectStaysButStillSetsTheEdge() {
+    @Test func testAFixedObjectStaysButStillSetsTheEdge() {
         var items = three
         items[2].isFixed = true
         let offsets = BoardAlignment.offsets(.right, items: items)
-        XCTAssertEqual(offsets["a"], HorizontalPoint(x: 94, y: 0), "the others line up on the fixed one")
-        XCTAssertNil(offsets["c"])
+        #expect(offsets["a"] == HorizontalPoint(x: 94, y: 0), "the others line up on the fixed one")
+        #expect(offsets["c"] == nil)
 
         items[2].bounds = box(-100, 0, -90, 1)
         let left = BoardAlignment.offsets(.left, items: items)
-        XCTAssertNil(left["c"], "a fixed object never moves, even when it isn't the edge")
+        #expect(left["c"] == nil, "a fixed object never moves, even when it isn't the edge")
     }
 
-    func testTooFewObjectsDoNothing() {
-        XCTAssertTrue(BoardAlignment.offsets(.left, items: Array(three.prefix(1))).isEmpty)
-        XCTAssertTrue(BoardAlignment.offsets(.distributeHorizontally, items: Array(three.prefix(2))).isEmpty)
+    @Test func testTooFewObjectsDoNothing() {
+        #expect(BoardAlignment.offsets(.left, items: Array(three.prefix(1))).isEmpty)
+        #expect(BoardAlignment.offsets(.distributeHorizontally, items: Array(three.prefix(2))).isEmpty)
     }
 
-    func testLeftAndRightSwapWhenTheViewIsSeenFromBelow() {
-        XCTAssertEqual(BoardAlignOperation.left.onBoard(viewMirrored: true), .right)
-        XCTAssertEqual(BoardAlignOperation.right.onBoard(viewMirrored: true), .left)
-        XCTAssertEqual(BoardAlignOperation.top.onBoard(viewMirrored: true), .top)
-        XCTAssertEqual(BoardAlignOperation.left.onBoard(viewMirrored: false), .left)
+    @Test func testLeftAndRightSwapWhenTheViewIsSeenFromBelow() {
+        #expect(BoardAlignOperation.left.onBoard(viewMirrored: true) == .right)
+        #expect(BoardAlignOperation.right.onBoard(viewMirrored: true) == .left)
+        #expect(BoardAlignOperation.top.onBoard(viewMirrored: true) == .top)
+        #expect(BoardAlignOperation.left.onBoard(viewMirrored: false) == .left)
     }
 
-    func testOnlyPackagesViasHolesDecalsAndBoardTextsTakePart() throws {
+    @Test func testOnlyPackagesViasHolesDecalsAndBoardTextsTakePart() throws {
         var board = HorizontalGerberExportFixture.board(
             tracks: [HorizontalSegment(id: "track", from: .zero, to: HorizontalPoint(x: 1, y: 0), width: 1, layer: HorizontalGerberExportFixture.top)],
             vias: [HorizontalMarker(id: "via", position: .zero, size: 600_000, holeSize: 300_000, layer: HorizontalGerberExportFixture.top)]
@@ -118,10 +119,10 @@ final class BoardAlignAndDistributeTests: XCTestCase {
             HorizontalSelectableRef(id: "PKG/text/refdes", type: .text),
         ]
         let alignable = BoardAlignment.alignableRefs(refs, in: board)
-        XCTAssertEqual(alignable, [refs[0], refs[2], refs[5]],
-                       "each package once, the via; no track, nothing missing from the board, no package's own text")
+        #expect(alignable == [refs[0], refs[2], refs[5]],
+                "each package once, the via; no track, nothing missing from the board, no package's own text")
 
         let items = BoardAlignment.items(for: refs, in: board) { _ in self.box(0, 0, 1, 1) }
-        XCTAssertEqual(items.map { $0.isFixed }, [false, true, false], "a fixed package is marked to stay")
+        #expect(items.map { $0.isFixed } == [false, true, false], "a fixed package is marked to stay")
     }
 }

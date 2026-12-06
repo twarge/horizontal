@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// `BoardPackageGeometry.index` finds, in one pass for many packages, what a
@@ -6,7 +7,7 @@ import XCTest
 /// each geometry item whose id names the package
 /// (`BoardMovePlanner.geometryID(_:belongsToPackage:)`) and each pad position
 /// under "packageID/".
-final class BoardPackageGeometryTests: XCTestCase {
+@Suite struct BoardPackageGeometryTests {
     private func square(_ id: String) -> HorizontalPolygon {
         HorizontalPolygon(id: id, vertices: [
             HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: 100, y: 0),
@@ -79,47 +80,47 @@ final class BoardPackageGeometryTests: XCTestCase {
     }
 
     private func assertSame(_ found: BoardPackageGeometry?, _ expected: BoardPackageGeometry, _ packageID: String,
-                            file: StaticString = #filePath, line: UInt = #line) {
+                            sourceLocation: SourceLocation = #_sourceLocation) {
         guard let found else {
-            return XCTFail("nothing found for \(packageID)", file: file, line: line)
+            Issue.record("nothing found for \(packageID)", sourceLocation: sourceLocation); return
         }
-        XCTAssertEqual(found.pads, expected.pads, "\(packageID) pads", file: file, line: line)
-        XCTAssertEqual(found.holes, expected.holes, "\(packageID) holes", file: file, line: line)
-        XCTAssertEqual(found.polygons, expected.polygons, "\(packageID) polygons", file: file, line: line)
-        XCTAssertEqual(found.lines, expected.lines, "\(packageID) lines", file: file, line: line)
-        XCTAssertEqual(found.arcs, expected.arcs, "\(packageID) arcs", file: file, line: line)
-        XCTAssertEqual(found.texts, expected.texts, "\(packageID) texts", file: file, line: line)
-        XCTAssertEqual(found.keepouts, expected.keepouts, "\(packageID) keepouts", file: file, line: line)
-        XCTAssertEqual(found.padPositionKeys.sorted(), expected.padPositionKeys, "\(packageID) pad positions", file: file, line: line)
+        #expect(found.pads == expected.pads, "\(packageID) pads", sourceLocation: sourceLocation)
+        #expect(found.holes == expected.holes, "\(packageID) holes", sourceLocation: sourceLocation)
+        #expect(found.polygons == expected.polygons, "\(packageID) polygons", sourceLocation: sourceLocation)
+        #expect(found.lines == expected.lines, "\(packageID) lines", sourceLocation: sourceLocation)
+        #expect(found.arcs == expected.arcs, "\(packageID) arcs", sourceLocation: sourceLocation)
+        #expect(found.texts == expected.texts, "\(packageID) texts", sourceLocation: sourceLocation)
+        #expect(found.keepouts == expected.keepouts, "\(packageID) keepouts", sourceLocation: sourceLocation)
+        #expect(found.padPositionKeys.sorted() == expected.padPositionKeys, "\(packageID) pad positions", sourceLocation: sourceLocation)
     }
 
-    func testTheIndexFindsWhatEachPackagesScanFound() {
+    @Test func testTheIndexFindsWhatEachPackagesScanFound() {
         let board = board()
         let packageIDs: Set<String> = ["pa", "pb", "blk/pc"]
         let index = BoardPackageGeometry.index(of: board, packageIDs: packageIDs)
-        XCTAssertEqual(Set(index.keys), packageIDs)
+        #expect(Set(index.keys) == packageIDs)
         for packageID in packageIDs {
             assertSame(index[packageID], scanned(packageID, in: board), packageID)
             assertSame(BoardPackageGeometry(packageID: packageID.uppercased(), in: board), scanned(packageID, in: board), packageID)
         }
         // The scans' answers, spelt out for pa.
         let pa = index["pa"]
-        XCTAssertEqual(pa?.pads, [0, 2])
-        XCTAssertEqual(pa?.holes, [2])
-        XCTAssertEqual(pa?.texts, [0, 2], "PA/text/val is pa's")
-        XCTAssertEqual(pa?.keepouts, [0])
-        XCTAssertEqual(pa?.padPositionKeys.sorted(), ["pa/1", "pa/2"], "not pab's")
-        XCTAssertEqual(index["blk/pc"]?.padPositionKeys, ["blk/pc/1"])
-        XCTAssertEqual(index["blk/pc"]?.keepouts, [2])
+        #expect(pa?.pads == [0, 2])
+        #expect(pa?.holes == [2])
+        #expect(pa?.texts == [0, 2], "PA/text/val is pa's")
+        #expect(pa?.keepouts == [0])
+        #expect(pa?.padPositionKeys.sorted() == ["pa/1", "pa/2"], "not pab's")
+        #expect(index["blk/pc"]?.padPositionKeys == ["blk/pc/1"])
+        #expect(index["blk/pc"]?.keepouts == [2])
     }
 
-    func testAPackageWithNoGeometryHasAnEmptyEntryAndNoneAreAskedForNothing() {
+    @Test func testAPackageWithNoGeometryHasAnEmptyEntryAndNoneAreAskedForNothing() {
         let board = board()
         let index = BoardPackageGeometry.index(of: board, packageIDs: ["gone", "pa"])
         let gone = index["gone"]
-        XCTAssertNotNil(gone)
-        XCTAssertEqual(gone?.pads, [])
-        XCTAssertEqual(gone?.padPositionKeys, [])
-        XCTAssertTrue(BoardPackageGeometry.index(of: board, packageIDs: []).isEmpty)
+        #expect(gone != nil)
+        #expect(gone?.pads == [])
+        #expect(gone?.padPositionKeys == [])
+        #expect(BoardPackageGeometry.index(of: board, packageIDs: []).isEmpty)
     }
 }

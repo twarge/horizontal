@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// R during a move of a track turns the track's selection outline with it.
@@ -10,7 +10,7 @@ import XCTest
 /// turned board; the outline was still drawn from the board from before the
 /// move, so the copper turned and its box stayed lying as it had.
 @MainActor
-final class BoardTrackMoveTurnOutlineTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardTrackMoveTurnOutlineTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -87,8 +87,7 @@ final class BoardTrackMoveTurnOutlineTests: XCTestCase {
         return ((xs.max() ?? 0) - (xs.min() ?? 0), (ys.max() ?? 0) - (ys.min() ?? 0))
     }
 
-    func testRDuringAMoveTurnsATracksOutlineWithIt() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testRDuringAMoveTurnsATracksOutlineWithIt() async throws {
         _ = NSApplication.shared
         let state = State(board())
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -101,28 +100,28 @@ final class BoardTrackMoveTurnOutlineTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         func key(_ code: UInt16, _ characters: String) throws {
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         // The pointer rests off the track, so the turn is about what moves.
-        let rest = try XCTUnwrap(NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 700, y: 550), modifierFlags: [],
+        let rest = try #require(NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 700, y: 550), modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
         _ = handle(rest)
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         let drawn = await settle { !(self.overlayRenderer(in: hosted)?.residentLineEndpoints(compositeGroup: 0).isEmpty ?? true) }
-        XCTAssertTrue(drawn, "the selection is outlined")
-        let renderer = try XCTUnwrap(overlayRenderer(in: hosted))
+        #expect(drawn, "the selection is outlined")
+        let renderer = try #require(overlayRenderer(in: hosted))
         let atRest = extent(renderer.residentLineEndpoints(compositeGroup: 0))
-        XCTAssertGreaterThan(atRest.width, 9 * mm, "the box lies along the track")
-        XCTAssertLessThan(atRest.height, 2 * mm)
+        #expect(atRest.width > 9 * mm, "the box lies along the track")
+        #expect(atRest.height < 2 * mm)
 
         // Up one step starts the move; R turns what moves a quarter turn.
         try key(126, "\u{f700}")
@@ -133,20 +132,20 @@ final class BoardTrackMoveTurnOutlineTests: XCTestCase {
             return now.height > 9 * self.mm && now.width < 2 * self.mm
         }
         let during = extent(renderer.residentLineEndpoints(compositeGroup: 0))
-        XCTAssertTrue(turned, "the outline stands with the turned track: \(during)")
+        #expect(turned, "the outline stands with the turned track: \(during)")
 
         // And is where the commit then draws it.
         let moving = renderer.residentLineEndpoints(compositeGroup: 0)
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let track = try XCTUnwrap(state.committed.last?.tracks.first)
-        XCTAssertEqual(track.from.x, track.to.x, accuracy: 1, "the track stands on end")
+        #expect(committed)
+        let track = try #require(state.committed.last?.tracks.first)
+        expectEqual(track.from.x, track.to.x, accuracy: 1, "the track stands on end")
         try? await Task.sleep(for: .milliseconds(300))
         let after = renderer.residentLineEndpoints(compositeGroup: 0)
         let was = extent(moving), now = extent(after)
-        XCTAssertEqual(was.width, now.width, accuracy: 100)
-        XCTAssertEqual(was.height, now.height, accuracy: 100)
+        expectEqual(was.width, now.width, accuracy: 100)
+        expectEqual(was.height, now.height, accuracy: 100)
     }
 }
 #endif

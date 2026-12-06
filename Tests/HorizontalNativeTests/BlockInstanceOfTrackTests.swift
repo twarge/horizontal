@@ -1,4 +1,4 @@
-import XCTest
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 #if os(macOS)
@@ -11,14 +11,13 @@ import SwiftUI
 /// they are from one of the instance's parts. The board is
 /// `BlockLayoutFixture`'s: each instance's R1, R2 and R3 in a row 5 mm apart,
 /// pads at ±0.75 mm, I2 20 mm right of I1.
-final class BlockInstanceOfTrackTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BlockInstanceOfTrackTests {
     private var fixture: BlockLayoutFixture!
     private let mm = 1_000_000.0
 
-    override func tearDown() {
+    deinit {
         fixture?.remove()
         fixture = nil
-        super.tearDown()
     }
 
     private func junction(_ number: Int) -> String { "a0000000-0000-4000-8000-00000000000\(number)" }
@@ -48,28 +47,28 @@ final class BlockInstanceOfTrackTests: XCTestCase {
         )
     }
 
-    func testATrackOrViaIsInTheInstanceWhosePadsItsCopperJoins() throws {
+    @Test func testATrackOrViaIsInTheInstanceWhosePadsItsCopperJoins() throws {
         fixture = try BlockLayoutFixture(instances: 2)
         try addCopper()
         let match = try fixture.match()
         for number in 1...3 {
-            XCTAssertEqual(match.instance(ofTrack: track(number))?.name, "I1", "track \(number), on I1's pads")
+            #expect(match.instance(ofTrack: track(number))?.name == "I1", "track \(number), on I1's pads")
         }
-        XCTAssertEqual(match.instance(ofTrack: track(4))?.name, "I1", "the stub's far leg, which touches no pad itself")
-        XCTAssertEqual(match.instance(ofTrack: track(2).uppercased())?.name, "I1", "an id in either case")
-        XCTAssertEqual(match.instance(ofVia: via(1))?.name, "I1")
-        XCTAssertNil(match.instance(ofTrack: track(5)), "a track two instances share is neither's")
-        XCTAssertNil(match.instance(ofTrack: track(6)), "copper on no pad")
-        XCTAssertNil(match.instance(ofVia: via(2)))
-        XCTAssertNil(match.instance(ofTrack: "no such track"))
+        #expect(match.instance(ofTrack: track(4))?.name == "I1", "the stub's far leg, which touches no pad itself")
+        #expect(match.instance(ofTrack: track(2).uppercased())?.name == "I1", "an id in either case")
+        #expect(match.instance(ofVia: via(1))?.name == "I1")
+        #expect(match.instance(ofTrack: track(5)) == nil, "a track two instances share is neither's")
+        #expect(match.instance(ofTrack: track(6)) == nil, "copper on no pad")
+        #expect(match.instance(ofVia: via(2)) == nil)
+        #expect(match.instance(ofTrack: "no such track") == nil)
     }
 
     /// The instance's wiring to a part outside its block is still a track on
     /// the instance's pad, though not copper Copy Layout carries over.
-    func testATrackOnToAPartOfNoBlockIsTheInstances() throws {
+    @Test func testATrackOnToAPartOfNoBlockIsTheInstances() throws {
         fixture = try BlockLayoutFixture(instances: 2)
         let i1 = fixture.instances[0]
-        let connector = try XCTUnwrap(try fixture.apply([
+        let connector = try #require(try fixture.apply([
             ["op": "ensure_component", "refdes": "J1", "part": fixture.partID],
         ]).first?["component"] as? String)
         try fixture.apply([["op": "place_component", "component": connector, "x_mm": 10, "y_mm": 10]])
@@ -78,13 +77,13 @@ final class BlockInstanceOfTrackTests: XCTestCase {
             track(1): (try fixture.padEnd(i1, "R3", 2), ["junc": NSNull(), "pad": "\(package)/\(fixture.padIDs[0])"], 0),
         ])
         let match = try fixture.match()
-        XCTAssertEqual(match.instance(ofTrack: track(1))?.name, "I1")
-        XCTAssertFalse(match.owned(fixture.path(0)).tracks.contains(track(1)), "it reaches a pad outside I1")
+        #expect(match.instance(ofTrack: track(1))?.name == "I1")
+        #expect(!match.owned(fixture.path(0)).tracks.contains(track(1)), "it reaches a pad outside I1")
     }
 
     /// Channel uses Sub as S1: a track from S1's resistor to one of Channel's
     /// own is the Channel instance's, and one on S1's resistor alone is S1's.
-    func testATrackBetweenABlockAndABlockInsideItIsTheOuterInstances() throws {
+    @Test func testATrackBetweenABlockAndABlockInsideItIsTheOuterInstances() throws {
         fixture = try BlockLayoutFixture(instances: 2, nested: true)
         let i1 = fixture.instances[0]
         let inner = try fixture.package(of: fixture.nestedFlat(i1)).id
@@ -99,13 +98,13 @@ final class BlockInstanceOfTrackTests: XCTestCase {
             ]
         )
         let match = try fixture.match()
-        XCTAssertEqual(match.instance(ofTrack: track(1))?.name, "I1")
-        XCTAssertEqual(match.instance(ofTrack: track(2))?.name, "I1/S1")
+        #expect(match.instance(ofTrack: track(1))?.name == "I1")
+        #expect(match.instance(ofTrack: track(2))?.name == "I1/S1")
     }
 
     /// What the inspector and the menus go by: the instances a selection is
     /// in, its tracks and vias counted with its parts.
-    func testASelectionOfTracksNamesTheirInstance() throws {
+    @Test func testASelectionOfTracksNamesTheirInstance() throws {
         fixture = try BlockLayoutFixture(instances: 2)
         try addCopper()
         let match = try fixture.match()
@@ -116,20 +115,20 @@ final class BlockInstanceOfTrackTests: XCTestCase {
         let other = HorizontalSelectableRef(id: try fixture.packageID(fixture.instances[1], "R2"), type: .boardPackage)
 
         let one = Summary.instances(of: [leg, onVia, shared], in: match)
-        XCTAssertEqual(one.map(\.name), ["I1"])
-        XCTAssertEqual(Summary.copperDetails(for: one, in: match).map { "\($0.label): \($0.value)" }, ["Block instance: I1 of Channel"])
+        #expect(one.map(\.name) == ["I1"])
+        #expect(Summary.copperDetails(for: one, in: match).map { "\($0.label): \($0.value)" } == ["Block instance: I1 of Channel"])
 
         let two = Summary.instances(of: [other, leg], in: match)
-        XCTAssertEqual(two.map(\.name), ["I1", "I2"])
-        XCTAssertEqual(Summary.copperDetails(for: two, in: match).map { "\($0.label): \($0.value)" }, ["Block instances: I1, I2 of Channel"])
+        #expect(two.map(\.name) == ["I1", "I2"])
+        #expect(Summary.copperDetails(for: two, in: match).map { "\($0.label): \($0.value)" } == ["Block instances: I1, I2 of Channel"])
 
-        XCTAssertTrue(Summary.instances(of: [shared, HorizontalSelectableRef(id: junction(1), type: .junction)], in: match).isEmpty)
-        XCTAssertTrue(Summary.copperDetails(for: [], in: match).isEmpty)
+        #expect(Summary.instances(of: [shared, HorizontalSelectableRef(id: junction(1), type: .junction)], in: match).isEmpty)
+        #expect(Summary.copperDetails(for: [], in: match).isEmpty)
     }
 
     /// The right-click on a track or via of an instance offers what the
     /// right-click on one of its parts does.
-    func testTheRightClickOnATrackOfAnInstanceOffersCopyLayout() throws {
+    @Test func testTheRightClickOnATrackOfAnInstanceOffersCopyLayout() throws {
         fixture = try BlockLayoutFixture(instances: 2)
         try addCopper()
         let match = try fixture.match()
@@ -140,13 +139,13 @@ final class BlockInstanceOfTrackTests: XCTestCase {
             }
         }
         let offered = ["Select Instance", "Copy Layout to Other Instances"]
-        XCTAssertEqual(titles(HorizontalSelectableRef(id: track(4), type: .track, layer: 0)), offered)
-        XCTAssertEqual(titles(HorizontalSelectableRef(id: via(1), type: .via)), offered)
-        XCTAssertEqual(titles(HorizontalSelectableRef(id: try fixture.packageID(fixture.instances[0], "R1"), type: .boardPackage)), offered)
-        XCTAssertEqual(titles(HorizontalSelectableRef(id: track(1), type: .track, layer: 0), writable: false), ["Select Instance"],
-                       "a locked board copies nothing")
-        XCTAssertEqual(titles(HorizontalSelectableRef(id: track(5), type: .track, layer: 0)), [], "a track two instances share")
-        XCTAssertEqual(titles(HorizontalSelectableRef(id: track(6), type: .track, layer: 0)), [], "copper on no pad")
+        #expect(titles(HorizontalSelectableRef(id: track(4), type: .track, layer: 0)) == offered)
+        #expect(titles(HorizontalSelectableRef(id: via(1), type: .via)) == offered)
+        #expect(titles(HorizontalSelectableRef(id: try fixture.packageID(fixture.instances[0], "R1"), type: .boardPackage)) == offered)
+        #expect(titles(HorizontalSelectableRef(id: track(1), type: .track, layer: 0), writable: false) == ["Select Instance"],
+                "a locked board copies nothing")
+        #expect(titles(HorizontalSelectableRef(id: track(5), type: .track, layer: 0)) == [], "a track two instances share")
+        #expect(titles(HorizontalSelectableRef(id: track(6), type: .track, layer: 0)) == [], "copper on no pad")
     }
 }
 
@@ -156,7 +155,7 @@ final class BlockInstanceOfTrackTests: XCTestCase {
 /// inspector's track group says which instance and has the button, and the
 /// copy lays the track out in the other instance as one undo step.
 @MainActor
-final class BlockInstanceOfTrackCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BlockInstanceOfTrackCanvasTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         @Published var command: HorizontalSelectionPropertyChangeCommand?
@@ -193,10 +192,9 @@ final class BlockInstanceOfTrackCanvasTests: XCTestCase {
     private let mm = 1_000_000.0
     private let trackID = "b0000000-0000-4000-8000-000000000001"
 
-    override func tearDown() {
+    isolated deinit {
         fixture?.remove()
         fixture = nil
-        super.tearDown()
     }
 
     private func settle(_ predicate: () -> Bool) async -> Bool {
@@ -208,12 +206,12 @@ final class BlockInstanceOfTrackCanvasTests: XCTestCase {
     /// The fixture's board with one track, from I1's R1 to `end`, on a
     /// mounted canvas whose Select All takes tracks alone, the track selected.
     private func mount(trackTo end: (BlockLayoutFixture) throws -> JSONDictionary) async throws -> (state: State, window: NSWindow) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         fixture = try BlockLayoutFixture(instances: 2)
         try fixture.addCopper(tracks: [trackID: (try fixture.padEnd(fixture.instances[0], "R1", 2), try end(fixture), 0)])
         var settings = HorizontalSelectionToolSettings()
         settings.boardFilter.only(.tracks)
-        let state = State(try fixture.board, instances: try XCTUnwrap(fixture.project.flattenedBlock).boardInstances, settings: settings)
+        let state = State(try fixture.board, instances: try #require(fixture.project.flattenedBlock).boardInstances, settings: settings)
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Pane(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -224,18 +222,18 @@ final class BlockInstanceOfTrackCanvasTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.details.groups.map(\.type) == [.track] }
-        XCTAssertTrue(selected, "the track alone: \(state.details.groups.map(\.title))")
+        #expect(selected, "the track alone: \(state.details.groups.map(\.title))")
         return (state, window)
     }
 
     /// The tracks between pad 2 of `from` and pad 1 of `to` in instance `index`.
     private func tracks(_ index: Int, _ from: String, _ to: String, in board: HorizontalBoard?) throws -> [HorizontalSegment] {
         let instance = fixture.instances[index]
-        let a = try XCTUnwrap(board?.packages.first { $0.componentID?.lowercased() == fixture.flat(instance, from) }).position
-        let b = try XCTUnwrap(board?.packages.first { $0.componentID?.lowercased() == fixture.flat(instance, to) }).position
+        let a = try #require(board?.packages.first { $0.componentID?.lowercased() == fixture.flat(instance, from) }).position
+        let b = try #require(board?.packages.first { $0.componentID?.lowercased() == fixture.flat(instance, to) }).position
         let ends = [HorizontalPoint(x: a.x + 0.75 * mm, y: a.y), HorizontalPoint(x: b.x - 0.75 * mm, y: b.y)]
         func near(_ p: HorizontalPoint, _ q: HorizontalPoint) -> Bool { abs(p.x - q.x) <= 2 && abs(p.y - q.y) <= 2 }
         return (board?.tracks ?? []).filter {
@@ -243,56 +241,56 @@ final class BlockInstanceOfTrackCanvasTests: XCTestCase {
         }
     }
 
-    func testATrackOnAnInstancesPadsOffersCopyLayoutAndCopiesIt() async throws {
+    @Test(.requiresMetal) func testATrackOnAnInstancesPadsOffersCopyLayoutAndCopiesIt() async throws {
         let (state, window) = try await mount { try $0.padEnd($0.instances[0], "R2", 1) }
         defer { window.close() }
         let offered = await settle { state.actions?.canCopyBlockLayout == true }
-        XCTAssertTrue(offered, "Copy Block Layout to Other Instances, from the track")
-        XCTAssertEqual(state.actions?.canSelectBlockInstance, true)
+        #expect(offered, "Copy Block Layout to Other Instances, from the track")
+        #expect(state.actions?.canSelectBlockInstance == true)
 
-        let group = try XCTUnwrap(state.details.groups.first { $0.type == .track })
-        XCTAssertEqual(group.summary.last.map { "\($0.label): \($0.value)" }, "Block instance: I1 of Channel")
-        XCTAssertEqual(group.actions.map(\.id), [HorizontalBlockInstanceSummary.selectActionID, HorizontalBlockInstanceSummary.copyLayoutActionID])
+        let group = try #require(state.details.groups.first { $0.type == .track })
+        #expect(group.summary.last.map { "\($0.label): \($0.value)" } == "Block instance: I1 of Channel")
+        #expect(group.actions.map(\.id) == [HorizontalBlockInstanceSummary.selectActionID, HorizontalBlockInstanceSummary.copyLayoutActionID])
 
-        XCTAssertEqual(try tracks(1, "R1", "R2", in: state.board).count, 0, "I2 has no track yet")
+        #expect(try tracks(1, "R1", "R2", in: state.board).count == 0, "I2 has no track yet")
         state.actions?.dispatch(.copyBlockLayout)
         let copied = await settle { state.committed.count == 1 }
-        XCTAssertTrue(copied)
-        XCTAssertEqual(try tracks(1, "R1", "R2", in: state.committed.last).count, 1, "I2's R1 joined to its R2 as I1's is")
-        XCTAssertEqual(try tracks(0, "R1", "R2", in: state.committed.last).count, 1, "I1's stays")
+        #expect(copied)
+        #expect(try tracks(1, "R1", "R2", in: state.committed.last).count == 1, "I2's R1 joined to its R2 as I1's is")
+        #expect(try tracks(0, "R1", "R2", in: state.committed.last).count == 1, "I1's stays")
 
         state.undo.undo()
         let undone = await settle { state.committed.count == 2 }
-        XCTAssertTrue(undone)
-        XCTAssertEqual(state.committed.last?.tracks.count, 1, "one undo step takes the copy back")
+        #expect(undone)
+        #expect(state.committed.last?.tracks.count == 1, "one undo step takes the copy back")
     }
 
     /// The track group's own button copies from the tracks' instance.
-    func testTheTrackGroupsButtonCopiesTheLayout() async throws {
+    @Test(.requiresMetal) func testTheTrackGroupsButtonCopiesTheLayout() async throws {
         let (state, window) = try await mount { try $0.padEnd($0.instances[0], "R2", 1) }
         defer { window.close() }
-        let group = try XCTUnwrap(state.details.groups.first { $0.type == .track })
-        let item = try XCTUnwrap(group.items.first)
+        let group = try #require(state.details.groups.first { $0.type == .track })
+        let item = try #require(group.items.first)
         state.command = HorizontalSelectionPropertyChangeCommand(change: HorizontalSelectionPropertyChange(
             ref: item.ref, type: .track, propertyID: HorizontalBlockInstanceSummary.copyLayoutActionID,
             value: .bool(true), applyToAll: true))
         let copied = await settle { state.committed.count == 1 }
-        XCTAssertTrue(copied)
-        XCTAssertEqual(try tracks(1, "R1", "R2", in: state.committed.last).count, 1)
+        #expect(copied)
+        #expect(try tracks(1, "R1", "R2", in: state.committed.last).count == 1)
     }
 
     /// A track from one instance to another is in neither, so there is no
     /// one layout to copy.
-    func testATrackTwoInstancesShareOffersNothing() async throws {
+    @Test(.requiresMetal) func testATrackTwoInstancesShareOffersNothing() async throws {
         let (state, window) = try await mount { try $0.padEnd($0.instances[1], "R1", 1) }
         defer { window.close() }
         let asked = await settle { state.actions?.canCopySelection == true }
-        XCTAssertTrue(asked, "the track is selected")
-        XCTAssertEqual(state.actions?.canCopyBlockLayout, false)
-        XCTAssertEqual(state.actions?.canSelectBlockInstance, false)
-        let group = try XCTUnwrap(state.details.groups.first { $0.type == .track })
-        XCTAssertFalse(group.summary.contains { $0.label.hasPrefix("Block instance") })
-        XCTAssertTrue(group.actions.isEmpty)
+        #expect(asked, "the track is selected")
+        #expect(state.actions?.canCopyBlockLayout == false)
+        #expect(state.actions?.canSelectBlockInstance == false)
+        let group = try #require(state.details.groups.first { $0.type == .track })
+        #expect(!(group.summary.contains { $0.label.hasPrefix("Block instance") }))
+        #expect(group.actions.isEmpty)
     }
 }
 #endif

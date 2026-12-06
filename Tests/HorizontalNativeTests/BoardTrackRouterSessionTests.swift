@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The seam between the board and the router.
@@ -7,7 +8,7 @@ import XCTest
 /// net ids and object ids. Everything here is about that translation being
 /// right, because a net mapped wrongly means the router either ignores copper it
 /// must avoid or avoids copper it is allowed to touch.
-final class BoardTrackRouterSessionTests: XCTestCase {
+@Suite struct BoardTrackRouterSessionTests {
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
     private func square(_ id: String, cx: Double, cy: Double, half: Double,
@@ -45,30 +46,30 @@ final class BoardTrackRouterSessionTests: XCTestCase {
         HorizontalSegment(id: id, from: a, to: b, width: 200_000, layer: 0, netID: net)
     }
 
-    func testAnEmptyBoardRoutesDirectly() {
+    @Test func testAnEmptyBoardRoutesDirectly() {
         let session = HorizontalBoardTrackRouterSession(board: board())
         let result = session.route(
             from: p(0, 0), to: p(10_000_000, 0), layer: 0,
             netID: "n1", width: 200_000, diagonalFirst: true)
 
-        XCTAssertTrue(result.isComplete)
-        XCTAssertNil(session.blockingObjectID(for: result))
+        #expect(result.isComplete)
+        #expect(session.blockingObjectID(for: result) == nil)
     }
 
     /// Net ids must survive the round trip into dense codes, or the router
     /// avoids the wrong copper.
-    func testNetCodesRoundTrip() {
+    @Test func testNetCodesRoundTrip() {
         let session = HorizontalBoardTrackRouterSession(
             board: board(tracks: [track("t1", p(0, 0), p(1_000_000, 0), net: "gnd")]))
 
-        XCTAssertEqual(session.netCode(for: nil), -1, "no net is −1, not a net")
+        #expect(session.netCode(for: nil) == -1, "no net is −1, not a net")
         let code = session.netCode(for: "gnd")
-        XCTAssertGreaterThanOrEqual(code, 0)
-        XCTAssertEqual(session.netCode(for: "gnd"), code, "and it is stable")
+        #expect(code >= 0)
+        #expect(session.netCode(for: "gnd") == code, "and it is stable")
     }
 
     /// A track of another net across the path must be routed around.
-    func testItRoutesAroundForeignCopper() {
+    @Test func testItRoutesAroundForeignCopper() {
         let blocker = track("t1", p(5_000_000, -3_000_000), p(5_000_000, 3_000_000), net: "other")
         let session = HorizontalBoardTrackRouterSession(board: board(tracks: [blocker]))
 
@@ -76,13 +77,13 @@ final class BoardTrackRouterSessionTests: XCTestCase {
             from: p(0, 0), to: p(10_000_000, 0), layer: 0,
             netID: "mine", width: 200_000, diagonalFirst: true)
 
-        XCTAssertTrue(result.isComplete)
-        XCTAssertGreaterThan(result.points.count, 2, "it should have gone around")
+        #expect(result.isComplete)
+        #expect(result.points.count > 2, "it should have gone around")
     }
 
     /// And copper of the SAME net must not be routed around, or a track could
     /// never join the net it belongs to.
-    func testItRoutesStraightThroughItsOwnNet() {
+    @Test func testItRoutesStraightThroughItsOwnNet() {
         let ownCopper = track("t1", p(5_000_000, -3_000_000), p(5_000_000, 3_000_000), net: "mine")
         let session = HorizontalBoardTrackRouterSession(board: board(tracks: [ownCopper]))
 
@@ -90,13 +91,13 @@ final class BoardTrackRouterSessionTests: XCTestCase {
             from: p(0, 0), to: p(10_000_000, 0), layer: 0,
             netID: "mine", width: 200_000, diagonalFirst: true)
 
-        XCTAssertTrue(result.isComplete)
-        XCTAssertEqual(result.points.count, 2, "same-net copper is not an obstacle")
+        #expect(result.isComplete)
+        #expect(result.points.count == 2, "same-net copper is not an obstacle")
     }
 
     /// An unplated hole is not copper and belongs to no net, so it blocks
     /// everything — including a track that would otherwise pass freely.
-    func testAMountingHoleBlocksEveryNet() {
+    @Test func testAMountingHoleBlocksEveryNet() {
         let hole = HorizontalHole(
             id: "h1", position: p(5_000_000, 0), diameter: 3_000_000,
             shape: .round, plated: false, netID: nil)
@@ -106,13 +107,13 @@ final class BoardTrackRouterSessionTests: XCTestCase {
             from: p(0, 0), to: p(10_000_000, 0), layer: 0,
             netID: "mine", width: 200_000, diagonalFirst: true)
 
-        XCTAssertTrue(result.isComplete, "there is open board around it")
-        XCTAssertGreaterThan(result.points.count, 2, "but it cannot go straight through a drill")
+        #expect(result.isComplete, "there is open board around it")
+        #expect(result.points.count > 2, "but it cannot go straight through a drill")
     }
 
     /// When a track blocks the route, the UI needs the board's own id to
     /// highlight it — not the router's internal index.
-    func testABlockingTrackReportsItsBoardID() {
+    @Test func testABlockingTrackReportsItsBoardID() {
         let box = [
             track("wall-n", p(8_000_000, 2_000_000), p(12_000_000, 2_000_000), net: "other"),
             track("wall-s", p(8_000_000, -2_000_000), p(12_000_000, -2_000_000), net: "other"),
@@ -125,15 +126,15 @@ final class BoardTrackRouterSessionTests: XCTestCase {
             from: p(0, 0), to: p(10_000_000, 0), layer: 0,
             netID: "mine", width: 200_000, diagonalFirst: true)
 
-        XCTAssertFalse(result.isComplete)
+        #expect(!result.isComplete)
         let blocker = session.blockingObjectID(for: result)
-        XCTAssertNotNil(blocker, "a blocking track should map back to the board")
-        XCTAssertTrue(box.map(\.id).contains(blocker ?? ""), "got \(blocker ?? "nil")")
+        #expect(blocker != nil, "a blocking track should map back to the board")
+        #expect(box.map(\.id).contains(blocker ?? ""), "got \(blocker ?? "nil")")
     }
 
     /// A pad has no router-owned id, so it must report nil rather than a
     /// fabricated reference.
-    func testANonTrackBlockerReportsNoIDRatherThanAWrongOne() {
+    @Test func testANonTrackBlockerReportsNoIDRatherThanAWrongOne() {
         let pads = [
             square("pkg/pad/n", cx: 10_000_000, cy: 2_000_000, half: 2_000_000, net: "other"),
             square("pkg/pad/s", cx: 10_000_000, cy: -2_000_000, half: 2_000_000, net: "other"),
@@ -146,8 +147,8 @@ final class BoardTrackRouterSessionTests: XCTestCase {
             netID: "mine", width: 200_000, diagonalFirst: true)
 
         if !result.isComplete {
-            XCTAssertNil(session.blockingObjectID(for: result),
-                         "a pad is not a router-owned object; nil beats a wrong id")
+            #expect(session.blockingObjectID(for: result) == nil,
+                    "a pad is not a router-owned object; nil beats a wrong id")
         }
     }
 }

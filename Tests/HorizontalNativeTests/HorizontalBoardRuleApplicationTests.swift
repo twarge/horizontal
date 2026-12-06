@@ -1,13 +1,13 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The board's rules kept applied (`HorizontalBoardRuleApplication`): what
 /// takes its shape from them — a track's width, a via's padstack and size, a
 /// plane's settings — takes it again whenever they or the board change, as
 /// Horizon's Apply gives it, and what has a shape of its own keeps it.
-final class HorizontalBoardRuleApplicationTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct HorizontalBoardRuleApplicationTests {
     private static var all: JSONDictionary {
         ["mode": "all", "net": "00000000-0000-0000-0000-000000000000",
          "net_class": "00000000-0000-0000-0000-000000000000", "net_name_regex": ""]
@@ -30,7 +30,7 @@ final class HorizontalBoardRuleApplicationTests: XCTestCase {
             topMaskExpansion: 100_000, bottomMaskExpansion: 100_000)
     }
 
-    func testViasFromTheRulesTakeTheirRulesShape() throws {
+    @Test func testViasFromTheRulesTakeTheirRulesShape() throws {
         var board = HorizontalGerberExportFixture.board(vias: [
             via("ruled", fromRules: true),
             via("own", fromRules: false),
@@ -39,33 +39,33 @@ final class HorizontalBoardRuleApplicationTests: XCTestCase {
         board.takeRules(Self.viaRules())
 
         let changes = HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil)
-        XCTAssertEqual(changes.vias, ["ruled"])
-        let ruled = try XCTUnwrap(board.vias.first { $0.id == "ruled" })
-        XCTAssertEqual(ruled.padstackID, Self.tented)
-        XCTAssertEqual(ruled.size, 600_000)
-        XCTAssertEqual(ruled.holeSize, 300_000)
-        XCTAssertEqual(ruled.parameterSet, ["via_diameter": 600_000, "hole_diameter": 300_000])
-        XCTAssertNil(ruled.topMaskExpansion, "the tented via opens no mask")
-        XCTAssertNil(ruled.bottomMaskExpansion)
-        XCTAssertEqual(board.viaHoles.first { $0.id == "ruled/hole" }?.diameter, 300_000, "the drill follows")
+        #expect(changes.vias == ["ruled"])
+        let ruled = try #require(board.vias.first { $0.id == "ruled" })
+        #expect(ruled.padstackID == Self.tented)
+        #expect(ruled.size == 600_000)
+        #expect(ruled.holeSize == 300_000)
+        #expect(ruled.parameterSet == ["via_diameter": 600_000, "hole_diameter": 300_000])
+        #expect(ruled.topMaskExpansion == nil, "the tented via opens no mask")
+        #expect(ruled.bottomMaskExpansion == nil)
+        #expect(board.viaHoles.first { $0.id == "ruled/hole" }?.diameter == 300_000, "the drill follows")
 
-        let own = try XCTUnwrap(board.vias.first { $0.id == "own" })
-        XCTAssertEqual(own.size, 450_000, "a via of its own shape keeps it")
-        XCTAssertEqual(own.padstackID, Self.circular)
-        XCTAssertEqual(board.vias.first { $0.id == "netless" }?.size, 450_000, "Horizon leaves a via on no net")
+        let own = try #require(board.vias.first { $0.id == "own" })
+        #expect(own.size == 450_000, "a via of its own shape keeps it")
+        #expect(own.padstackID == Self.circular)
+        #expect(board.vias.first { $0.id == "netless" }?.size == 450_000, "Horizon leaves a via on no net")
 
-        XCTAssertTrue(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty, "applied, they change nothing")
+        #expect(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty, "applied, they change nothing")
     }
 
-    func testAViaRuleNamingNoPadstackThePoolHasChangesNothing() {
+    @Test func testAViaRuleNamingNoPadstackThePoolHasChangesNothing() {
         var board = HorizontalGerberExportFixture.board(vias: [via("ruled", fromRules: true)])
         // As a padstack id being typed into the rules is, until it is whole.
         board.takeRules(Self.viaRules(padstack: "3c4a52fe"))
-        XCTAssertTrue(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty)
-        XCTAssertEqual(board.vias.first?.size, 450_000)
+        #expect(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty)
+        #expect(board.vias.first?.size == 450_000)
     }
 
-    func testAViaFromADefinitionTakesItsShapeAndSpan() throws {
+    @Test func testAViaFromADefinitionTakesItsShapeAndSpan() throws {
         var board = HorizontalGerberExportFixture.board(vias: [via("defined", fromRules: false, definition: "d1")])
         board.takeRules(["via_definitions": ["via_definitions": ["d1": [
             "name": "Blind", "padstack": Self.circular,
@@ -73,24 +73,24 @@ final class HorizontalBoardRuleApplicationTests: XCTestCase {
             "span": ["start": 0, "end": -1] as JSONDictionary
         ] as JSONDictionary] as JSONDictionary] as JSONDictionary])
 
-        XCTAssertEqual(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).vias, ["defined"])
-        let defined = try XCTUnwrap(board.vias.first)
-        XCTAssertEqual(defined.size, 700_000)
-        XCTAssertEqual(defined.holeSize, 350_000)
-        XCTAssertEqual(defined.connectedLayers, [0, -1], "the definition's span")
-        XCTAssertNotNil(defined.topMaskExpansion, "the circular via opens the mask")
+        #expect(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).vias == ["defined"])
+        let defined = try #require(board.vias.first)
+        #expect(defined.size == 700_000)
+        #expect(defined.holeSize == 350_000)
+        #expect(defined.connectedLayers == [0, -1], "the definition's span")
+        #expect(defined.topMaskExpansion != nil, "the circular via opens the mask")
 
         // The span goes into the file as Via::serialize writes it, and a
         // through one comes out of it.
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(defined, existing: ["junction": "j"])
-        XCTAssertEqual(entry["span"] as? JSONDictionary as NSDictionary?, ["start": 0, "end": -1] as NSDictionary)
+        #expect((entry["span"] as? JSONDictionary as NSDictionary?) == ["start": 0, "end": -1] as NSDictionary)
         var through = defined
         through.span = .through
-        XCTAssertNil(HorizontalProjectJSONApplicator.viaJSONEntry(through, existing: ["span": ["start": 0, "end": -1]])["span"])
-        XCTAssertTrue(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty)
+        #expect(HorizontalProjectJSONApplicator.viaJSONEntry(through, existing: ["span": ["start": 0, "end": -1]])["span"] == nil)
+        #expect(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty)
     }
 
-    func testPlanesFromTheRulesTakeTheirSettings() throws {
+    @Test func testPlanesFromTheRulesTakeTheirSettings() throws {
         func plane(_ id: String, fromRules: Bool) -> HorizontalPlane {
             var plane = HorizontalPlane(
                 id: id, netID: "gnd", polygonID: "poly-\(id)", layer: HorizontalBoardLayers.topCopper, priority: 0,
@@ -105,18 +105,18 @@ final class HorizontalBoardRuleApplicationTests: XCTestCase {
             "settings": ["min_width": 300_000, "fill_style": "hatch", "keep_orphans": true] as JSONDictionary
         ] as JSONDictionary] as JSONDictionary])
 
-        XCTAssertEqual(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).planes, ["ruled"])
-        let ruled = try XCTUnwrap(board.planes.first { $0.id == "ruled" })
-        XCTAssertEqual(ruled.settings.minWidth, 300_000)
-        XCTAssertEqual(ruled.settings.fillStyle, .hatch)
-        XCTAssertEqual(ruled.minWidth, 300_000, "the mirrored fields follow")
-        XCTAssertEqual(ruled.fillStyle, "hatch")
-        XCTAssertTrue(ruled.keepOrphans)
-        XCTAssertEqual(board.planes.first { $0.id == "own" }?.settings.minWidth, 200_000)
-        XCTAssertTrue(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty)
+        #expect(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).planes == ["ruled"])
+        let ruled = try #require(board.planes.first { $0.id == "ruled" })
+        #expect(ruled.settings.minWidth == 300_000)
+        #expect(ruled.settings.fillStyle == .hatch)
+        #expect(ruled.minWidth == 300_000, "the mirrored fields follow")
+        #expect(ruled.fillStyle == "hatch")
+        #expect(ruled.keepOrphans)
+        #expect(board.planes.first { $0.id == "own" }?.settings.minWidth == 200_000)
+        #expect(HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil).isEmpty)
     }
 
-    func testTracksAreAppliedWithTheRest() {
+    @Test func testTracksAreAppliedWithTheRest() {
         var track = HorizontalSegment(
             id: "t", from: .zero, to: HorizontalPoint(x: 1_000_000, y: 0), width: 300_000,
             layer: HorizontalBoardLayers.topCopper, netID: "gnd")
@@ -126,24 +126,24 @@ final class HorizontalBoardRuleApplicationTests: XCTestCase {
         rules.merge(Self.viaRules()) { _, new in new }
         board.takeRules(rules)
         let changes = HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil)
-        XCTAssertEqual(changes.tracks, ["t"])
-        XCTAssertEqual(changes.vias, ["ruled"])
-        XCTAssertEqual(changes.summary, "1 track and 1 via")
-        XCTAssertEqual(board.tracks.first?.width, 250_000)
+        #expect(changes.tracks == ["t"])
+        #expect(changes.vias == ["ruled"])
+        #expect(changes.summary == "1 track and 1 via")
+        #expect(board.tracks.first?.width == 250_000)
     }
 
-    func testTheSummarySaysWhatChanged() {
-        XCTAssertNil(HorizontalBoardRuleApplication.Changes().summary)
+    @Test func testTheSummarySaysWhatChanged() {
+        #expect(HorizontalBoardRuleApplication.Changes().summary == nil)
         let changes = HorizontalBoardRuleApplication.Changes(tracks: ["a", "b"], vias: ["c"], planes: ["d", "e"])
-        XCTAssertEqual(changes.summary, "2 tracks, 1 via and 2 planes")
-        XCTAssertEqual(HorizontalBoardRuleApplication.Changes(planes: ["d"]).summary, "1 plane")
+        #expect(changes.summary == "2 tracks, 1 via and 2 planes")
+        #expect(HorizontalBoardRuleApplication.Changes(planes: ["d"]).summary == "1 plane")
     }
 
-    func testAChangeToTheParametersIsOneTheBoardReloadsFor() {
+    @Test func testAChangeToTheParametersIsOneTheBoardReloadsFor() {
         let before: JSONDictionary = ["parameters": ["solder_mask_expansion": 100_000] as JSONDictionary]
         let after: JSONDictionary = ["parameters": ["solder_mask_expansion": 50_000] as JSONDictionary]
-        XCTAssertTrue(HorizontalBoardRuleApplication.parametersChange(from: before, to: after))
-        XCTAssertFalse(HorizontalBoardRuleApplication.parametersChange(from: before, to: before.merging(Self.viaRules()) { _, new in new }))
+        #expect(HorizontalBoardRuleApplication.parametersChange(from: before, to: after))
+        #expect(!HorizontalBoardRuleApplication.parametersChange(from: before, to: before.merging(Self.viaRules()) { _, new in new }))
     }
 }
 
@@ -155,7 +155,7 @@ import SwiftUI
 /// at once, and an edit the rules shape — a track moved to another layer —
 /// takes what they give it there.
 @MainActor
-final class BoardRuleSourceInspectorTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardRuleSourceInspectorTests {
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var committed: [HorizontalBoard] = []
@@ -194,7 +194,7 @@ final class BoardRuleSourceInspectorTests: XCTestCase {
     }
 
     private func mount(_ board: HorizontalBoard) async throws -> (State, NSWindow) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         let state = State(board)
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -206,7 +206,7 @@ final class BoardRuleSourceInspectorTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         return (state, window)
     }
 
@@ -222,7 +222,7 @@ final class BoardRuleSourceInspectorTests: XCTestCase {
         return state.committed.count > before ? state.committed.last : nil
     }
 
-    func testShapeFromRulesGivesTheViaItsRulesShape() async throws {
+    @Test(.requiresMetal) func testShapeFromRulesGivesTheViaItsRulesShape() async throws {
         var via = HorizontalMarker(
             id: "v", position: HorizontalPoint(x: 1_000_000, y: 1_000_000), size: 450_000, holeSize: 200_000, layer: nil,
             connectedLayers: [0, -1, -2, -100], netID: "gnd", netSetID: "gnd",
@@ -239,15 +239,15 @@ final class BoardRuleSourceInspectorTests: XCTestCase {
         defer { window.close() }
 
         let committed = await send(state, ref: HorizontalSelectableRef(id: "v", type: .via), "viaSource", .choice("rules"))
-        let ruled = try XCTUnwrap(committed?.vias.first)
-        XCTAssertTrue(ruled.fromRules)
-        XCTAssertEqual(ruled.padstackID, HorizontalProjectArchive.horizonPoolTentedCircularVia)
-        XCTAssertEqual(ruled.size, 600_000, "the rule's diameter")
-        XCTAssertEqual(ruled.holeSize, 300_000)
-        XCTAssertEqual(committed?.viaHoles.first { $0.id == "v/hole" }?.diameter, 300_000)
+        let ruled = try #require(committed?.vias.first)
+        #expect(ruled.fromRules)
+        #expect(ruled.padstackID == HorizontalProjectArchive.horizonPoolTentedCircularVia)
+        #expect(ruled.size == 600_000, "the rule's diameter")
+        #expect(ruled.holeSize == 300_000)
+        #expect(committed?.viaHoles.first { $0.id == "v/hole" }?.diameter == 300_000)
     }
 
-    func testSettingsFromRulesGivesThePlaneTheRulesAndASettingMakesItCustom() async throws {
+    @Test(.requiresMetal) func testSettingsFromRulesGivesThePlaneTheRulesAndASettingMakesItCustom() async throws {
         let polygon = HorizontalPolygon(
             id: "poly", vertices: [.zero, HorizontalPoint(x: 5_000_000, y: 0), HorizontalPoint(x: 5_000_000, y: 5_000_000)],
             layer: HorizontalBoardLayers.topCopper)
@@ -266,18 +266,18 @@ final class BoardRuleSourceInspectorTests: XCTestCase {
 
         let ref = HorizontalSelectableRef(id: "plane", type: .plane, layer: HorizontalBoardLayers.topCopper)
         let ruledBoard = await send(state, ref: ref, "fromRules", .choice("rules"))
-        let ruled = try XCTUnwrap(ruledBoard?.planes.first)
-        XCTAssertTrue(ruled.fromRules)
-        XCTAssertEqual(ruled.settings.minWidth, 300_000, "the rule's settings at once")
-        XCTAssertEqual(ruled.settings.fillStyle, .hatch)
+        let ruled = try #require(ruledBoard?.planes.first)
+        #expect(ruled.fromRules)
+        #expect(ruled.settings.minWidth == 300_000, "the rule's settings at once")
+        #expect(ruled.settings.fillStyle == .hatch)
 
         let ownBoard = await send(state, ref: ref, "minWidth", .length(250_000))
-        let own = try XCTUnwrap(ownBoard?.planes.first)
-        XCTAssertFalse(own.fromRules, "a setting given the plane is its own")
-        XCTAssertEqual(own.settings.minWidth, 250_000)
+        let own = try #require(ownBoard?.planes.first)
+        #expect(!own.fromRules, "a setting given the plane is its own")
+        #expect(own.settings.minWidth == 250_000)
     }
 
-    func testATrackMovedToAnotherLayerTakesTheWidthTheRulesGiveItThere() async throws {
+    @Test(.requiresMetal) func testATrackMovedToAnotherLayerTakesTheWidthTheRulesGiveItThere() async throws {
         var track = HorizontalSegment(
             id: "t", from: .zero, to: HorizontalPoint(x: 5_000_000, y: 0), width: 250_000,
             layer: HorizontalBoardLayers.topCopper, netID: "gnd")
@@ -300,9 +300,9 @@ final class BoardRuleSourceInspectorTests: XCTestCase {
 
         let moved = await send(state, ref: HorizontalSelectableRef(id: "t", type: .track), "layer",
                                .layer(HorizontalBoardLayers.bottomCopper))
-        let bottom = try XCTUnwrap(moved?.tracks.first)
-        XCTAssertEqual(bottom.layer, HorizontalBoardLayers.bottomCopper)
-        XCTAssertEqual(bottom.width, 400_000, "the bottom copper's width from the rules")
+        let bottom = try #require(moved?.tracks.first)
+        #expect(bottom.layer == HorizontalBoardLayers.bottomCopper)
+        #expect(bottom.width == 400_000, "the bottom copper's width from the rules")
     }
 }
 #endif

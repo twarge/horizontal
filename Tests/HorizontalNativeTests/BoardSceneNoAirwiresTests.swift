@@ -1,13 +1,13 @@
 import Foundation
 import RealityKit
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The 3D view draws the board as built, not its unrouted connections: a
 /// board's airwires and connection lines add nothing to its scene, even with
 /// the Connections switch on.
 @MainActor
-final class BoardSceneNoAirwiresTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSceneNoAirwiresTests {
     private let mm = 1_000_000.0
 
     private func board(withConnections: Bool) -> HorizontalBoard {
@@ -48,10 +48,10 @@ final class BoardSceneNoAirwiresTests: XCTestCase {
         return models(in: scene.root)
     }
 
-    func testAirwiresAndConnectionLinesAddNothingToTheScene() async {
+    @Test func testAirwiresAndConnectionLinesAddNothingToTheScene() async {
         let plain = await nodeCount(of: board(withConnections: false))
         let connected = await nodeCount(of: board(withConnections: true))
-        XCTAssertGreaterThan(plain, 0, "the board itself is drawn")
-        XCTAssertEqual(connected, plain, "no dash is drawn for an airwire or a connection line")
+        #expect(plain > 0, "the board itself is drawn")
+        #expect(connected == plain, "no dash is drawn for an airwire or a connection line")
     }
 }

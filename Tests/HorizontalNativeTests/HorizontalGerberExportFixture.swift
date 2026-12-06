@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A four-layer board with no pool behind it, driven through the real Gerber
@@ -77,7 +78,7 @@ enum HorizontalGerberExportFixture {
     /// returns each layer file's contents keyed by the layer id it was written
     /// for (recovered from the `G04 Horizontal <layer name>*` header). Layers
     /// with nothing on them are not written and so have no entry.
-    static func exportGerbers(board: HorizontalBoard, file: StaticString = #filePath, line: UInt = #line) throws -> [Int: String] {
+    static func exportGerbers(board: HorizontalBoard, sourceLocation: SourceLocation = #_sourceLocation) throws -> [Int: String] {
         let project = project(board: board)
         var settings = HorizontalExportSettings(project: project).gerber
         settings.prefix = "fixture"
@@ -96,12 +97,12 @@ enum HorizontalGerberExportFixture {
             let text = try String(contentsOf: url, encoding: .utf8)
             guard let header = text.split(separator: "\n").first,
                   header.hasPrefix("G04 Horizontal "), header.hasSuffix("*") else {
-                XCTFail("Unexpected Gerber header in \(url.lastPathComponent)", file: file, line: line)
+                Issue.record("Unexpected Gerber header in \(url.lastPathComponent)", sourceLocation: sourceLocation)
                 continue
             }
             let name = String(header.dropFirst("G04 Horizontal ".count).dropLast())
             guard let layer = namesToLayers[name] else {
-                XCTFail("Gerber file \(url.lastPathComponent) names unknown layer \(name)", file: file, line: line)
+                Issue.record("Gerber file \(url.lastPathComponent) names unknown layer \(name)", sourceLocation: sourceLocation)
                 continue
             }
             contents[layer] = text

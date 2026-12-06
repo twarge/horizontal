@@ -1,22 +1,29 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
 /// Deleting a wire takes a pin off its net when it was the last wire ending
 /// on it, as Horizon's `Schematic::delete_net_line` does.
-final class SchematicWireDeleteTests: XCTestCase {
+@Suite final class SchematicWireDeleteTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     /// One symbol whose pin `a` is wired to a junction on net "net", with a
     /// second wire to another junction when `wires` is 2.
     private func project(wires: Int) throws -> (project: HorizontalProject, archive: HorizontalProjectArchive) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("wire-delete-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Test.horizontal")
         var archive = HorizontalProjectArchive.newProject()
         func put(_ path: String, _ json: JSONDictionary) throws {
             try archive.replaceRegularFileData(relativePath: path, with: JSONSerialization.data(withJSONObject: json))
         }
-        var schematic = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(archive.regularFileData(relativePath: "top_schematic.json"))) as? JSONDictionary)
-        let sheetID = try XCTUnwrap(schematic.dictionaryMap("sheets").keys.first)
+        var schematic = try #require(JSONSerialization.jsonObject(with: unwrap(archive.regularFileData(relativePath: "top_schematic.json"))) as? JSONDictionary)
+        let sheetID = try #require(schematic.dictionaryMap("sheets").keys.first)
         var netLines: JSONDictionary = ["wire": ["from": ["pin": "symbol/a"], "to": ["junc": "left"]]]
         if wires == 2 {
             netLines["other"] = ["from": ["pin": "symbol/a"], "to": ["junc": "down"]]
@@ -30,7 +37,7 @@ final class SchematicWireDeleteTests: XCTestCase {
             "net_lines": netLines,
         ]]
         try put("top_schematic.json", schematic)
-        var block = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
+        var block = try #require(JSONSerialization.jsonObject(with: unwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
         block["nets"] = ["net": ["name": "SIGNAL"]]
         block["components"] = ["component": ["refdes": "R1", "value": "", "connections": ["gate/a": ["net": "net"]]]]
         try put("top_block.json", block)
@@ -48,51 +55,51 @@ final class SchematicWireDeleteTests: XCTestCase {
     }
 
     private func blockConnections(_ archive: HorizontalProjectArchive) throws -> JSONDictionary {
-        let block = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
+        let block = try #require(JSONSerialization.jsonObject(with: unwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
         return block.dictionaryMap("components")["component"]?.dictionaryMap("connections") ?? [:]
     }
 
-    func testDeletingThePinsOnlyWireLeavesItUnconnectedAndSavesThat() throws {
+    @Test func testDeletingThePinsOnlyWireLeavesItUnconnectedAndSavesThat() throws {
         let fixture = try project(wires: 1)
         let project = fixture.project
         var archive = fixture.archive
-        var sheet = try XCTUnwrap(project.schematic?.sheets.first)
-        XCTAssertTrue(connectorIDs(sheet).isEmpty, "a connected pin draws no connector mark")
+        var sheet = try #require(project.schematic?.sheets.first)
+        #expect(connectorIDs(sheet).isEmpty, "a connected pin draws no connector mark")
 
         let before = sheet.netLines
         sheet.netLines.removeAll { $0.id.lowercased() == "wire" }
         sheet.disconnectPinsLeftWithoutWires(netLinesBefore: before)
 
-        XCTAssertNil(sheet.componentInfo["component"]?.connections["gate/a"])
-        XCTAssertEqual(sheet.removedConnections, ["component": ["gate/a"]])
-        XCTAssertEqual(connectorIDs(sheet).count, 4, "the open box of an unconnected pin")
-        XCTAssertNil(sheet.symbolPins.first { $0.id.lowercased() == "symbol/pin/a" }?.netID)
-        XCTAssertFalse(HorizontalSchematicWarnings.evaluate(sheet).flatMap(\.messages).contains { $0.hasPrefix("Pin connected to net") })
+        #expect(sheet.componentInfo["component"]?.connections["gate/a"] == nil)
+        #expect(sheet.removedConnections == ["component": ["gate/a"]])
+        #expect(connectorIDs(sheet).count == 4, "the open box of an unconnected pin")
+        #expect(sheet.symbolPins.first { $0.id.lowercased() == "symbol/pin/a" }?.netID == nil)
+        #expect(!(HorizontalSchematicWarnings.evaluate(sheet).flatMap(\.messages).contains { $0.hasPrefix("Pin connected to net") }))
 
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: project.schematic!.url, in: project, to: &archive)
-        XCTAssertNil(try blockConnections(archive)["gate/a"])
-        let reloaded = try XCTUnwrap(HorizontalProject.loadSnapshot(of: archive).schematic?.sheets.first)
-        XCTAssertEqual(connectorIDs(reloaded).count, 4)
+        #expect(try blockConnections(archive)["gate/a"] == nil)
+        let reloaded = try #require(HorizontalProject.loadSnapshot(of: archive).schematic?.sheets.first)
+        #expect(connectorIDs(reloaded).count == 4)
     }
 
-    func testAPinWithAnotherWireStaysOnItsNet() throws {
+    @Test func testAPinWithAnotherWireStaysOnItsNet() throws {
         let (project, archive) = try project(wires: 2)
-        var sheet = try XCTUnwrap(project.schematic?.sheets.first)
+        var sheet = try #require(project.schematic?.sheets.first)
         let before = sheet.netLines
         sheet.netLines.removeAll { $0.id.lowercased() == "wire" }
         sheet.disconnectPinsLeftWithoutWires(netLinesBefore: before)
 
-        XCTAssertEqual(sheet.componentInfo["component"]?.connections["gate/a"]?.netID, "net")
-        XCTAssertTrue(sheet.removedConnections.isEmpty)
-        XCTAssertTrue(connectorIDs(sheet).isEmpty)
+        #expect(sheet.componentInfo["component"]?.connections["gate/a"]?.netID == "net")
+        #expect(sheet.removedConnections.isEmpty)
+        #expect(connectorIDs(sheet).isEmpty)
         var saved = archive
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: project.schematic!.url, in: project, to: &saved)
-        XCTAssertEqual(try blockConnections(saved)["gate/a"].flatMap { ($0 as? JSONDictionary)?.string("net") }, "net")
+        #expect(try blockConnections(saved)["gate/a"].flatMap { ($0 as? JSONDictionary)?.string("net") } == "net")
     }
 
-    func testAPinConnectedAgainBeforeSavingKeepsItsConnection() throws {
+    @Test func testAPinConnectedAgainBeforeSavingKeepsItsConnection() throws {
         var (project, archive) = try project(wires: 1)
-        var sheet = try XCTUnwrap(project.schematic?.sheets.first)
+        var sheet = try #require(project.schematic?.sheets.first)
         let before = sheet.netLines
         sheet.netLines.removeAll { $0.id.lowercased() == "wire" }
         sheet.disconnectPinsLeftWithoutWires(netLinesBefore: before)
@@ -101,8 +108,8 @@ final class SchematicWireDeleteTests: XCTestCase {
         sheet.componentInfo["component"]?.connections["gate/a"] = .connected("net")
 
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: project.schematic!.url, in: project, to: &archive)
-        XCTAssertEqual(try blockConnections(archive)["gate/a"].flatMap { ($0 as? JSONDictionary)?.string("net") }, "net")
+        #expect(try blockConnections(archive)["gate/a"].flatMap { ($0 as? JSONDictionary)?.string("net") } == "net")
         project = try HorizontalProject.loadSnapshot(of: archive)
-        XCTAssertTrue(connectorIDs(try XCTUnwrap(project.schematic?.sheets.first)).isEmpty)
+        #expect(connectorIDs(try unwrap(project.schematic?.sheets.first)).isEmpty)
     }
 }

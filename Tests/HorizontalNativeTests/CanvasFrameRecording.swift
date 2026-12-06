@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import MetalKit
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Reads what a mounted canvas's Metal renderer measures from: every frame its
@@ -32,9 +32,9 @@ enum CanvasFrameRecording {
     /// Every recorded frame puts `points` where `settled` did.
     static func assertEveryFrameShows(_ points: [HorizontalPoint], as settled: HorizontalMetalCanvasFrame,
                                       in renderer: HorizontalMetalBackdropView.Renderer, _ message: String,
-                                      file: StaticString = #filePath, line: UInt = #line) {
+                                      sourceLocation: SourceLocation = #_sourceLocation) {
         let frames = renderer.recordedFrames ?? []
-        XCTAssertFalse(frames.isEmpty, "The renderer took no frame: \(message)", file: file, line: line)
+        #expect(!frames.isEmpty, "The renderer took no frame: \(message)", sourceLocation: sourceLocation)
         for (index, frame) in frames.enumerated() {
             for point in points {
                 let shown = screenPoint(point, in: frame)
@@ -42,8 +42,8 @@ enum CanvasFrameRecording {
                 guard abs(shown.x - wanted.x) > 0.01 || abs(shown.y - wanted.y) > 0.01 else {
                     continue
                 }
-                XCTFail("Frame \(index + 1) of \(frames.count) drew \(point) at \(shown), not \(wanted): \(message)",
-                        file: file, line: line)
+                Issue.record("Frame \(index + 1) of \(frames.count) drew \(point) at \(shown), not \(wanted): \(message)",
+                             sourceLocation: sourceLocation)
                 return
             }
         }

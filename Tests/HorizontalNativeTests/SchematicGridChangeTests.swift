@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A sheet's grid changed in the pane, on a schematic canvas that has a sheet
@@ -10,7 +10,7 @@ import XCTest
 /// snapping) by its own sheet's old grid, and its next commit put the old
 /// grid back. The board canvas did the same (BoardGridChangeTests).
 @MainActor
-final class SchematicGridChangeTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct SchematicGridChangeTests {
     @MainActor private final class State: ObservableObject {
         @Published var sheet: HorizontalSchematicSheet
         var committed: [HorizontalSchematicSheet] = []
@@ -60,7 +60,7 @@ final class SchematicGridChangeTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -71,52 +71,52 @@ final class SchematicGridChangeTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         return (window, key)
     }
 
     /// Moves R1 up a step with the keyboard, commits, and gives how far it went.
     private func moveTheSymbolUp(_ state: State, key: (UInt16, String) throws -> Void) async throws -> Double {
-        let before = try XCTUnwrap(state.sheet.symbols.first?.position)
+        let before = try #require(state.sheet.symbols.first?.position)
         let commits = state.committed.count
         _ = state.actions?.selectComponents?(["component"])   // false once it is the selection already
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         try key(126, "\u{f700}")
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
+        #expect(moving)
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.commitInteraction)
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == commits + 1 }
-        XCTAssertTrue(committed)
-        let after = try XCTUnwrap(state.committed.last?.symbols.first?.position)
-        XCTAssertEqual(after.x, before.x)
+        #expect(committed)
+        let after = try #require(state.committed.last?.symbols.first?.position)
+        #expect(after.x == before.x)
         return abs(after.y - before.y)
     }
 
-    func testAGridChangedAfterAnEditStepsTheArrowKeysAndStays() async throws {
+    @Test(.requiresMetal) func testAGridChangedAfterAnEditStepsTheArrowKeysAndStays() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
 
         // An edit first, after which the canvas draws from a sheet of its own.
         let first = try await moveTheSymbolUp(state, key: key)
-        XCTAssertEqual(first, 1_250_000, accuracy: 1)
+        expectEqual(first, 1_250_000, accuracy: 1)
 
         // The pane's grid settings change the sheet it holds.
         state.sheet.grid = grid(2_500_000)
         try? await Task.sleep(for: .milliseconds(100))
         let second = try await moveTheSymbolUp(state, key: key)
-        XCTAssertEqual(second, 2_500_000, accuracy: 1, "the arrow keys step by the new grid")
-        XCTAssertEqual(state.committed.last?.grid.spacing.x, 2_500_000, "and the edit keeps it")
+        expectEqual(second, 2_500_000, accuracy: 1, "the arrow keys step by the new grid")
+        #expect(state.committed.last?.grid.spacing.x == 2_500_000, "and the edit keeps it")
     }
 }
 #endif

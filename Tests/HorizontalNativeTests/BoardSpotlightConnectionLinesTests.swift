@@ -2,14 +2,14 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Spotlight on a net draws the net again over the dimmed board, and with it
 /// the net's connection lines: its airwires and the connection lines drawn on
 /// it. Another net's stay dimmed under it.
 @MainActor
-final class BoardSpotlightConnectionLinesTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSpotlightConnectionLinesTests {
     private let mm = 1_000_000.0
 
     @MainActor private final class State: ObservableObject {
@@ -86,64 +86,62 @@ final class BoardSpotlightConnectionLinesTests: XCTestCase {
         return (hosted, window)
     }
 
-    func testASpotlitNetsAirwiresAndConnectionLinesAreDrawnOverTheDim() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testASpotlitNetsAirwiresAndConnectionLinesAreDrawnOverTheDim() async throws {
         _ = NSApplication.shared
         let state = State()
         let (hosted, window) = host(state)
         defer { window.close() }
 
         let up = await settle { !self.metalViews(in: hosted).isEmpty }
-        XCTAssertTrue(up, "the board shows")
+        #expect(up, "the board shows")
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(spotlitLineHeights(in: hosted), [], "nothing is spotlit yet")
+        #expect(spotlitLineHeights(in: hosted) == [], "nothing is spotlit yet")
 
         state.spotlitNets = ["gnd"]
         let lit = await settle { self.spotlitLineHeights(in: hosted).contains(16) }
-        XCTAssertTrue(lit, "the net's airwire is drawn again over the dim")
+        #expect(lit, "the net's airwire is drawn again over the dim")
         let heights = spotlitLineHeights(in: hosted)
-        XCTAssertTrue(heights.contains(10), "and the connection line drawn on it")
-        XCTAssertFalse(heights.contains(18), "another net's airwire stays dimmed")
-        XCTAssertFalse(heights.contains(12), "and its connection line")
+        #expect(heights.contains(10), "and the connection line drawn on it")
+        #expect(!heights.contains(18), "another net's airwire stays dimmed")
+        #expect(!heights.contains(12), "and its connection line")
     }
 
     /// The airwire filter leaves a net's airwires off the board. Spotlit, the
     /// net is drawn whole, its airwires too, and they go again with the
     /// spotlight. The Connections switch still rules: off, a spotlight draws
     /// no connection lines.
-    func testASpotlitNetsAirwiresAreDrawnThoughTheAirwireFilterHidesThem() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testASpotlitNetsAirwiresAreDrawnThoughTheAirwireFilterHidesThem() async throws {
         _ = NSApplication.shared
         let state = State()
         state.options.hiddenAirwireNetIDs = ["gnd", "vcc"]
         let (hosted, window) = host(state)
         defer { window.close() }
         let up = await settle { !self.metalViews(in: hosted).isEmpty }
-        XCTAssertTrue(up, "the board shows")
+        #expect(up, "the board shows")
 
         state.spotlitNets = ["gnd"]
         let lit = await settle { self.spotlitLineHeights(in: hosted).contains(16) }
-        XCTAssertTrue(lit, "the spotlit net's airwire is drawn, filtered or not")
-        XCTAssertFalse(spotlitLineHeights(in: hosted).contains(18), "a filtered net that isn't spotlit stays hidden")
+        #expect(lit, "the spotlit net's airwire is drawn, filtered or not")
+        #expect(!spotlitLineHeights(in: hosted).contains(18), "a filtered net that isn't spotlit stays hidden")
 
         state.options.connectionLines = false
         let off = await settle { self.spotlitLineHeights(in: hosted).isDisjoint(with: [10, 16]) }
-        XCTAssertTrue(off, "with Connections off the spotlight draws none")
+        #expect(off, "with Connections off the spotlight draws none")
 
         state.options.connectionLines = true
         state.spotlitNets = []
         let gone = await settle { self.spotlitLineHeights(in: hosted).isEmpty }
-        XCTAssertTrue(gone, "and they go with the spotlight")
+        #expect(gone, "and they go with the spotlight")
     }
 
-    func testTheSpotlightTakesItsNetsOutOfTheAirwireFilter() {
+    @Test func testTheSpotlightTakesItsNetsOutOfTheAirwireFilter() {
         var options = BoardDisplayOptions()
         options.hiddenAirwireNetIDs = ["gnd", "vcc"]
-        XCTAssertEqual(options.hiddenAirwireNetIDs(spotlighting: ["gnd"]), ["vcc"])
-        XCTAssertTrue(options.showsAirwires(ofNet: "GND", spotlighting: ["gnd"]), "ids are matched lowercased")
-        XCTAssertFalse(options.showsAirwires(ofNet: "VCC", spotlighting: ["gnd"]))
-        XCTAssertFalse(options.showsAirwires(ofNet: "gnd", spotlighting: []), "with nothing spotlit the filter is as it was")
-        XCTAssertFalse(options.showsAirwires(ofNet: "gnd"))
+        #expect(options.hiddenAirwireNetIDs(spotlighting: ["gnd"]) == ["vcc"])
+        #expect(options.showsAirwires(ofNet: "GND", spotlighting: ["gnd"]), "ids are matched lowercased")
+        #expect(!options.showsAirwires(ofNet: "VCC", spotlighting: ["gnd"]))
+        #expect(!options.showsAirwires(ofNet: "gnd", spotlighting: []), "with nothing spotlit the filter is as it was")
+        #expect(!options.showsAirwires(ofNet: "gnd"))
     }
 }
 #endif

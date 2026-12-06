@@ -3,14 +3,14 @@ import AppKit
 import MetalKit
 import SwiftUI
 #endif
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The net label of a track a move stretches or turns is drawn where the move
 /// takes the track (`BoardMovingSegmentLabels`), or hidden when the moved
 /// track would not carry it; the scene moved only such a track's ends, so its
 /// label stayed at the old middle until the commit.
-final class BoardMovingSegmentLabelsTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMovingSegmentLabelsTests {
     private let style = HorizontalMetalLinePrimitive(
         from: .zero, to: .zero,
         color: HorizontalMetalRGBA(red: 0.9, green: 0.8, blue: 0.7, alpha: 1),
@@ -51,7 +51,7 @@ final class BoardMovingSegmentLabelsTests: XCTestCase {
         [BoardMetalTextSpan(textID: "\(id)/track-net-label", compositeGroup: 2_000_000, start: 0, count: 1, lineIndex: 0)]
     }
 
-    func testOnlyTheLabelsTheShiftDoesNotCarryAreRedrawn() {
+    @Test func testOnlyTheLabelsTheShiftDoesNotCarryAreRedrawn() {
         let a = HorizontalPoint(x: 0, y: 0), b = HorizontalPoint(x: 10_000_000, y: 0)
         let segments = ["stretched": track("stretched", a, b), "carried": track("carried", a, b),
                         "unlabelled": track("unlabelled", a, b)]
@@ -63,34 +63,34 @@ final class BoardMovingSegmentLabelsTests: XCTestCase {
         let shift = HorizontalPlacementTransform(shift: HorizontalPoint(x: 0, y: 1_000_000), angle: 0, mirrored: false)
 
         let shifted = BoardMovingSegmentLabels.reshaped(plan: plan, placement: shift, segments: segments, textSpans: textSpans)
-        XCTAssertEqual(shifted.map(\.ref), [ref("stretched")], "a track the move carries whole takes its label along")
-        XCTAssertEqual(shifted.first?.moved.from, a, "the end that stays")
-        XCTAssertEqual(shifted.first?.moved.to, b + HorizontalPoint(x: 0, y: 1_000_000), "the end that moves")
+        #expect(shifted.map(\.ref) == [ref("stretched")], "a track the move carries whole takes its label along")
+        #expect(shifted.first?.moved.from == a, "the end that stays")
+        #expect(shifted.first?.moved.to == b + HorizontalPoint(x: 0, y: 1_000_000), "the end that moves")
 
         let turn = HorizontalPlacementTransform(shift: .zero, angle: 16_384, mirrored: false)
         let turned = BoardMovingSegmentLabels.reshaped(plan: plan, placement: turn, segments: segments, textSpans: textSpans)
-        XCTAssertEqual(Set(turned.map(\.ref)), [ref("stretched"), ref("carried")],
-                       "a turn would carry a label round, where the scene draws it level")
+        #expect(Set(turned.map(\.ref)) == [ref("stretched"), ref("carried")],
+                "a turn would carry a label round, where the scene draws it level")
     }
 
-    func testAStretchedTracksLabelIsDrawnFromTheMovedTrack() throws {
+    @Test func testAStretchedTracksLabelIsDrawnFromTheMovedTrack() throws {
         let (lines, span) = drawn(label(at: HorizontalPoint(x: 5_000_000, y: 0)))
         var moved = label(at: HorizontalPoint(x: 5_000_000, y: 500_000), size: 550_000, angle: 1_000)
         moved.width = 550_000 * BoardPadLabelLayout.strokeWidthFraction
-        let patch = try XCTUnwrap(BoardMovingSegmentLabels.patch(for: span, label: moved, lines: lines, minimumLabelSize: 0))
+        let patch = try #require(BoardMovingSegmentLabels.patch(for: span, label: moved, lines: lines, minimumLabelSize: 0))
 
-        XCTAssertEqual(patch.compositeGroup, span.compositeGroup)
-        XCTAssertEqual(patch.start, span.start, "written over the old strokes")
+        #expect(patch.compositeGroup == span.compositeGroup)
+        #expect(patch.start == span.start, "written over the old strokes")
         let strokes = HorizontalOutlineTextRenderer.outlineSegments(for: moved)
-        XCTAssertEqual(patch.primitives.map(\.from), strokes.map(\.0))
-        XCTAssertEqual(patch.primitives.map(\.to), strokes.map(\.1))
-        XCTAssertTrue(patch.primitives.allSatisfy { $0.color == style.color && $0.compositeOpacity == style.compositeOpacity },
-                      "in the scene's style")
-        XCTAssertTrue(patch.primitives.allSatisfy { $0.width == moved.width },
-                      "as heavy as the moved label, which the stretch refitted")
+        #expect(patch.primitives.map(\.from) == strokes.map(\.0))
+        #expect(patch.primitives.map(\.to) == strokes.map(\.1))
+        #expect(patch.primitives.allSatisfy { $0.color == style.color && $0.compositeOpacity == style.compositeOpacity },
+                "in the scene's style")
+        #expect(patch.primitives.allSatisfy { $0.width == moved.width },
+                "as heavy as the moved label, which the stretch refitted")
     }
 
-    func testALabelTheMovedTrackWouldNotShowIsHidden() throws {
+    @Test func testALabelTheMovedTrackWouldNotShowIsHidden() throws {
         let original = label(at: HorizontalPoint(x: 5_000_000, y: 0))
         let (lines, span) = drawn(original)
         let hidden: (HorizontalMetalLineBufferPatch?) -> Bool = { patch in
@@ -99,17 +99,17 @@ final class BoardMovingSegmentLabelsTests: XCTestCase {
                 && patch.primitives.allSatisfy { $0.color.alpha == 0 }
         }
 
-        XCTAssertTrue(hidden(BoardMovingSegmentLabels.patch(for: span, label: nil, lines: lines, minimumLabelSize: 0)),
-                      "the track is now too short for it")
-        XCTAssertTrue(hidden(BoardMovingSegmentLabels.patch(for: span, label: original, lines: lines, minimumLabelSize: 700_000)),
-                      "too small to show at this zoom")
-        XCTAssertTrue(hidden(BoardMovingSegmentLabels.patch(for: span, label: label("GNDX", at: original.position), lines: lines, minimumLabelSize: 0)),
-                      "other strokes than the span holds")
+        #expect(hidden(BoardMovingSegmentLabels.patch(for: span, label: nil, lines: lines, minimumLabelSize: 0)),
+                "the track is now too short for it")
+        #expect(hidden(BoardMovingSegmentLabels.patch(for: span, label: original, lines: lines, minimumLabelSize: 700_000)),
+                "too small to show at this zoom")
+        #expect(hidden(BoardMovingSegmentLabels.patch(for: span, label: label("GNDX", at: original.position), lines: lines, minimumLabelSize: 0)),
+                "other strokes than the span holds")
 
         var stray = span
         stray.lineIndex = lines.count - 1
-        XCTAssertNil(BoardMovingSegmentLabels.patch(for: stray, label: original, lines: lines, minimumLabelSize: 0),
-                     "a span not where it says is left alone")
+        #expect(BoardMovingSegmentLabels.patch(for: stray, label: original, lines: lines, minimumLabelSize: 0) == nil,
+                "a span not where it says is left alone")
     }
 }
 
@@ -118,7 +118,7 @@ final class BoardMovingSegmentLabelsTests: XCTestCase {
 /// of a track it stretches where the committed board's scene draws it; and
 /// track and via labels are stroked as heavily for their size as pad labels.
 @MainActor
-final class BoardMovingSegmentLabelCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMovingSegmentLabelCanvasTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -228,72 +228,69 @@ final class BoardMovingSegmentLabelCanvasTests: XCTestCase {
         let mounted = await settle {
             state.actions != nil && self.monitor(in: hosted) != nil && self.renderer(in: hosted)?.presentedContentKey != nil
         }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         guard let renderer = renderer(in: hosted) else {
             window.close()
-            throw XCTSkip("no Metal overlay mounted")
+            try Test.cancel("no Metal overlay mounted")
         }
         return (window, hosted, renderer)
     }
 
     /// A track's net label is stroked as heavily for its size as a pad label,
     /// not at the hairline floor whatever its size.
-    func testATrackLabelIsStrokedInProportionToItsSize() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testATrackLabelIsStrokedInProportionToItsSize() async throws {
         let state = State(board())
         let (window, _, renderer) = try await mount(state)
         defer { window.close() }
         let labelled = await settle { !renderer.residentLineWidths(compositeGroup: Self.labelsGroup).isEmpty }
-        XCTAssertTrue(labelled, "t1 is labelled")
+        #expect(labelled, "t1 is labelled")
 
-        let size = try XCTUnwrap(BoardCanvasView.fittedNetLineTextSize("GND", segment: segment("t1", start, bend)))
+        let size = try #require(BoardCanvasView.fittedNetLineTextSize("GND", segment: segment("t1", start, bend)))
         let width = size * BoardPadLabelLayout.strokeWidthFraction
-        XCTAssertGreaterThan(width, 0)
+        #expect(width > 0)
         let widths = renderer.residentLineWidths(compositeGroup: Self.labelsGroup)
-        XCTAssertTrue(widths.allSatisfy { abs(Double($0) - width) < 1 },
-                      "every stroke \(width) nm wide, got \(Set(widths).sorted())")
+        #expect(widths.allSatisfy { abs(Double($0) - width) < 1 },
+                "every stroke \(width) nm wide, got \(Set(widths).sorted())")
     }
 
     /// A via's net label, fitted inside it as a pad's is, is stroked as a
     /// pad label is too.
-    func testAViaLabelIsStrokedInProportionToItsSize() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testAViaLabelIsStrokedInProportionToItsSize() async throws {
         let state = State(board())
         let (window, _, renderer) = try await mount(state, viaLabels: true)
         defer { window.close() }
         let labelled = await settle { !renderer.residentLineWidths(compositeGroup: Self.labelsGroup).isEmpty }
-        XCTAssertTrue(labelled, "V is labelled")
+        #expect(labelled, "V is labelled")
 
-        let frame = try XCTUnwrap(BoardPadLabelLayout.frame(fromDescriptor: PadLabelFrameDescriptor(
+        let frame = try #require(BoardPadLabelLayout.frame(fromDescriptor: PadLabelFrameDescriptor(
             center: bend, halfWidth: 300_000, halfHeight: 300_000, angle: 0)))
         let width = BoardPadLabelLayout.fittedTextSize("GND", frame: frame, mode: .full) * BoardPadLabelLayout.strokeWidthFraction
-        XCTAssertGreaterThan(width, 0)
+        #expect(width > 0)
         let widths = renderer.residentLineWidths(compositeGroup: Self.labelsGroup)
-        XCTAssertTrue(widths.allSatisfy { abs(Double($0) - width) < 1 },
-                      "every stroke \(width) nm wide, got \(Set(widths).sorted())")
+        #expect(widths.allSatisfy { abs(Double($0) - width) < 1 },
+                "every stroke \(width) nm wide, got \(Set(widths).sorted())")
     }
 
     /// Everything selected, then t2 drawn on from the via to junction j3 and
     /// left out of the selection, as a track beyond a selected via is: the
     /// move carries t1 whole and stretches t2 from its via end.
-    func testAKeyMoveDrawsTheLabelOfATrackItStretchesWhereTheCommitPutsIt() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testAKeyMoveDrawsTheLabelOfATrackItStretchesWhereTheCommitPutsIt() async throws {
         let state = State(board())
         let (window, hosted, renderer) = try await mount(state)
         defer { window.close() }
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         let oneLabel = await settle { !renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup).isEmpty }
-        XCTAssertTrue(oneLabel, "t1 is labelled")
+        #expect(oneLabel, "t1 is labelled")
         let t1Strokes = renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup).count
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
 
         state.board.junctions["j3"] = end
         state.board.junctionNetIDs["j3"] = "n"
@@ -301,8 +298,8 @@ final class BoardMovingSegmentLabelCanvasTests: XCTestCase {
         let twoLabels = await settle {
             renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup).count == 2 * t1Strokes
         }
-        XCTAssertTrue(twoLabels, "t2 is labelled too")
-        XCTAssertEqual(state.actions?.canMoveSelection, true, "the selection outlived the new track")
+        #expect(twoLabels, "t2 is labelled too")
+        #expect(state.actions?.canMoveSelection == true, "the selection outlived the new track")
         let before = renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup)
 
         // Up, twice: a keyboard move, patched in Metal. The first press builds
@@ -311,7 +308,7 @@ final class BoardMovingSegmentLabelCanvasTests: XCTestCase {
         let started = await settle {
             !self.same(renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup), before)
         }
-        XCTAssertTrue(started, "the move redrew the labels")
+        #expect(started, "the move redrew the labels")
         try await Task.sleep(for: .milliseconds(300))
         let firstStep = renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup)
         let uploads = renderer.residentSceneUploads
@@ -319,27 +316,27 @@ final class BoardMovingSegmentLabelCanvasTests: XCTestCase {
         let previewed = await settle {
             !self.same(renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup), firstStep)
         }
-        XCTAssertTrue(previewed, "the next step redrew them again")
+        #expect(previewed, "the next step redrew them again")
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(renderer.residentSceneUploads, uploads, "a patched preview, not a rebuilt scene")
+        #expect(renderer.residentSceneUploads == uploads, "a patched preview, not a rebuilt scene")
         let preview = renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup)
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
-        let t1 = try XCTUnwrap(board.tracks.first { $0.id == "t1" })
-        let t2 = try XCTUnwrap(board.tracks.first { $0.id == "t2" })
+        #expect(committed)
+        let board = try #require(state.committed.last)
+        let t1 = try #require(board.tracks.first { $0.id == "t1" })
+        let t2 = try #require(board.tracks.first { $0.id == "t2" })
         let delta = t1.from - start
-        XCTAssertGreaterThan(delta.y, 0, "the move went up")
-        XCTAssertEqual(t1.to, bend + delta, "t1 moved whole, with the via")
-        XCTAssertEqual(t2.from, bend + delta, "t2's via end went with the via")
-        XCTAssertEqual(t2.to, end, "and its junction end stayed")
+        #expect(delta.y > 0, "the move went up")
+        #expect(t1.to == bend + delta, "t1 moved whole, with the via")
+        #expect(t2.from == bend + delta, "t2's via end went with the via")
+        #expect(t2.to == end, "and its junction end stayed")
         let rebuilt = await settle {
             renderer.residentSceneUploads > uploads
                 && self.same(renderer.residentLineEndpoints(compositeGroup: Self.labelsGroup), preview)
         }
-        XCTAssertTrue(rebuilt, "the preview drew the labels where the committed board's scene draws them")
+        #expect(rebuilt, "the preview drew the labels where the committed board's scene draws them")
     }
 }
 #endif

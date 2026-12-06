@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Copy in one block's schematic, paste in another's: the clipboard carries
@@ -10,7 +10,7 @@ extension SchematicClipboardTests {
     /// wired to the block's IN port, a named net and a power net.
     func channelFixture() throws -> (fixture: Fixture, channel: HorizontalProjectSchematic) {
         var fixture = try fixture()
-        let part = try XCTUnwrap(try block(fixture.archive).dictionaryMap("components").values.first?.string("part"))
+        let part = try #require(try block(fixture.archive).dictionaryMap("components").values.first?.string("part"))
         fixture = try applying([["op": "add_block", "name": "Channel"]], to: fixture)
         let inBlock = try HorizontalCanvasProjectEdit.archive(applying: [
             ["op": "ensure_net", "name": "IN"],
@@ -35,39 +35,39 @@ extension SchematicClipboardTests {
             ["op": "add_block_instance", "id": "a", "block": "Channel", "refdes": "CHA"],
             ["op": "place_block_symbol", "instance": "a", "x_mm": 60, "y_mm": 40]
         ], to: fixture)
-        let channel = try XCTUnwrap(fixture.project.schematics.first { !$0.block.isTop })
+        let channel = try #require(fixture.project.schematics.first { !$0.block.isTop })
         return (fixture, channel)
     }
 
-    func testWhatIsCopiedInABlockPastesIntoTheTopSchematic() throws {
+    @MainActor @Test func testWhatIsCopiedInABlockPastesIntoTheTopSchematic() throws {
         let (fixture, channel) = try channelFixture()
-        let source = try XCTUnwrap(channel.schematic.sheets.first)
-        XCTAssertEqual(source.symbols.count, 2)
+        let source = try #require(channel.schematic.sheets.first)
+        #expect(source.symbols.count == 2)
         let clipboard = try HorizontalSchematicClipboardEditor.copy(
             allRefs(source), from: source, schematicURL: channel.schematic.url,
             anchor: .zero, archive: fixture.archive, project: fixture.project
         )
-        let top = try XCTUnwrap(fixture.project.schematics.first { $0.block.isTop })
+        let top = try #require(fixture.project.schematics.first { $0.block.isTop })
         let paste = try HorizontalSchematicClipboardEditor.prepare(
             HorizontalSchematicClipboard(data: clipboard.data()), at: HorizontalPoint(x: 30_000_000, y: 0),
             sheetID: fixture.sheet.id, schematicURL: top.schematic.url,
             archive: fixture.archive, project: fixture.project
         )
-        XCTAssertEqual(paste.sheet.symbols.count, fixture.sheet.symbols.count + 2)
+        #expect(paste.sheet.symbols.count == fixture.sheet.symbols.count + 2)
         let topBlock = try block(paste.archive)
         let refdeses = Set(topBlock.dictionaryMap("components").values.compactMap { $0.string("refdes") })
-        XCTAssertEqual(refdeses, ["R1", "R2", "R3", "R4"], "the pasted resistors are the top block's own")
+        #expect(refdeses == ["R1", "R2", "R3", "R4"], "the pasted resistors are the top block's own")
         let nets = topBlock.dictionaryMap("nets").values
-        let pastedIn = try XCTUnwrap(nets.first { $0.string("name") == "IN" })
-        XCTAssertEqual(pastedIn.bool("is_port"), false, "the top block has no ports")
-        XCTAssertEqual(nets.filter { $0.string("name") == "GND" }.count, 1, "the block's GND is the top block's")
+        let pastedIn = try #require(nets.first { $0.string("name") == "IN" })
+        #expect(pastedIn.bool("is_port") == false, "the top block has no ports")
+        #expect(nets.filter { $0.string("name") == "GND" }.count == 1, "the block's GND is the top block's")
     }
 
-    func testWhatIsCopiedInTheTopSchematicPastesIntoABlock() throws {
+    @MainActor @Test func testWhatIsCopiedInTheTopSchematicPastesIntoABlock() throws {
         let (fixture, channel) = try channelFixture()
-        let top = try XCTUnwrap(fixture.project.schematics.first { $0.block.isTop })
+        let top = try #require(fixture.project.schematics.first { $0.block.isTop })
         let source = fixture.sheet
-        let destination = try XCTUnwrap(channel.schematic.sheets.first)
+        let destination = try #require(channel.schematic.sheets.first)
         let clipboard = try HorizontalSchematicClipboardEditor.copy(
             allRefs(source), from: source, schematicURL: top.schematic.url,
             anchor: .zero, archive: fixture.archive, project: fixture.project
@@ -77,11 +77,11 @@ extension SchematicClipboardTests {
             sheetID: destination.id, schematicURL: channel.schematic.url,
             archive: fixture.archive, project: fixture.project
         )
-        XCTAssertEqual(paste.sheet.symbols.count, destination.symbols.count + 2)
+        #expect(paste.sheet.symbols.count == destination.symbols.count + 2)
         let placed = try paste.placedArchive(.init(shift: .zero, angle: 0, mirrored: false), in: fixture.archive)
         let reloaded = try HorizontalProject.loadSnapshot(of: placed)
-        let channelAfter = try XCTUnwrap(reloaded.schematics.first { !$0.block.isTop })
-        XCTAssertEqual(channelAfter.schematic.sheets.first?.symbols.count, destination.symbols.count + 2)
-        XCTAssertEqual(reloaded.schematics.first { $0.block.isTop }?.schematic.sheets.first?.symbols.count, source.symbols.count)
+        let channelAfter = try #require(reloaded.schematics.first { !$0.block.isTop })
+        #expect(channelAfter.schematic.sheets.first?.symbols.count == destination.symbols.count + 2)
+        #expect(reloaded.schematics.first { $0.block.isTop }?.schematic.sheets.first?.symbols.count == source.symbols.count)
     }
 }

@@ -1,12 +1,12 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A net put in another class, or a class renamed, is a change to what the
 /// rules give it: the rules match by the board's nets as they are now, so a
 /// track's width, a via's shape and a plane's settings follow the class.
-final class BoardNetClassChangeTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardNetClassChangeTests {
     private static let null = "00000000-0000-0000-0000-000000000000"
     fileprivate static let fast = "aaaaaaaa-0000-4000-8000-000000000001"
     fileprivate static let slow = "aaaaaaaa-0000-4000-8000-000000000002"
@@ -90,48 +90,48 @@ final class BoardNetClassChangeTests: XCTestCase {
         board.tracks.first { $0.id == id }?.width
     }
 
-    func testANetPutInAnotherClassTakesWhatTheRulesGiveThatClass() throws {
+    @Test func testANetPutInAnotherClassTakesWhatTheRulesGiveThatClass() throws {
         var board = Self.board()
-        XCTAssertEqual(width("ruled", in: board), 200_000)
-        XCTAssertEqual(board.vias.first?.size, 600_000)
-        XCTAssertEqual(board.planes.first?.fillStyle, "solid")
+        #expect(width("ruled", in: board) == 200_000)
+        #expect(board.vias.first?.size == 600_000)
+        #expect(board.planes.first?.fillStyle == "solid")
 
         // As the selection inspector's Net class sets it.
         board.netDetails["sig"]?.netClassID = Self.fast
         board.netDetails["sig"]?.netClassName = "Fast"
         let changes = HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil)
 
-        XCTAssertEqual(changes, HorizontalBoardRuleApplication.Changes(tracks: ["ruled"], vias: ["via"], planes: ["plane"]))
-        XCTAssertEqual(width("ruled", in: board), 400_000, "the Fast rule's width")
-        XCTAssertEqual(width("own", in: board), 200_000, "a width of its own stays")
-        XCTAssertEqual(width("other", in: board), 200_000, "a net still in Slow keeps its rule")
-        let via = try XCTUnwrap(board.vias.first)
-        XCTAssertEqual(via.size, 800_000)
-        XCTAssertEqual(via.holeSize, 400_000)
-        XCTAssertEqual(board.viaHoles.first { $0.id == "via/hole" }?.diameter, 400_000, "the drill follows")
-        XCTAssertEqual(board.planes.first?.fillStyle, "hatch")
-        XCTAssertEqual(board.planes.first?.settings.minWidth, 300_000)
+        #expect(changes == HorizontalBoardRuleApplication.Changes(tracks: ["ruled"], vias: ["via"], planes: ["plane"]))
+        #expect(width("ruled", in: board) == 400_000, "the Fast rule's width")
+        #expect(width("own", in: board) == 200_000, "a width of its own stays")
+        #expect(width("other", in: board) == 200_000, "a net still in Slow keeps its rule")
+        let via = try #require(board.vias.first)
+        #expect(via.size == 800_000)
+        #expect(via.holeSize == 400_000)
+        #expect(board.viaHoles.first { $0.id == "via/hole" }?.diameter == 400_000, "the drill follows")
+        #expect(board.planes.first?.fillStyle == "hatch")
+        #expect(board.planes.first?.settings.minWidth == 300_000)
 
         // And back, as Undo puts it.
         board.netDetails["sig"] = Self.net("sig", classID: Self.slow, className: "Slow")
         HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil)
-        XCTAssertEqual(width("ruled", in: board), 200_000)
-        XCTAssertEqual(board.vias.first?.size, 600_000)
-        XCTAssertEqual(board.planes.first?.fillStyle, "solid")
+        #expect(width("ruled", in: board) == 200_000)
+        #expect(board.vias.first?.size == 600_000)
+        #expect(board.planes.first?.fillStyle == "solid")
     }
 
-    func testTheRulesReadTheBoardsNetsEverywhereTheyAreAsked() {
+    @Test func testTheRulesReadTheBoardsNetsEverywhereTheyAreAsked() {
         var board = Self.board()
         board.netDetails["sig"]?.netClassID = Self.fast
         // The route inspector, the router and the checks ask the rules
         // themselves, not the application.
-        XCTAssertEqual(board.rules.trackWidth(net: "sig", layer: 0)?.rule.id, "fast")
-        XCTAssertEqual(board.rules.trackWidth(net: "other", layer: 0)?.rule.id, "rest")
-        XCTAssertEqual(board.rules.via(net: "sig")?.id, "fast")
-        XCTAssertEqual(board.rules.netDetails, board.netDetails)
+        #expect(board.rules.trackWidth(net: "sig", layer: 0)?.rule.id == "fast")
+        #expect(board.rules.trackWidth(net: "other", layer: 0)?.rule.id == "rest")
+        #expect(board.rules.via(net: "sig")?.id == "fast")
+        #expect(board.rules.netDetails == board.netDetails)
     }
 
-    func testAClassRenamedTakesTheRuleThatMatchesItsNewName() {
+    @Test func testAClassRenamedTakesTheRuleThatMatchesItsNewName() {
         var rules = Self.rules
         rules["track_width"] = [
             "named": ["enabled": true, "order": 0,
@@ -141,17 +141,17 @@ final class BoardNetClassChangeTests: XCTestCase {
             "rest": ["enabled": true, "order": 1, "match": Self.all, "widths": Self.widths(200_000)] as JSONDictionary,
         ] as JSONDictionary
         var board = Self.board(rules)
-        XCTAssertEqual(width("ruled", in: board), 200_000)
+        #expect(width("ruled", in: board) == 200_000)
 
         for id in board.netDetails.keys {
             board.netDetails[id]?.netClassName = "Faster"
         }
         HorizontalBoardRuleApplication.apply(to: &board, poolURL: nil)
-        XCTAssertEqual(width("ruled", in: board), 400_000)
-        XCTAssertEqual(width("other", in: board), 400_000)
+        #expect(width("ruled", in: board) == 400_000)
+        #expect(width("other", in: board) == 400_000)
     }
 
-    func testABoardTakingAnothersRulesTakesTheClassesTheyMatchBy() {
+    @Test func testABoardTakingAnothersRulesTakesTheClassesTheyMatchBy() {
         // The canvas's board, from before the document's had SIG put in Fast.
         var canvas = Self.board()
         var document = canvas
@@ -159,10 +159,10 @@ final class BoardNetClassChangeTests: XCTestCase {
         document.netDetails["sig"]?.netClassName = "Fast"
 
         canvas.takeRules(of: document)
-        XCTAssertEqual(canvas.netDetails["sig"]?.netClassID, Self.fast)
-        XCTAssertEqual(canvas.rules.netDetails, canvas.netDetails)
+        #expect(canvas.netDetails["sig"]?.netClassID == Self.fast)
+        #expect(canvas.rules.netDetails == canvas.netDetails)
         HorizontalBoardRuleApplication.apply(to: &canvas, poolURL: nil)
-        XCTAssertEqual(width("ruled", in: canvas), 400_000)
+        #expect(width("ruled", in: canvas) == 400_000)
     }
 
     /// The board above with its via pinned to SIG and the ruled track
@@ -188,7 +188,7 @@ import SwiftUI
 /// takes the class's width at once, with the via and the plane on its net,
 /// and Undo gives them back what they had.
 @MainActor
-final class BoardNetClassInspectorTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardNetClassInspectorTests {
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var committed: [HorizontalBoard] = []
@@ -229,8 +229,7 @@ final class BoardNetClassInspectorTests: XCTestCase {
         return predicate()
     }
 
-    func testATracksNetClassChangesItsWidthAndUndoPutsItBack() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testATracksNetClassChangesItsWidthAndUndoPutsItBack() async throws {
         let state = State(BoardNetClassChangeTests.pinnedBoard())
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -243,7 +242,7 @@ final class BoardNetClassInspectorTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         let before = state.committed.count
         state.undo.beginUndoGrouping()
@@ -252,26 +251,26 @@ final class BoardNetClassInspectorTests: XCTestCase {
             value: .choice(BoardNetClassChangeTests.fast), applyToAll: false))
         let changed = await settle { state.committed.count > before }
         state.undo.endUndoGrouping()
-        XCTAssertTrue(changed)
+        #expect(changed)
 
-        let classed = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(classed.netDetails["sig"]?.netClassName, "Fast")
-        XCTAssertEqual(classed.tracks.first?.netID, "sig")
-        XCTAssertEqual(classed.tracks.first?.width, 400_000, "the Fast rule's width")
-        XCTAssertEqual(classed.vias.first?.size, 800_000)
-        XCTAssertEqual(classed.planes.first?.fillStyle, "hatch")
-        XCTAssertEqual(state.classChanges, [BoardNetClassChangeTests.fast], "the document is told, for the block")
+        let classed = try #require(state.committed.last)
+        #expect(classed.netDetails["sig"]?.netClassName == "Fast")
+        #expect(classed.tracks.first?.netID == "sig")
+        #expect(classed.tracks.first?.width == 400_000, "the Fast rule's width")
+        #expect(classed.vias.first?.size == 800_000)
+        #expect(classed.planes.first?.fillStyle == "hatch")
+        #expect(state.classChanges == [BoardNetClassChangeTests.fast], "the document is told, for the block")
 
         let undone = state.committed.count
         state.undo.undo()
         let restoredInTime = await settle { state.committed.count > undone }
-        XCTAssertTrue(restoredInTime)
-        let restored = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(restored.netDetails["sig"]?.netClassName, "Slow")
-        XCTAssertEqual(restored.tracks.first?.width, 200_000)
-        XCTAssertEqual(restored.vias.first?.size, 600_000)
-        XCTAssertEqual(restored.planes.first?.fillStyle, "solid")
-        XCTAssertEqual(state.classChanges.last ?? nil, BoardNetClassChangeTests.slow)
+        #expect(restoredInTime)
+        let restored = try #require(state.committed.last)
+        #expect(restored.netDetails["sig"]?.netClassName == "Slow")
+        #expect(restored.tracks.first?.width == 200_000)
+        #expect(restored.vias.first?.size == 600_000)
+        #expect(restored.planes.first?.fillStyle == "solid")
+        #expect((state.classChanges.last ?? nil) == BoardNetClassChangeTests.slow)
     }
 }
 #endif

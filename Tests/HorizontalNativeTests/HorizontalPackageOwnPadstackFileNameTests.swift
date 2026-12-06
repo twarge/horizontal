@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A package can carry padstacks of its own, in `padstacks/` beside its
@@ -13,7 +14,7 @@ import XCTest
 /// These tests write a pool with one package whose exposed pad uses the
 /// package's own padstack, place it on a board and load the board through
 /// the real `HorizontalBoard.load`.
-final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
+@Suite final class HorizontalPackageOwnPadstackFileNameTests {
     private typealias Gerber = HorizontalGerberExportFixture
 
     private let packageID = "bbbbbbbb-0000-4000-8000-000000000001"
@@ -32,12 +33,11 @@ final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
     private let mm = 1_000_000.0
     private var temporaryDirectories = [URL]()
 
-    override func tearDown() {
+    deinit {
         for url in temporaryDirectories {
             try? FileManager.default.removeItem(at: url)
         }
         temporaryDirectories.removeAll()
-        super.tearDown()
     }
 
     // MARK: - Fixture
@@ -200,7 +200,7 @@ final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
             poolURL: pool,
             diagnostics: &diagnostics
         )
-        XCTAssertEqual(board.packages.count, 1, "fixture package did not place: \(diagnostics.map(\.message))")
+        #expect(board.packages.count == 1, "fixture package did not place: \(diagnostics.map(\.message))")
         return board
     }
 
@@ -213,43 +213,43 @@ final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
     /// copper centred on the placement, the mask opening, the paste, and the
     /// padstack's plated hole.
     private func assertExposedPadDrawn(_ board: HorizontalBoard, shift: HorizontalPoint, _ what: String,
-                                       file: StaticString = #filePath, line: UInt = #line) throws {
+                                       sourceLocation: SourceLocation = #_sourceLocation) throws {
         let copper = exposedPadPolygons(board, layer: HorizontalBoardLayers.topCopper)
-        XCTAssertEqual(copper.count, 1, "\(what): the exposed pad has its copper", file: file, line: line)
-        let bounds = try XCTUnwrap(copper.first.map { HorizontalRect(points: $0.vertices) }, file: file, line: line)
-        XCTAssertEqual(bounds.maxX - bounds.minX, 1_900_000, accuracy: 1, what, file: file, line: line)
-        XCTAssertEqual(bounds.maxY - bounds.minY, 1_900_000, accuracy: 1, what, file: file, line: line)
-        XCTAssertEqual(bounds.center.x, shift.x, accuracy: 1, what, file: file, line: line)
-        XCTAssertEqual(bounds.center.y, shift.y, accuracy: 1, what, file: file, line: line)
-        XCTAssertEqual(exposedPadPolygons(board, layer: 10).count, 1, "\(what): its mask opening", file: file, line: line)
-        XCTAssertEqual(exposedPadPolygons(board, layer: 30).count, 1, "\(what): its paste", file: file, line: line)
+        #expect(copper.count == 1, "\(what): the exposed pad has its copper", sourceLocation: sourceLocation)
+        let bounds = try #require(copper.first.map { HorizontalRect(points: $0.vertices) }, sourceLocation: sourceLocation)
+        expectEqual(bounds.maxX - bounds.minX, 1_900_000, accuracy: 1, Comment(rawValue: what), sourceLocation: sourceLocation)
+        expectEqual(bounds.maxY - bounds.minY, 1_900_000, accuracy: 1, Comment(rawValue: what), sourceLocation: sourceLocation)
+        expectEqual(bounds.center.x, shift.x, accuracy: 1, Comment(rawValue: what), sourceLocation: sourceLocation)
+        expectEqual(bounds.center.y, shift.y, accuracy: 1, Comment(rawValue: what), sourceLocation: sourceLocation)
+        #expect(exposedPadPolygons(board, layer: 10).count == 1, "\(what): its mask opening", sourceLocation: sourceLocation)
+        #expect(exposedPadPolygons(board, layer: 30).count == 1, "\(what): its paste", sourceLocation: sourceLocation)
 
         let holePrefix = "\(boardPackageID)/pad/\(exposedPadID)/hole".lowercased()
         let holes = board.packageHoles.filter { $0.id.lowercased().hasPrefix(holePrefix) }
-        XCTAssertEqual(holes.map(\.diameter), [200_000], "\(what): the padstack's plated hole", file: file, line: line)
-        XCTAssertEqual(holes.first?.plated, true, what, file: file, line: line)
+        #expect(holes.map(\.diameter) == [200_000], "\(what): the padstack's plated hole", sourceLocation: sourceLocation)
+        #expect(holes.first?.plated == true, Comment(rawValue: what), sourceLocation: sourceLocation)
 
         // The pool padstack's pad beside it still resolves through the pool.
         let signalPrefix = "\(boardPackageID)/pad/\(signalPadID)/".lowercased()
         let signal = board.packagePads.filter {
             $0.id.lowercased().hasPrefix(signalPrefix) && $0.layer == HorizontalBoardLayers.topCopper
         }
-        XCTAssertEqual(signal.count, 1, "\(what): the pool padstack's pad", file: file, line: line)
-        let signalBounds = try XCTUnwrap(signal.first.map { HorizontalRect(points: $0.vertices) }, file: file, line: line)
-        XCTAssertEqual(signalBounds.maxX - signalBounds.minX, 300_000, accuracy: 1, what, file: file, line: line)
+        #expect(signal.count == 1, "\(what): the pool padstack's pad", sourceLocation: sourceLocation)
+        let signalBounds = try #require(signal.first.map { HorizontalRect(points: $0.vertices) }, sourceLocation: sourceLocation)
+        expectEqual(signalBounds.maxX - signalBounds.minX, 300_000, accuracy: 1, Comment(rawValue: what), sourceLocation: sourceLocation)
     }
 
     // MARK: - Tests
 
     /// A fresh import names the package's own padstack for its source file.
-    func testAPadOnItsPackagesOwnPadstackNamedForItsSourceHasItsCopper() throws {
+    @Test func testAPadOnItsPackagesOwnPadstackNamedForItsSourceHasItsCopper() throws {
         let shift = HorizontalPoint(x: 10_000_000, y: 5_000_000)
         let board = try loadBoard(shift: shift, ownPadstackFile: "EP.json")
         try assertExposedPadDrawn(board, shift: shift, "padstacks/EP.json")
     }
 
     /// Horizon's project pool caches it under its uuid.
-    func testAPadOnItsPackagesOwnPadstackNamedForItsUUIDHasItsCopper() throws {
+    @Test func testAPadOnItsPackagesOwnPadstackNamedForItsUUIDHasItsCopper() throws {
         let shift = HorizontalPoint(x: 10_000_000, y: 5_000_000)
         let board = try loadBoard(shift: shift, ownPadstackFile: "\(ownPadstackID).json")
         try assertExposedPadDrawn(board, shift: shift, "padstacks/<uuid>.json")
@@ -263,7 +263,7 @@ final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
     /// stand in for the one a pad names, nor does a file of another kind
     /// carrying its uuid, and a pad naming a padstack nobody has stays
     /// without copper rather than taking the first file found.
-    func testAPackagesOtherPadstacksDoNotStandInForTheOneAPadNames() throws {
+    @Test func testAPackagesOtherPadstacksDoNotStandInForTheOneAPadNames() throws {
         let unused = ownPadstack(uuid: unusedPadstackID, name: "DSG0008A")
         let board = try loadBoard(
             ownPadstackFile: "EP.json",
@@ -276,51 +276,51 @@ final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
             extraPadstackFiles: ["padstack.json": unused],
             exposedPadstackID: ownPadstackID
         )
-        XCTAssertEqual(exposedPadPolygons(missing, layer: HorizontalBoardLayers.topCopper), [],
-                       "a padstack the package doesn't have isn't one it has under another uuid")
+        #expect(exposedPadPolygons(missing, layer: HorizontalBoardLayers.topCopper) == [],
+                "a padstack the package doesn't have isn't one it has under another uuid")
     }
 
     /// An older padstack names its own kind under `type` ("top") rather than
     /// "padstack"; Horizon reads it all the same.
-    func testAnOlderPackagePadstackGivingItsKindAsItsTypeIsFound() throws {
+    @Test func testAnOlderPackagePadstackGivingItsKindAsItsTypeIsFound() throws {
         var older = ownPadstack(uuid: ownPadstackID, name: "EP RMQ")
         older["type"] = "top"
         older.removeValue(forKey: "padstack_type")
         let shift = HorizontalPoint(x: 10_000_000, y: 5_000_000)
         let board = try loadBoard(shift: shift, ownPadstackFile: nil, extraPadstackFiles: ["EP.json": older])
-        XCTAssertEqual(exposedPadPolygons(board, layer: HorizontalBoardLayers.topCopper).count, 1)
+        #expect(exposedPadPolygons(board, layer: HorizontalBoardLayers.topCopper).count == 1)
     }
 
     /// The package editor finds the padstack the board does, under either
     /// name, and offers it once when both files carry it.
-    func testThePackageEditorFindsThePackagesOwnPadstackUnderEitherName() throws {
+    @Test func testThePackageEditorFindsThePackagesOwnPadstackUnderEitherName() throws {
         let base = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalPackageOwnPadstackFileNameTests-\(UUID().uuidString)", isDirectory: true)
         temporaryDirectories.append(base)
         let packageDirectory = base.appendingPathComponent("pool/packages/RMQ", isDirectory: true)
         try writeJSON(ownPadstack(uuid: ownPadstackID, name: "EP RMQ"), to: packageDirectory.appendingPathComponent("padstacks/EP.json"))
         let context = HorizontalPoolEditorContext(poolURL: base.appendingPathComponent("pool"), packageDirectoryURL: packageDirectory)
-        XCTAssertEqual(context.padstackJSON(id: ownPadstackID.uppercased())?.string("name"), "EP RMQ")
-        XCTAssertEqual(context.padstackChoices().filter(\.isPackageLocal).map(\.id), [ownPadstackID])
+        #expect(context.padstackJSON(id: ownPadstackID.uppercased())?.string("name") == "EP RMQ")
+        #expect(context.padstackChoices().filter(\.isPackageLocal).map(\.id) == [ownPadstackID])
 
         try writeJSON(ownPadstack(uuid: ownPadstackID, name: "EP RMQ, as Horizon caches it"),
                       to: packageDirectory.appendingPathComponent("padstacks/\(ownPadstackID).json"))
-        XCTAssertEqual(context.padstackJSON(id: ownPadstackID)?.string("name"), "EP RMQ, as Horizon caches it")
-        XCTAssertEqual(context.padstackChoices().filter(\.isPackageLocal).map(\.name), ["EP RMQ, as Horizon caches it"])
+        #expect(context.padstackJSON(id: ownPadstackID)?.string("name") == "EP RMQ, as Horizon caches it")
+        #expect(context.padstackChoices().filter(\.isPackageLocal).map(\.name) == ["EP RMQ, as Horizon caches it"])
     }
 
     /// The pad reaches what draws from the board's pads: the top copper
     /// Gerber has its square, and a plane poured over the package is cut
     /// round it instead of running through it.
-    func testThePadReachesTheGerbersAndAPlanePouredOverIt() throws {
+    @Test func testThePadReachesTheGerbersAndAPlanePouredOverIt() throws {
         let shift = HorizontalPoint(x: 10_000_000, y: 5_000_000)
         let board = try loadBoard(shift: shift, ownPadstackFile: "EP.json")
 
         let gerbers = try Gerber.exportGerbers(board: board)
-        let topCopper = try XCTUnwrap(gerbers[HorizontalBoardLayers.topCopper])
+        let topCopper = try #require(gerbers[HorizontalBoardLayers.topCopper])
         for corner in [HorizontalPoint(x: -950_000, y: -950_000), HorizontalPoint(x: 950_000, y: 950_000)] {
-            XCTAssertTrue(topCopper.contains(Gerber.coordinate(corner + shift)),
-                          "the exposed pad's corner \(corner) reaches top copper")
+            #expect(topCopper.contains(Gerber.coordinate(corner + shift)),
+                    "the exposed pad's corner \(corner) reaches top copper")
         }
 
         func square(_ id: String, x: Double = 0, y: Double = 0, half: Double, layer: Int) -> HorizontalPolygon {
@@ -343,8 +343,8 @@ final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
         poured.planes = [plane]
         poured.planes = HorizontalBoardPlaneUpdater.updateAllPlanes(in: poured).planes
 
-        let fragments = try XCTUnwrap(poured.planes.first?.fragments)
-        XCTAssertFalse(fragments.isEmpty, "the plane pours")
+        let fragments = try #require(poured.planes.first?.fragments)
+        #expect(!fragments.isEmpty, "the plane pours")
         // The fill doesn't reach into the pad: it is cut round the pad, which
         // belongs to no net and so keeps the plane's clearance. The point is
         // inside the pad's square, clear of the padstack's hole at its middle.
@@ -355,6 +355,6 @@ final class HorizontalPackageOwnPadstackFileNameTests: XCTestCase {
             }
             return !fragment.paths.dropFirst().contains { HorizontalBoardOutlines.contains(middle, in: $0) }
         }
-        XCTAssertEqual(covering.count, 0, "the plane doesn't pour through the exposed pad")
+        #expect(covering.count == 0, "the plane doesn't pour through the exposed pad")
     }
 }

@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The live rats' nest a move draws must be the one regenerating the airwires
 /// of the moved board gives. Trees can differ where two links tie, so they are
 /// compared by link count and total length.
-final class HorizontalMovingAirwiresTests: XCTestCase {
+@Suite struct HorizontalMovingAirwiresTests {
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
 
@@ -72,20 +73,19 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
         live: [HorizontalSegment],
         regenerated: [HorizontalSegment],
         nets: Set<String>,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         func length(_ segment: HorizontalSegment) -> Double {
             hypot(segment.to.x - segment.from.x, segment.to.y - segment.from.y)
         }
         let expected = regenerated.filter { $0.netID.map { nets.contains($0.lowercased()) } ?? false }
-        XCTAssertEqual(live.count, expected.count, "airwire count", file: file, line: line)
+        #expect(live.count == expected.count, "airwire count", sourceLocation: sourceLocation)
         let liveLength = live.reduce(0) { $0 + length($1) }
         let expectedLength = expected.reduce(0) { $0 + length($1) }
-        XCTAssertEqual(liveLength, expectedLength, accuracy: max(1, expectedLength * 1e-9), "total length", file: file, line: line)
+        expectEqual(liveLength, expectedLength, accuracy: max(1, expectedLength * 1e-9), "total length", sourceLocation: sourceLocation)
     }
 
-    func testFollowsAMovingPackageAcrossAFill() {
+    @Test func testFollowsAMovingPackageAcrossAFill() {
         var board = HorizontalGerberExportFixture.board()
         addPad("s1", "p1", at: HorizontalPoint(x: 0, y: 0), net: "n", to: &board)
         addPad("s2", "p1", at: HorizontalPoint(x: 10 * mm, y: 0), net: "n", to: &board)
@@ -102,7 +102,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
         board.regenerateAirwires()
 
         let live = board.movingAirwires(packageIDs: ["m"], viaIDs: [], junctionIDs: [], segmentEnds: [:])
-        XCTAssertEqual(live.netIDs, ["n", "n2"])
+        #expect(live.netIDs == ["n", "n2"])
         for offset in [
             HorizontalPoint(x: 0, y: 0),
             HorizontalPoint(x: 3 * mm, y: -2 * mm),
@@ -118,7 +118,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
         }
     }
 
-    func testATrackThatFollowsKeepsItsPadJoined() {
+    @Test func testATrackThatFollowsKeepsItsPadJoined() {
         var board = HorizontalGerberExportFixture.board()
         addPad("s1", "p1", at: HorizontalPoint(x: 0, y: 0), net: "n", to: &board)
         addPad("s2", "p1", at: HorizontalPoint(x: 0, y: 10 * mm), net: "n", to: &board)
@@ -133,7 +133,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
         let live = board.movingAirwires(packageIDs: ["m"], viaIDs: [], junctionIDs: [], segmentEnds: ends)
         for offset in [HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: 4 * mm, y: 7 * mm), HorizontalPoint(x: -10 * mm, y: 9 * mm)] {
             let airwires = live.airwires(offset: offset)
-            XCTAssertEqual(airwires.count, 1, "s1 and m stay one piece; only s2 needs joining")
+            #expect(airwires.count == 1, "s1 and m stay one piece; only s2 needs joining")
             assertSameRatsNest(
                 live: airwires,
                 regenerated: moved(board, packageIDs: ["m"], segmentEnds: ends, by: offset).airwires,
@@ -144,7 +144,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
 
     /// A track's end junction is copper on the track's layer, so a fill of
     /// its net joins it whether it stays put or is dragged in and out.
-    func testATrackEndDraggedThroughAFillIsJoinedWhileInside() {
+    @Test func testATrackEndDraggedThroughAFillIsJoinedWhileInside() {
         var board = HorizontalGerberExportFixture.board()
         addPad("s1", "p1", at: HorizontalPoint(x: 0, y: 0), net: "n", to: &board)
         addPad("s2", "p1", at: HorizontalPoint(x: 10 * mm, y: 0), net: "n", to: &board)
@@ -159,12 +159,12 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
             fragments: [HorizontalPlaneFragment(paths: [square(around: HorizontalPoint(x: 10 * mm, y: 0), half: 3 * mm)], orphan: false)]
         )]
         board.regenerateAirwires()
-        XCTAssertEqual(board.airwires.count, 1, "s1 and s2 are one piece through t1 and the fill; only m needs joining")
+        #expect(board.airwires.count == 1, "s1 and s2 are one piece through t1 and the fill; only m needs joining")
 
         let package = board.movingAirwires(packageIDs: ["m"], viaIDs: [], junctionIDs: [], segmentEnds: [:])
         for offset in [HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: 10 * mm, y: -10 * mm)] {
             let airwires = package.airwires(offset: offset)
-            XCTAssertEqual(airwires.count, offset.x == 0 ? 1 : 0)
+            #expect(airwires.count == (offset.x == 0 ? 1 : 0))
             assertSameRatsNest(live: airwires, regenerated: moved(board, packageIDs: ["m"], segmentEnds: [:], by: offset).airwires, nets: ["n"])
         }
 
@@ -180,7 +180,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
             expected.junctions["j"] = HorizontalPoint(x: end.x + offset.x, y: end.y + offset.y)
             expected.regenerateAirwires()
             let airwires = junction.airwires(offset: offset)
-            XCTAssertEqual(airwires.count, inside ? 1 : 2, "offset \(offset)")
+            #expect(airwires.count == (inside ? 1 : 2), "offset \(offset)")
             assertSameRatsNest(live: airwires, regenerated: expected.airwires, nets: ["n"])
         }
     }
@@ -189,7 +189,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
     /// plan moves both tracks' ends and never lists the bend's junction, which
     /// went with them all the same. Left behind, it was a piece of the net on
     /// its own, and an airwire ran to where it had been.
-    func testTheJunctionOfATrackMovedWholeGoesWithIt() {
+    @Test func testTheJunctionOfATrackMovedWholeGoesWithIt() {
         var board = HorizontalGerberExportFixture.board()
         let bend = HorizontalPoint(x: 10 * mm, y: 5 * mm)
         addPad("a", "p1", at: HorizontalPoint(x: 0, y: 0), net: "n", to: &board)
@@ -202,7 +202,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
             HorizontalSegment(id: "t2", from: bend, to: HorizontalPoint(x: 20 * mm, y: 0), width: 0.2 * mm, layer: top, netID: "n"),
         ]
         board.regenerateAirwires()
-        XCTAssertEqual(board.airwires.count, 1, "a, the bend and b are one piece; only s needs joining")
+        #expect(board.airwires.count == 1, "a, the bend and b are one piece; only s needs joining")
 
         let ends: [String: (from: Bool, to: Bool)] = ["t1": (true, true), "t2": (true, true)]
         let live = board.movingAirwires(packageIDs: ["a", "b"], viaIDs: [], junctionIDs: [], segmentEnds: ends)
@@ -216,16 +216,16 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
             expected.junctions["j"] = bend + offset
             expected.regenerateAirwires()
             let airwires = live.airwires(offset: offset)
-            XCTAssertEqual(airwires.count, 1, "offset \(offset): still only s needs joining")
-            XCTAssertFalse(airwires.contains { $0.from == bend || $0.to == bend } && offset != .zero,
-                           "offset \(offset): no airwire to where the bend was")
+            #expect(airwires.count == 1, "offset \(offset): still only s needs joining")
+            #expect(!(airwires.contains { $0.from == bend || $0.to == bend } && offset != .zero),
+                    "offset \(offset): no airwire to where the bend was")
             assertSameRatsNest(live: airwires, regenerated: expected.airwires, nets: ["n"])
         }
     }
 
     /// R and T during a move (122) turn the moving copper, and its live rats'
     /// nest follows: each pad's airwire leaves from where the turn put it.
-    func testFollowsAPackageTurnedOnTheWay() {
+    @Test func testFollowsAPackageTurnedOnTheWay() {
         var board = HorizontalGerberExportFixture.board()
         addPad("s1", "p1", at: HorizontalPoint(x: 0, y: 0), net: "n", to: &board)
         addPad("s2", "p1", at: HorizontalPoint(x: 0, y: 10 * mm), net: "n2", to: &board)
@@ -253,16 +253,16 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
                 nets: live.netIDs
             )
             let p1 = placement.applying(to: HorizontalPoint(x: 8 * mm, y: 0))
-            XCTAssertTrue(airwires.contains { $0.from == p1 || $0.to == p1 }, "n's airwire leaves from the turned pad")
+            #expect(airwires.contains { $0.from == p1 || $0.to == p1 }, "n's airwire leaves from the turned pad")
         }
     }
 
     /// On a real board: packages moved with their tracks following, against a
     /// regeneration of each moved board.
-    func testMatchesRegenerationOnARealBoard() throws {
+    @Test(.requiresRealBoard) func testMatchesRegenerationOnARealBoard() throws {
         let base = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HORIZONTAL_REAL_BOARD_FOLDER"] ?? "/nonexistent")
         guard FileManager.default.fileExists(atPath: base.appendingPathComponent("board.json").path) else {
-            throw XCTSkip("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
+            try Test.cancel("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
         }
         var diagnostics = [HorizontalDiagnostic]()
         let board = try HorizontalBoard.load(
@@ -303,7 +303,7 @@ final class HorizontalMovingAirwiresTests: XCTestCase {
                 compared += 1
             }
         }
-        XCTAssertGreaterThan(compared, 0)
-        XCTAssertGreaterThan(liveAirwireCount, 0, "the moves leave airwires to compare")
+        #expect(compared > 0)
+        #expect(liveAirwireCount > 0, "the moves leave airwires to compare")
     }
 }

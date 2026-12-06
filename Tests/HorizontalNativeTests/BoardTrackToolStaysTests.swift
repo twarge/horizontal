@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The track tool stays once a route ends, waiting for the click that starts
@@ -12,7 +12,7 @@ import XCTest
 /// A route needs clicks, which a mounted canvas can't be sent, so the routes
 /// that end on copper are `BoardTrackLoopTests`'; these drive the tool waiting.
 @MainActor
-final class BoardTrackToolStaysTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardTrackToolStaysTests {
     @MainActor private final class State: ObservableObject {
         @Published var delivery: HorizontalPlaneFillDelivery?
         @Published var revision = 0
@@ -125,7 +125,7 @@ final class BoardTrackToolStaysTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -136,13 +136,13 @@ final class BoardTrackToolStaysTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil && self.drawnAirwireIDs(state) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         return (window, key)
     }
@@ -150,7 +150,7 @@ final class BoardTrackToolStaysTests: XCTestCase {
     /// Waiting for a route the tool has laid nothing, so a pour's fills are
     /// taken at once, where they used to wait until the tool was left; and
     /// Escape, with no route under way, leaves the tool with them still there.
-    func testTheToolWaitingForARouteTakesNewFillsAndEscapeLeavesIt() async throws {
+    @Test(.requiresMetal) func testTheToolWaitingForARouteTakesNewFillsAndEscapeLeavesIt() async throws {
         let board = fixture()
         let state = State(board)
         let (window, key) = try await mount(state)
@@ -158,83 +158,83 @@ final class BoardTrackToolStaysTests: XCTestCase {
 
         state.actions?.dispatch(.drawTrack)
         let armed = await settle { routing(state) }
-        XCTAssertTrue(armed)
+        #expect(armed)
 
         state.delivery = delivery(for: board, revision: 1)
         let taken = await settle { drawnAirwireIDs(state) == ["airwire/gnd/1"] }
-        XCTAssertTrue(taken, "the scene draws the pour's airwires, so it took the fills")
-        XCTAssertTrue(routing(state), "and the tool is still waiting")
+        #expect(taken, "the scene draws the pour's airwires, so it took the fills")
+        #expect(routing(state), "and the tool is still waiting")
 
         try key(53, "\u{1b}")
         let left = await settle { !routing(state) }
-        XCTAssertTrue(left, "Escape with no route under way leaves the tool")
-        XCTAssertEqual(state.actions?.canCancelInteraction, false)
-        XCTAssertEqual(drawnAirwireIDs(state), ["airwire/gnd/1"], "leaving puts back no board from before the pour")
-        XCTAssertTrue(state.committed.isEmpty, "and reports no edit")
+        #expect(left, "Escape with no route under way leaves the tool")
+        #expect(state.actions?.canCancelInteraction == false)
+        #expect(drawnAirwireIDs(state) == ["airwire/gnd/1"], "leaving puts back no board from before the pour")
+        #expect(state.committed.isEmpty, "and reports no edit")
     }
 
     /// A board replaced under the tool, by an undo, a schematic sync or an
     /// MCP edit, used to end it; waiting, it keeps going on the new board,
     /// and the route inspector with it. Return then leaves it, as Escape does.
-    func testTheToolStaysWhenTheBoardIsReplacedUnderItAndReturnLeavesIt() async throws {
+    @Test(.requiresMetal) func testTheToolStaysWhenTheBoardIsReplacedUnderItAndReturnLeavesIt() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
 
         state.actions?.dispatch(.drawTrack)
         let armed = await settle { routing(state) && state.model.isRouting && state.model.state != nil }
-        XCTAssertTrue(armed)
+        #expect(armed)
 
         state.revision += 1
         try? await Task.sleep(for: .milliseconds(300))
-        XCTAssertTrue(routing(state), "the tool keeps waiting for a route")
-        XCTAssertTrue(state.model.isRouting, "and the inspector stays")
-        XCTAssertEqual(state.model.state?.hasStarted, false)
+        #expect(routing(state), "the tool keeps waiting for a route")
+        #expect(state.model.isRouting, "and the inspector stays")
+        #expect(state.model.state?.hasStarted == false)
 
         try key(36, "\r")
         let left = await settle { !routing(state) && !state.model.isRouting }
-        XCTAssertTrue(left, "Return with no route under way leaves the tool")
-        XCTAssertTrue(state.committed.isEmpty)
+        #expect(left, "Return with no route under way leaves the tool")
+        #expect(state.committed.isEmpty)
     }
 
     /// Undo, the step after a route most of all, puts a board back under the
     /// tool waiting for the next: it waits on, for a route on that board.
-    func testTheToolWaitsOnThroughAnUndo() async throws {
+    @Test(.requiresMetal) func testTheToolWaitsOnThroughAnUndo() async throws {
         let board = fixture()
         let state = State(board)
         let (window, key) = try await mount(state)
         defer { window.close() }
 
         // A step to take back: the part moved up one grid step.
-        XCTAssertEqual(state.actions?.selectComponents?(["component"]), true)
+        #expect(state.actions?.selectComponents?(["component"]) == true)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         try key(126, "\u{f700}")
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
+        #expect(moving)
         state.undo.beginUndoGrouping()
         try key(36, "\r")
         state.undo.endUndoGrouping()
         let moved = await settle { state.committed.last?.packages.first?.position != start }
-        XCTAssertTrue(moved)
-        XCTAssertTrue(state.undo.canUndo)
+        #expect(moved)
+        #expect(state.undo.canUndo)
 
         state.actions?.dispatch(.drawTrack)
         let armed = await settle { routing(state) && state.model.isRouting }
-        XCTAssertTrue(armed)
+        #expect(armed)
 
         state.undo.undo()
         let undone = await settle { state.committed.last?.packages.first?.position == start }
-        XCTAssertTrue(undone, "the part is back")
+        #expect(undone, "the part is back")
         try? await Task.sleep(for: .milliseconds(200))
-        XCTAssertTrue(routing(state), "and the tool still waits for a route")
-        XCTAssertTrue(state.model.isRouting)
-        XCTAssertEqual(state.model.state?.hasStarted, false)
+        #expect(routing(state), "and the tool still waits for a route")
+        #expect(state.model.isRouting)
+        #expect(state.model.state?.hasStarted == false)
 
         try key(53, "\u{1b}")
         let left = await settle { !routing(state) }
-        XCTAssertTrue(left)
-        XCTAssertEqual(state.committed.last?.packages.first?.position, start, "leaving the tool keeps the undo")
+        #expect(left)
+        #expect(state.committed.last?.packages.first?.position == start, "leaving the tool keeps the undo")
     }
 }
 #endif

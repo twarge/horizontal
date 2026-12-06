@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Pin Net, in a via's right-click menu and as the Design menu's Pin Via
@@ -16,7 +16,7 @@ import XCTest
 /// board is `PinnedViaFixture`'s: R1's pad 1 routed to R2's through two
 /// vias, on +3V3.
 @MainActor
-final class BoardPinNetOnAViaTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardPinNetOnAViaTests {
     @MainActor private final class State: ObservableObject {
         var source: HorizontalBoard
         let poolURL: URL
@@ -53,13 +53,12 @@ final class BoardPinNetOnAViaTests: XCTestCase {
 
     private var fixture: PinnedViaFixture!
 
-    override func setUpWithError() throws {
+    init() throws {
         fixture = try PinnedViaFixture()
     }
 
-    override func tearDown() {
+    isolated deinit {
         fixture?.remove()
-        super.tearDown()
     }
 
     private var poolURL: URL {
@@ -78,7 +77,7 @@ final class BoardPinNetOnAViaTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> NSWindow {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -89,7 +88,7 @@ final class BoardPinNetOnAViaTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         return window
     }
 
@@ -100,8 +99,8 @@ final class BoardPinNetOnAViaTests: XCTestCase {
         body()
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == commits + 1 }
-        XCTAssertTrue(committed)
-        return try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        return try #require(state.committed.last)
     }
 
     private func pinned(_ board: HorizontalBoard) -> Set<String> {
@@ -110,7 +109,7 @@ final class BoardPinNetOnAViaTests: XCTestCase {
 
     private func via(_ board: HorizontalBoard, at x: Double, _ y: Double) throws -> HorizontalMarker {
         let point = HorizontalPoint(x: x * 1_000_000, y: y * 1_000_000)
-        return try XCTUnwrap(board.vias.first { $0.position == point }, "no via at (\(x), \(y))")
+        return try #require(board.vias.first { $0.position == point }, "no via at (\(x), \(y))")
     }
 
     private func ref(_ via: HorizontalMarker) -> HorizontalSelectableRef {
@@ -122,19 +121,19 @@ final class BoardPinNetOnAViaTests: XCTestCase {
     /// Pin Net is a via's: on one its copper gives a net and that does not
     /// hold it, alone or in the selection the clicked via is part of. A via
     /// that holds its net has Clear Net instead, and one on no net Set Net….
-    func testPinNetIsOfferedOnAViaItsCopperGivesANetItDoesNotHold() throws {
+    @Test func testPinNetIsOfferedOnAViaItsCopperGivesANetItDoesNotHold() throws {
         try fixture.edit(PinnedViaFixture.route(down: (20, 20, "+3V3", false), up: (30, 20, "+3V3", true))
                          + [PinnedViaFixture.via(50, 30, "+3V3", pinned: true)])
         var board = try fixture.board
         // The stitching via let go of its net: it stands alone, on none.
-        XCTAssertTrue(BoardSetNet.clearNet(on: [ref(try via(board, at: 50, 30))], in: &board))
+        #expect(BoardSetNet.clearNet(on: [ref(try via(board, at: 50, 30))], in: &board))
         board = HorizontalBoardConnectivity.recompute(board)
         let free = try via(board, at: 20, 20), held = try via(board, at: 30, 20), bare = try via(board, at: 50, 30)
-        XCTAssertNotNil(free.netID)
-        XCTAssertNil(free.netSetID)
-        XCTAssertNotNil(held.netSetID)
-        XCTAssertNil(bare.netID)
-        let track = try XCTUnwrap(board.tracks.first)
+        #expect(free.netID != nil)
+        #expect(free.netSetID == nil)
+        #expect(held.netSetID != nil)
+        #expect(bare.netID == nil)
+        let track = try #require(board.tracks.first)
         let trackRef = HorizontalSelectableRef(id: track.id, type: .track)
 
         func title(_ ref: HorizontalSelectableRef, _ selection: [HorizontalSelectableRef]) -> String? {
@@ -143,18 +142,18 @@ final class BoardPinNetOnAViaTests: XCTestCase {
             }
             return title
         }
-        XCTAssertEqual(title(ref(free), []), "Pin Net")
-        XCTAssertNil(title(ref(held), []), "it holds its net already")
-        XCTAssertNil(title(ref(bare), []), "it has no net to pin")
-        XCTAssertEqual(title(ref(held), [ref(held), ref(free), trackRef]), "Pin Net", "the selection it is part of has one to pin")
-        XCTAssertEqual(title(ref(free), [ref(held)]), "Pin Net", "outside the selection, the clicked via alone")
-        XCTAssertNil(title(ref(held), [ref(free)]), "outside the selection, the clicked via alone, which is pinned")
-        XCTAssertNil(title(trackRef, [trackRef, ref(free)]), "a via's menu, not a track's")
+        #expect(title(ref(free), []) == "Pin Net")
+        #expect(title(ref(held), []) == nil, "it holds its net already")
+        #expect(title(ref(bare), []) == nil, "it has no net to pin")
+        #expect(title(ref(held), [ref(held), ref(free), trackRef]) == "Pin Net", "the selection it is part of has one to pin")
+        #expect(title(ref(free), [ref(held)]) == "Pin Net", "outside the selection, the clicked via alone")
+        #expect(title(ref(held), [ref(free)]) == nil, "outside the selection, the clicked via alone, which is pinned")
+        #expect(title(trackRef, [trackRef, ref(free)]) == nil, "a via's menu, not a track's")
 
-        XCTAssertEqual(BoardViaNetCommands.pinnableVias(among: [ref(held), ref(free), ref(bare), trackRef, ref(free)], in: board).map(\.id),
-                       [free.id], "once each, and only the one to pin")
-        XCTAssertEqual(BoardViaNetCommands.commandSignature([ref(free)], in: board) & 4, 4, "the commands are republished for it")
-        XCTAssertEqual(BoardViaNetCommands.commandSignature([ref(held)], in: board) & 4, 0)
+        #expect(BoardViaNetCommands.pinnableVias(among: [ref(held), ref(free), ref(bare), trackRef, ref(free)], in: board).map(\.id)
+                == [free.id], "once each, and only the one to pin")
+        #expect(BoardViaNetCommands.commandSignature([ref(free)], in: board) & 4 == 4, "the commands are republished for it")
+        #expect(BoardViaNetCommands.commandSignature([ref(held)], in: board) & 4 == 0)
     }
 
     // MARK: - What it does
@@ -162,60 +161,60 @@ final class BoardPinNetOnAViaTests: XCTestCase {
     /// The via holds the net it had; no net changes. Saved, it is written
     /// with the pin and the other via without. With the tracks gone the
     /// pinned via keeps +3V3 and the other is on no net.
-    func testPinNetPinsTheNetTheViaHasWhichItKeepsWhenItsTracksGo() throws {
+    @Test func testPinNetPinsTheNetTheViaHasWhichItKeepsWhenItsTracksGo() throws {
         try fixture.edit(PinnedViaFixture.route(down: (20, 20, "+3V3", false), up: (30, 20, "+3V3", false)))
         var board = try fixture.board
         let rail = try fixture.net("+3V3")
         let down = try via(board, at: 20, 20), up = try via(board, at: 30, 20)
-        XCTAssertEqual(down.netID?.lowercased(), rail)
-        XCTAssertTrue(pinned(board).isEmpty)
+        #expect(down.netID?.lowercased() == rail)
+        #expect(pinned(board).isEmpty)
 
-        XCTAssertTrue(BoardViaNetCommands.pinNets(on: [ref(down)], in: &board))
-        XCTAssertEqual(pinned(board), [down.id.lowercased()], "the one asked for")
-        XCTAssertEqual(try via(board, at: 20, 20).netSetID?.lowercased(), rail)
-        XCTAssertFalse(BoardViaNetCommands.pinNets(on: [ref(down)], in: &board), "it is pinned already")
+        #expect(BoardViaNetCommands.pinNets(on: [ref(down)], in: &board))
+        #expect(pinned(board) == [down.id.lowercased()], "the one asked for")
+        #expect(try via(board, at: 20, 20).netSetID?.lowercased() == rail)
+        #expect(!BoardViaNetCommands.pinNets(on: [ref(down)], in: &board), "it is pinned already")
         let resolved = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(Set(resolved.vias.compactMap { $0.netID?.lowercased() }), [rail], "no net changed")
-        XCTAssertTrue(resolved.tracks.allSatisfy { $0.netID?.lowercased() == rail })
+        #expect(Set(resolved.vias.compactMap { $0.netID?.lowercased() }) == [rail], "no net changed")
+        #expect(resolved.tracks.allSatisfy { $0.netID?.lowercased() == rail })
 
         try fixture.commit(board)
         let entries = try fixture.viaEntries()
-        XCTAssertEqual(entries.first { $0.key.lowercased() == down.id.lowercased() }?.value.string("net_set")?.lowercased(), rail)
-        XCTAssertNil(entries.first { $0.key.lowercased() == up.id.lowercased() }?.value["net_set"], "the other via holds none")
+        #expect(entries.first { $0.key.lowercased() == down.id.lowercased() }?.value.string("net_set")?.lowercased() == rail)
+        #expect(entries.first { $0.key.lowercased() == up.id.lowercased() }?.value["net_set"] == nil, "the other via holds none")
 
         var bare = try fixture.board
         bare.tracks.removeAll()
         bare = HorizontalBoardConnectivity.recompute(bare)
-        XCTAssertEqual(try via(bare, at: 20, 20).netID?.lowercased(), rail, "pinned, it keeps its net")
-        XCTAssertNil(try via(bare, at: 30, 20).netID, "the other went with its tracks")
+        #expect(try via(bare, at: 20, 20).netID?.lowercased() == rail, "pinned, it keeps its net")
+        #expect(try via(bare, at: 30, 20).netID == nil, "the other went with its tracks")
     }
 
     /// On the canvas it pins every selected via that has a net to pin, as
     /// one edit Undo takes back, and then has nothing left to offer.
-    func testPinNetPinsEverySelectedViaWithANetAsOneUndoableEdit() async throws {
+    @Test(.requiresMetal) func testPinNetPinsEverySelectedViaWithANetAsOneUndoableEdit() async throws {
         try fixture.edit(PinnedViaFixture.route(down: (20, 20, "+3V3", false), up: (30, 20, "+3V3", false))
                          + [PinnedViaFixture.via(50, 30, "+3V3", pinned: true)])
         let board = try fixture.board
-        XCTAssertEqual(pinned(board).count, 1, "the stitching via alone")
+        #expect(pinned(board).count == 1, "the stitching via alone")
         let state = State(board, poolURL: poolURL)
         let window = try await mount(state)
         defer { window.close() }
-        XCTAssertEqual(state.actions?.canPinViaNets, false, "nothing selected")
+        #expect(state.actions?.canPinViaNets == false, "nothing selected")
 
         state.actions?.dispatch(.selectAll)
         let ready = await settle { state.actions?.canPinViaNets == true }
-        XCTAssertTrue(ready, "the selection has vias to pin")
+        #expect(ready, "the selection has vias to pin")
         let after = try await commit(state) { state.actions?.dispatch(.pinViaNets) }
-        XCTAssertEqual(pinned(after).count, 3, "both routed vias, and the one pinned before")
+        #expect(pinned(after).count == 3, "both routed vias, and the one pinned before")
         let rail = try fixture.net("+3V3")
-        XCTAssertTrue(after.vias.allSatisfy { $0.netSetID?.lowercased() == rail && $0.netID?.lowercased() == rail })
-        XCTAssertEqual(state.undo.undoActionName, "Pin Net")
+        #expect(after.vias.allSatisfy { $0.netSetID?.lowercased() == rail && $0.netID?.lowercased() == rail })
+        #expect(state.undo.undoActionName == "Pin Net")
         let spent = await settle { state.actions?.canPinViaNets == false && state.actions?.canClearViaNets == true }
-        XCTAssertTrue(spent, "nothing is left to pin, and every one can be cleared")
+        #expect(spent, "nothing is left to pin, and every one can be cleared")
 
         state.undo.undo()
         let undone = await settle { self.pinned(state.committed.last ?? after).count == 1 }
-        XCTAssertTrue(undone, "undo takes both pins off again")
+        #expect(undone, "undo takes both pins off again")
     }
 }
 #endif

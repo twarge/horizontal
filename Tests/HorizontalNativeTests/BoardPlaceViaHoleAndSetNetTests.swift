@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Horizon's Place via, Place hole and Set via net on the board canvas.
@@ -15,7 +15,13 @@ import XCTest
 /// netless copper a net, pinned on its vias. Each is written as Horizon
 /// writes it and reads back.
 @MainActor
-final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardPlaceViaHoleAndSetNetTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         var source: HorizontalBoard
         let poolURL: URL
@@ -91,11 +97,11 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-place-via-hole-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
         let boardURL = url.appendingPathComponent("board.json")
-        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: boardURL)) as? [String: Any])
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: boardURL)) as? [String: Any])
         let starterVias = (json["vias"] as? [String: Any] ?? [:]).values.compactMap { $0 as? [String: Any] }
         var junctions = json["junctions"] as? [String: Any] ?? [:]
         for case let junction as String in starterVias.map({ $0["junction"] }) {
@@ -117,12 +123,12 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
         holePadstackData = try JSONSerialization.data(withJSONObject: holePadstackJSON(), options: [.sortedKeys])
         try holePadstackData.write(to: padstacks.appendingPathComponent("hole-round.json"))
         archive = try HorizontalProjectArchive.completeProject(from: url)
-        return try XCTUnwrap(project.board)
+        return try #require(project.board)
     }
 
     private var gndNetID: String {
         get throws {
-            try XCTUnwrap(project.board?.netDetails.values.first { $0.name == "GND" }?.id).lowercased()
+            try #require(project.board?.netDetails.values.first { $0.name == "GND" }?.id).lowercased()
         }
     }
 
@@ -138,7 +144,7 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -149,13 +155,13 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         return (window, key)
     }
@@ -166,127 +172,127 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
         state.actions?.dispatch(command)
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == commits + 1 }
-        XCTAssertTrue(committed)
-        return try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        return try #require(state.committed.last)
     }
 
     private func boardEntries(_ key: String) throws -> [String: [String: Any]] {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         return (json[key] as? [String: Any] ?? [:]).compactMapValues { $0 as? [String: Any] }
     }
 
     // MARK: - Place Via
 
-    func testPlaceViaAsksForANetAndPutsDownTheRulesViaPinnedOnItEachClick() async throws {
+    @Test(.requiresMetal) func testPlaceViaAsksForANetAndPutsDownTheRulesViaPinnedOnItEachClick() async throws {
         let board = try fixture()
         let gnd = try gndNetID
-        let rule = try XCTUnwrap(board.routeVia(netID: gnd), "the template's via rule takes every net")
+        let rule = try #require(board.routeVia(netID: gnd), "the template's via rule takes every net")
         let state = State(board, poolURL: projectPoolURL)
         let (window, _) = try await mount(state)
         defer { window.close() }
 
-        XCTAssertEqual(state.actions?.canPlaceVia, true)
+        #expect(state.actions?.canPlaceVia == true)
         state.actions?.dispatch(.placeVia)
         let asked = await settle { state.actions?.netChoices != nil }
-        XCTAssertTrue(asked, "the net chooser comes up first, as Horizon's tool asks")
-        XCTAssertEqual(state.actions?.netChoices?.map(\.title), ["GND"])
+        #expect(asked, "the net chooser comes up first, as Horizon's tool asks")
+        #expect(state.actions?.netChoices?.map(\.title) == ["GND"])
         state.actions?.chooseNet?(gnd)
         let placing = await settle { state.actions?.canCommitInteraction == true && state.actions?.netChoices == nil }
-        XCTAssertTrue(placing, "the chooser goes and the via follows the cursor")
-        XCTAssertEqual(state.actions?.canPlaceVia, false, "one tool at a time")
+        #expect(placing, "the chooser goes and the via follows the cursor")
+        #expect(state.actions?.canPlaceVia == false, "one tool at a time")
 
         let after = try await commit(state, .commitInteraction)
-        XCTAssertEqual(state.actions?.canCommitInteraction, true, "the tool stays for the next via, as Horizon's does")
-        XCTAssertEqual(after.vias.count, 1)
-        let via = try XCTUnwrap(after.vias.first)
-        XCTAssertEqual(via.netSetID, gnd, "pinned on the net chosen")
-        XCTAssertEqual(via.netID, gnd)
-        XCTAssertEqual(via.padstackID, rule.padstackID)
-        XCTAssertEqual(via.size, rule.diameter)
-        XCTAssertEqual(via.holeSize, rule.holeDiameter)
-        XCTAssertTrue(via.fromRules, "and goes on taking its shape from the rules")
-        XCTAssertEqual(after.viaHoles.map(\.id), ["\(via.id)/hole"])
-        XCTAssertTrue(after.junctions.values.contains(via.position), "it stands on a junction, as Horizon's via does")
+        #expect(state.actions?.canCommitInteraction == true, "the tool stays for the next via, as Horizon's does")
+        #expect(after.vias.count == 1)
+        let via = try #require(after.vias.first)
+        #expect(via.netSetID == gnd, "pinned on the net chosen")
+        #expect(via.netID == gnd)
+        #expect(via.padstackID == rule.padstackID)
+        #expect(via.size == rule.diameter)
+        #expect(via.holeSize == rule.holeDiameter)
+        #expect(via.fromRules, "and goes on taking its shape from the rules")
+        #expect(after.viaHoles.map(\.id) == ["\(via.id)/hole"])
+        #expect(after.junctions.values.contains(via.position), "it stands on a junction, as Horizon's via does")
 
         let second = try await commit(state, .commitInteraction)
-        XCTAssertEqual(second.vias.count, 2, "a click is a via")
+        #expect(second.vias.count == 2, "a click is a via")
         state.actions?.dispatch(.cancelInteraction)
         let ended = await settle { state.actions?.canCommitInteraction == false }
-        XCTAssertTrue(ended, "Esc ends the tool")
-        XCTAssertEqual(state.committed.count, 2, "and puts nothing down")
+        #expect(ended, "Esc ends the tool")
+        #expect(state.committed.count == 2, "and puts nothing down")
 
         try HorizontalProjectJSONApplicator.apply(board: second, in: project, to: &archive)
-        let entry = try XCTUnwrap(try boardEntries("vias")[via.id], "written under its id")
-        XCTAssertEqual(entry["net_set"] as? String, gnd)
-        XCTAssertEqual((entry["padstack"] as? String)?.lowercased(), rule.padstackID.lowercased())
-        XCTAssertEqual(entry["from_rules"] as? Bool, true)
-        let junction = try XCTUnwrap(entry["junction"] as? String)
-        XCTAssertNotNil(try boardEntries("junctions")[junction], "on a junction the file has")
+        let entry = try #require(try boardEntries("vias")[via.id], "written under its id")
+        #expect((entry["net_set"] as? String) == gnd)
+        #expect((entry["padstack"] as? String)?.lowercased() == rule.padstackID.lowercased())
+        #expect((entry["from_rules"] as? Bool) == true)
+        let junction = try #require(entry["junction"] as? String)
+        #expect(try boardEntries("junctions")[junction] != nil, "on a junction the file has")
 
-        let reloaded = try XCTUnwrap(try HorizontalProject.loadSnapshot(of: archive).board)
-        let read = try XCTUnwrap(reloaded.vias.first { $0.id == via.id })
-        XCTAssertEqual(read.netSetID, gnd)
-        XCTAssertEqual(read.position, via.position)
+        let reloaded = try #require(try HorizontalProject.loadSnapshot(of: archive).board)
+        let read = try #require(reloaded.vias.first { $0.id == via.id })
+        #expect(read.netSetID == gnd)
+        #expect(read.position == via.position)
     }
 
     // MARK: - Place Board Hole
 
-    func testPlaceBoardHoleTakesAHolePadstackFromThePoolsTurnsWithRAndIsWrittenCachedAndReadBack() async throws {
+    @Test(.requiresMetal) func testPlaceBoardHoleTakesAHolePadstackFromThePoolsTurnsWithRAndIsWrittenCachedAndReadBack() async throws {
         let state = State(try fixture(), poolURL: projectPoolURL)
         let (window, key) = try await mount(state)
         defer { window.close() }
 
-        XCTAssertEqual(state.actions?.canPlaceBoardHole, true)
+        #expect(state.actions?.canPlaceBoardHole == true)
         state.actions?.dispatch(.placeBoardHole)
         let listed = await settle { state.actions?.holePadstackChoices?.contains { $0.id == self.holePadstackID } == true }
-        XCTAssertTrue(listed, "the chooser lists the pool's hole padstack: \(state.actions?.holePadstackChoices?.map(\.name) ?? [])")
-        XCTAssertTrue(state.actions?.holePadstackChoices?.allSatisfy { ["hole", "mechanical"].contains($0.type) } == true,
-                      "and only hole and mechanical padstacks, as Horizon's chooser")
+        #expect(listed, "the chooser lists the pool's hole padstack: \(state.actions?.holePadstackChoices?.map(\.name) ?? [])")
+        #expect(state.actions?.holePadstackChoices?.allSatisfy { ["hole", "mechanical"].contains($0.type) } == true,
+                "and only hole and mechanical padstacks, as Horizon's chooser")
         state.actions?.chooseHolePadstack?(holePadstackID)
         let placing = await settle { state.actions?.canCommitInteraction == true && state.actions?.holePadstackChoices == nil }
-        XCTAssertTrue(placing, "the chooser goes and the hole follows the cursor")
+        #expect(placing, "the chooser goes and the hole follows the cursor")
 
         try key(15, "r")
         let after = try await commit(state, .commitInteraction)
-        XCTAssertEqual(state.actions?.canCommitInteraction, true, "the tool stays for the next hole")
-        XCTAssertEqual(after.holes.count, 1)
-        let hole = try XCTUnwrap(after.holes.first)
-        XCTAssertEqual(hole.padstackID, holePadstackID)
-        XCTAssertEqual(hole.diameter, 400_000, "the padstack's own hole diameter")
-        XCTAssertTrue(hole.plated)
-        XCTAssertNil(hole.netID)
-        XCTAssertEqual(hole.angle, 49_152, "turned a quarter clockwise by R, as R turns what the board places")
-        XCTAssertEqual(hole.parameterSet, ["hole_diameter": 400_000, "hole_annular_ring": 200_000],
-                       "the parameters it requires, at the padstack's values, as Horizon's tool gives them")
+        #expect(state.actions?.canCommitInteraction == true, "the tool stays for the next hole")
+        #expect(after.holes.count == 1)
+        let hole = try #require(after.holes.first)
+        #expect(hole.padstackID == holePadstackID)
+        #expect(hole.diameter == 400_000, "the padstack's own hole diameter")
+        #expect(hole.plated)
+        #expect(hole.netID == nil)
+        #expect(hole.angle == 49_152, "turned a quarter clockwise by R, as R turns what the board places")
+        #expect(hole.parameterSet == ["hole_diameter": 400_000, "hole_annular_ring": 200_000],
+                "the parameters it requires, at the padstack's values, as Horizon's tool gives them")
         state.actions?.dispatch(.cancelInteraction)
 
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        let entry = try XCTUnwrap(try boardEntries("holes")[hole.id], "written under its id")
-        XCTAssertEqual(entry["padstack"] as? String, holePadstackID)
-        let placement = try XCTUnwrap(entry["placement"] as? [String: Any])
-        XCTAssertEqual((placement["shift"] as? [NSNumber])?.map(\.doubleValue), [hole.position.x, hole.position.y])
-        XCTAssertEqual(placement["angle"] as? Int, 49_152)
-        XCTAssertEqual(placement["mirror"] as? Bool, false)
-        let parameters = try XCTUnwrap(entry["parameter_set"] as? [String: Any])
-        XCTAssertEqual((parameters["hole_diameter"] as? NSNumber)?.intValue, 400_000)
-        XCTAssertEqual((parameters["hole_annular_ring"] as? NSNumber)?.intValue, 200_000)
-        XCTAssertNil(entry["net"], "a hole on no net")
+        let entry = try #require(try boardEntries("holes")[hole.id], "written under its id")
+        #expect((entry["padstack"] as? String) == holePadstackID)
+        let placement = try #require(entry["placement"] as? [String: Any])
+        #expect((placement["shift"] as? [NSNumber])?.map(\.doubleValue) == [hole.position.x, hole.position.y])
+        #expect((placement["angle"] as? Int) == 49_152)
+        #expect((placement["mirror"] as? Bool) == false)
+        let parameters = try #require(entry["parameter_set"] as? [String: Any])
+        #expect((parameters["hole_diameter"] as? NSNumber)?.intValue == 400_000)
+        #expect((parameters["hole_annular_ring"] as? NSNumber)?.intValue == 200_000)
+        #expect(entry["net"] == nil, "a hole on no net")
         let cachedPath = "\(project.poolDirectory ?? "pool")/\(HorizontalProjectArchive.cachedPadstackPath(holePadstackID))"
-        XCTAssertEqual(archive.regularFileData(relativePath: cachedPath), holePadstackData,
-                       "the padstack cached into the project pool as the pool has it")
+        #expect(archive.regularFileData(relativePath: cachedPath) == holePadstackData,
+                "the padstack cached into the project pool as the pool has it")
 
-        let reloaded = try XCTUnwrap(try HorizontalProject.loadSnapshot(of: archive).board)
-        let read = try XCTUnwrap(reloaded.holes.first { $0.id == hole.id }, "it reads back: \(reloaded.holes.map(\.id))")
-        XCTAssertEqual(read.position, hole.position)
-        XCTAssertEqual(read.diameter, 400_000)
-        XCTAssertEqual(read.angle, 49_152)
-        XCTAssertEqual(read.padstackID, holePadstackID)
+        let reloaded = try #require(try HorizontalProject.loadSnapshot(of: archive).board)
+        let read = try #require(reloaded.holes.first { $0.id == hole.id }, "it reads back: \(reloaded.holes.map(\.id))")
+        #expect(read.position == hole.position)
+        #expect(read.diameter == 400_000)
+        #expect(read.angle == 49_152)
+        #expect(read.padstackID == holePadstackID)
     }
 
     // MARK: - Set Net
 
-    func testSetNetGivesNetlessCopperTheNetPinnedOnItsViaAndUndoTakesItBack() async throws {
+    @Test(.requiresMetal) func testSetNetGivesNetlessCopperTheNetPinnedOnItsViaAndUndoTakesItBack() async throws {
         let mm = self.mm
         let board = try fixture { json in
             var junctions = json["junctions"] as? [String: Any] ?? [:]
@@ -300,8 +306,8 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
                                    "from_rules": false, "source": "local", "locked": false]]
         }
         let gnd = try gndNetID
-        XCTAssertNil(board.tracks.first?.netID, "copper on no net")
-        XCTAssertNil(board.vias.first?.netID)
+        #expect(board.tracks.first?.netID == nil, "copper on no net")
+        #expect(board.vias.first?.netID == nil)
         let state = State(board, poolURL: projectPoolURL)
         let (window, _) = try await mount(state)
         defer { window.close() }
@@ -309,30 +315,30 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
         state.actions?.dispatch(.selectAll)
         state.actions?.dispatch(.setNet)
         let asked = await settle { state.actions?.netChoices != nil }
-        XCTAssertTrue(asked, "the net chooser comes up for the copper that can take a net")
+        #expect(asked, "the net chooser comes up for the copper that can take a net")
         let commits = state.committed.count
         state.undo.beginUndoGrouping()
         state.actions?.chooseNet?(gnd)
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == commits + 1 }
-        XCTAssertTrue(committed)
-        let after = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(after.vias.first?.netSetID, gnd, "pinned on the via")
-        XCTAssertEqual(after.tracks.first?.netID, gnd, "and the track it ends on has it from there")
-        XCTAssertEqual(state.undo.undoActionName, "Set Net")
+        #expect(committed)
+        let after = try #require(state.committed.last)
+        #expect(after.vias.first?.netSetID == gnd, "pinned on the via")
+        #expect(after.tracks.first?.netID == gnd, "and the track it ends on has it from there")
+        #expect(state.undo.undoActionName == "Set Net")
 
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        XCTAssertEqual(try boardEntries("vias")["v1"]?["net_set"] as? String, gnd)
-        let reloaded = try XCTUnwrap(try HorizontalProject.loadSnapshot(of: archive).board)
-        XCTAssertEqual(reloaded.vias.first?.netSetID, gnd)
-        XCTAssertEqual(reloaded.tracks.first?.netID, gnd, "the track reads back on the net")
+        #expect(try (boardEntries("vias")["v1"]?["net_set"] as? String) == gnd)
+        let reloaded = try #require(try HorizontalProject.loadSnapshot(of: archive).board)
+        #expect(reloaded.vias.first?.netSetID == gnd)
+        #expect(reloaded.tracks.first?.netID == gnd, "the track reads back on the net")
 
         state.undo.undo()
         let undone = await settle { state.committed.last?.vias.first?.netSetID == nil }
-        XCTAssertTrue(undone, "undo takes the net off again")
+        #expect(undone, "undo takes the net off again")
     }
 
-    func testSetNetOnCopperThatCantTakeOneAsksNothing() async throws {
+    @Test(.requiresMetal) func testSetNetOnCopperThatCantTakeOneAsksNothing() async throws {
         let mm = self.mm
         let board = try fixture { json in
             var junctions = json["junctions"] as? [String: Any] ?? [:]
@@ -349,8 +355,8 @@ final class BoardPlaceViaHoleAndSetNetTests: XCTestCase {
         state.actions?.dispatch(.selectAll)
         state.actions?.dispatch(.setNet)
         try await Task.sleep(for: .milliseconds(150))
-        XCTAssertNil(state.actions?.netChoices, "a track that reaches no via has nothing to hold a net")
-        XCTAssertTrue(state.committed.isEmpty)
+        #expect(state.actions?.netChoices == nil, "a track that reaches no via has nothing to hold a net")
+        #expect(state.committed.isEmpty)
     }
 }
 #endif

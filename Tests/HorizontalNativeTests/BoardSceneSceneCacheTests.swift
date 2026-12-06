@@ -1,12 +1,12 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The 3D view's scene cache: the first scene is built at once, an edit
 /// keeps the old scene up while a new one builds after the edits settle,
 /// and a burst of edits costs one rebuild plus one catch-up pass.
 @MainActor
-final class BoardSceneSceneCacheTests: XCTestCase {
+@Suite struct BoardSceneSceneCacheTests {
     private func board(polygonCount: Int) -> HorizontalBoard {
         let mm = 1_000_000.0
         var board = HorizontalBoard.poolEditorBoard(uuid: "cache", name: "Cache", url: URL(fileURLWithPath: "/tmp/cache"))
@@ -27,19 +27,19 @@ final class BoardSceneSceneCacheTests: XCTestCase {
         }
     }
 
-    func testFirstSceneBuildsAtOnceAndIsReturnedAfterwards() async {
+    @Test func testFirstSceneBuildsAtOnceAndIsReturnedAfterwards() async {
         let cache = BoardSceneSceneCache()
         var readyRevisions = [Int]()
         let first = cache.scene(for: board(polygonCount: 1), revision: 0) { _ in readyRevisions.append(cache.builtRevision ?? -1) }
-        XCTAssertNil(first, "nothing to show before the first build")
-        XCTAssertTrue(cache.isBuilding)
+        #expect(first == nil, "nothing to show before the first build")
+        #expect(cache.isBuilding)
         await waitForBuilds(cache)
-        XCTAssertEqual(readyRevisions, [0])
-        XCTAssertNotNil(cache.scene(for: board(polygonCount: 1), revision: 0) { _ in XCTFail("nothing to build") })
-        XCTAssertFalse(cache.isBuilding)
+        #expect(readyRevisions == [0])
+        #expect(cache.scene(for: board(polygonCount: 1), revision: 0) { _ in Issue.record("nothing to build") } != nil)
+        #expect(!cache.isBuilding)
     }
 
-    func testAnEditKeepsTheOldSceneUpUntilTheNewOneIsReady() async {
+    @Test func testAnEditKeepsTheOldSceneUpUntilTheNewOneIsReady() async {
         let cache = BoardSceneSceneCache()
         _ = cache.scene(for: board(polygonCount: 1), revision: 0) { _ in }
         await waitForBuilds(cache)
@@ -47,18 +47,18 @@ final class BoardSceneSceneCacheTests: XCTestCase {
 
         var readyRevisions = [Int]()
         let standIn = cache.scene(for: board(polygonCount: 2), revision: 1) { _ in readyRevisions.append(cache.builtRevision ?? -1) }
-        XCTAssertTrue(standIn === shown, "the previous scene stands in")
-        XCTAssertTrue(cache.isBuilding)
+        #expect(standIn === shown, "the previous scene stands in")
+        #expect(cache.isBuilding)
         // Nothing happens until the edits settle.
         try? await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(cache.builtRevision, 0)
+        #expect(cache.builtRevision == 0)
         await waitForBuilds(cache)
-        XCTAssertEqual(cache.builtRevision, 1)
-        XCTAssertEqual(readyRevisions, [1])
-        XCTAssertFalse(cache.scene(for: board(polygonCount: 2), revision: 1) { _ in } === shown)
+        #expect(cache.builtRevision == 1)
+        #expect(readyRevisions == [1])
+        #expect(!(cache.scene(for: board(polygonCount: 2), revision: 1) { _ in } === shown))
     }
 
-    func testABurstOfEditsCostsOneRebuildAndOneCatchUp() async {
+    @Test func testABurstOfEditsCostsOneRebuildAndOneCatchUp() async {
         let cache = BoardSceneSceneCache()
         _ = cache.scene(for: board(polygonCount: 1), revision: 0) { _ in }
         await waitForBuilds(cache)
@@ -69,8 +69,8 @@ final class BoardSceneSceneCacheTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(30))
         }
         await waitForBuilds(cache)
-        XCTAssertEqual(cache.builtRevision, 5)
-        XCTAssertEqual(readyRevisions, [5], "the burst settled into a single build")
+        #expect(cache.builtRevision == 5)
+        #expect(readyRevisions == [5], "the burst settled into a single build")
 
         // An edit that lands once the first settle window has passed (so
         // during or right after that build) is picked up by one more pass;
@@ -80,30 +80,30 @@ final class BoardSceneSceneCacheTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(450))
         _ = cache.scene(for: board(polygonCount: 3), revision: 7) { _ in readyRevisions.append(cache.builtRevision ?? -1) }
         await waitForBuilds(cache)
-        XCTAssertEqual(cache.builtRevision, 7)
-        XCTAssertEqual(readyRevisions.last, 7)
-        XCTAssertLessThanOrEqual(readyRevisions.count, 2)
+        #expect(cache.builtRevision == 7)
+        #expect(readyRevisions.last == 7)
+        #expect(readyRevisions.count <= 2)
     }
 
-    func testReturningToTheBuiltRevisionCancelsThePendingRebuild() async {
+    @Test func testReturningToTheBuiltRevisionCancelsThePendingRebuild() async {
         let cache = BoardSceneSceneCache()
         _ = cache.scene(for: board(polygonCount: 1), revision: 0) { _ in }
         await waitForBuilds(cache)
-        _ = cache.scene(for: board(polygonCount: 1), silkscreenClipping: HorizontalSilkscreenClipping(), revision: 0) { _ in XCTFail("cancelled") }
-        XCTAssertTrue(cache.isBuilding)
-        _ = cache.scene(for: board(polygonCount: 1), revision: 0) { _ in XCTFail("nothing to build") }
-        XCTAssertFalse(cache.isBuilding)
+        _ = cache.scene(for: board(polygonCount: 1), silkscreenClipping: HorizontalSilkscreenClipping(), revision: 0) { _ in Issue.record("cancelled") }
+        #expect(cache.isBuilding)
+        _ = cache.scene(for: board(polygonCount: 1), revision: 0) { _ in Issue.record("nothing to build") }
+        #expect(!cache.isBuilding)
         try? await Task.sleep(for: .milliseconds(600))
-        XCTAssertEqual(cache.builtRevision, 0)
+        #expect(cache.builtRevision == 0)
     }
 
-    func testSupersededBuildIsNeverPublished() async {
+    @Test func testSupersededBuildIsNeverPublished() async {
         let cache = BoardSceneSceneCache()
         var published = [Int]()
         // Both requests run before a background completion can reenter MainActor.
         _ = cache.scene(for: board(polygonCount: 40), revision: 1) { _ in published.append(cache.builtRevision ?? -1) }
         _ = cache.scene(for: board(polygonCount: 1), revision: 2) { _ in published.append(cache.builtRevision ?? -1) }
         await waitForBuilds(cache)
-        XCTAssertEqual(published, [2])
+        #expect(published == [2])
     }
 }

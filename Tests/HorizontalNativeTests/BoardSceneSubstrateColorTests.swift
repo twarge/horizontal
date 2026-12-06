@@ -1,50 +1,56 @@
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The 3D view's substrate is #BCC486 unless someone picked their own: only a
 /// picked colour is stored, so a new default reaches everyone else.
 @MainActor
-final class BoardSceneSubstrateColorTests: XCTestCase {
-    private let key = "appearance.boardScene.substrateColor"
+@Suite(.serialized(on: .standardDefaults)) final class BoardSceneSubstrateColorTests {
+    private let teardown = Teardown()
 
-    func testSomeoneWhoNeverChoseGetsTheDefault() throws {
-        let settings = HorizontalAppearanceSettings(defaults: try freshDefaults())
-
-        XCTAssertEqual(hexString(settings.boardSceneSubstrateColorBinding().wrappedValue), "#BCC486")
-        let substrate = try XCTUnwrap(settings.boardSceneMaterialColors.substrate)
-        XCTAssertEqual(substrate.red, 188 / 255, accuracy: 0.5 / 255)
-        XCTAssertEqual(substrate.green, 196 / 255, accuracy: 0.5 / 255)
-        XCTAssertEqual(substrate.blue, 134 / 255, accuracy: 0.5 / 255)
+    isolated deinit {
+        teardown.run()
     }
 
-    func testAChosenColourIsKept() throws {
+    private let key = "appearance.boardScene.substrateColor"
+
+    @Test func testSomeoneWhoNeverChoseGetsTheDefault() throws {
+        let settings = HorizontalAppearanceSettings(defaults: try freshDefaults())
+
+        #expect(hexString(settings.boardSceneSubstrateColorBinding().wrappedValue) == "#BCC486")
+        let substrate = try #require(settings.boardSceneMaterialColors.substrate)
+        expectEqual(substrate.red, 188 / 255, accuracy: 0.5 / 255)
+        expectEqual(substrate.green, 196 / 255, accuracy: 0.5 / 255)
+        expectEqual(substrate.blue, 134 / 255, accuracy: 0.5 / 255)
+    }
+
+    @Test func testAChosenColourIsKept() throws {
         let defaults = try freshDefaults()
         defaults.set("#2E572E", forKey: key)
 
         let settings = HorizontalAppearanceSettings(defaults: defaults)
-        XCTAssertEqual(hexString(settings.boardSceneSubstrateColorBinding().wrappedValue), "#2E572E", "the old default, once picked, stays")
+        #expect(hexString(settings.boardSceneSubstrateColorBinding().wrappedValue) == "#2E572E", "the old default, once picked, stays")
 
         settings.boardSceneSubstrateColorBinding().wrappedValue = Color(red: 1, green: 0, blue: 0)
-        XCTAssertEqual(defaults.string(forKey: key), "#FF0000")
-        XCTAssertEqual(hexString(HorizontalAppearanceSettings(defaults: defaults).boardSceneSubstrateColorBinding().wrappedValue), "#FF0000")
+        #expect(defaults.string(forKey: key) == "#FF0000")
+        #expect(hexString(HorizontalAppearanceSettings(defaults: defaults).boardSceneSubstrateColorBinding().wrappedValue) == "#FF0000")
     }
 
-    func testResetForgetsTheChoice() throws {
+    @Test func testResetForgetsTheChoice() throws {
         let defaults = try freshDefaults()
         let settings = HorizontalAppearanceSettings(defaults: defaults)
         settings.boardSceneSubstrateColorBinding().wrappedValue = Color(red: 1, green: 0, blue: 0)
 
         settings.resetBoardSceneColors()
 
-        XCTAssertNil(defaults.string(forKey: key))
-        XCTAssertEqual(hexString(settings.boardSceneSubstrateColorBinding().wrappedValue), "#BCC486")
+        #expect(defaults.string(forKey: key) == nil)
+        #expect(hexString(settings.boardSceneSubstrateColorBinding().wrappedValue) == "#BCC486")
     }
 
     private func freshDefaults() throws -> UserDefaults {
         let name = "horizontal-substrate-color-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let defaults = try #require(UserDefaults(suiteName: name))
+        teardown.add { UserDefaults.standard.removePersistentDomain(forName: name) }
         return defaults
     }
 

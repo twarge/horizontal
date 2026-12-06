@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 #if canImport(HorizontalStepImporter)
 import HorizontalStepImporter
 #endif
@@ -9,7 +10,7 @@ import HorizontalStepImporter
 /// substrate 0.9 mm and every copper layer 35 µm, cut to a 20 by 10 mm
 /// outline; its component models are boxes this test writes with the board
 /// exporter itself.
-final class HorizontalSTEPExportTests: XCTestCase {
+@Suite final class HorizontalSTEPExportTests {
     private typealias Fixture = HorizontalGerberExportFixture
 
     private func point(_ x: Double, _ y: Double) -> HorizontalPoint {
@@ -38,16 +39,16 @@ final class HorizontalSTEPExportTests: XCTestCase {
 
     private var directory: URL!
 
-    override func setUpWithError() throws {
+    init() throws {
         #if !canImport(HorizontalStepImporter)
-        throw XCTSkip("HorizontalStepImporter unavailable")
+        try Test.cancel("HorizontalStepImporter unavailable")
         #endif
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalSTEPExportTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         if let directory {
             try? FileManager.default.removeItem(at: directory)
         }
@@ -71,11 +72,11 @@ final class HorizontalSTEPExportTests: XCTestCase {
     /// How low and how high the file's geometry reaches.
     private func zRange(of url: URL) throws -> ClosedRange<Double> {
         var mesh = HNStepMesh()
-        XCTAssertTrue(url.path.withCString { HNStepImport($0, &mesh) }, "the export reads back")
+        #expect(url.path.withCString { HNStepImport($0, &mesh) }, "the export reads back")
         defer { HNStepMeshFree(&mesh) }
         let vertices = UnsafeBufferPointer(start: mesh.vertices, count: Int(mesh.vertexCount))
         let z = vertices.map { Double($0.z) }
-        return try XCTUnwrap(z.min())...(try XCTUnwrap(z.max()))
+        return try #require(z.min())...(try #require(z.max()))
     }
 
     /// A box model `height` mm tall standing on its origin, written as a STEP
@@ -91,7 +92,7 @@ final class HorizontalSTEPExportTests: XCTestCase {
                 outline.withUnsafeBufferPointer { HNStepExportBoard(path, $0.baseAddress, 4, nil, 0, height, label) }
             }
         }
-        XCTAssertTrue(written, "the \(name) model is written")
+        #expect(written, "the \(name) model is written")
         return url
     }
 
@@ -110,59 +111,59 @@ final class HorizontalSTEPExportTests: XCTestCase {
     /// Copper is off unless asked for, as is leaving out small components,
     /// whose size is 2 mm: the file is the board body, 0.9 mm thick, with no
     /// copper part.
-    func testCopperIsLeftOutByDefault() throws {
+    @Test func testCopperIsLeftOutByDefault() throws {
         let settings = HorizontalExportSettings(project: Fixture.project(board: fourLayerBoard)).boardSTEP
-        XCTAssertEqual(settings.copperLayers, .none)
-        XCTAssertFalse(settings.omitSmallComponents)
-        XCTAssertEqual(settings.minimumComponentSizeMM, 2)
+        #expect(settings.copperLayers == .none)
+        #expect(!settings.omitSmallComponents)
+        #expect(settings.minimumComponentSizeMM == 2)
 
         let export = try export(fourLayerBoard)
-        XCTAssertFalse(export.text.contains("Copper"))
-        XCTAssertEqual(export.zRange.lowerBound, 0, accuracy: 1e-4)
-        XCTAssertEqual(export.zRange.upperBound, 0.9, accuracy: 1e-4)
+        #expect(!export.text.contains("Copper"))
+        expectEqual(export.zRange.lowerBound, 0, accuracy: 1e-4)
+        expectEqual(export.zRange.upperBound, 0.9, accuracy: 1e-4)
     }
 
     /// Top and bottom copper stand on the board's faces, one part each
     /// named for its layer, 35 µm proud of them; the inner layers stay out.
-    func testTopAndBottomCopperStandOnTheBoardFaces() throws {
+    @Test func testTopAndBottomCopperStandOnTheBoardFaces() throws {
         let export = try export(fourLayerBoard) { $0.copperLayers = .outer }
-        XCTAssertTrue(export.text.contains("'Top Copper'"))
-        XCTAssertTrue(export.text.contains("'Bottom Copper'"))
-        XCTAssertFalse(export.text.contains("'Inner 1'"))
-        XCTAssertFalse(export.text.contains("'Inner 2'"))
-        XCTAssertEqual(export.zRange.lowerBound, -0.035, accuracy: 1e-4)
-        XCTAssertEqual(export.zRange.upperBound, 0.935, accuracy: 1e-4)
-        XCTAssertEqual(HorizontalExportBackend.stepExportNote(
+        #expect(export.text.contains("'Top Copper'"))
+        #expect(export.text.contains("'Bottom Copper'"))
+        #expect(!export.text.contains("'Inner 1'"))
+        #expect(!export.text.contains("'Inner 2'"))
+        expectEqual(export.zRange.lowerBound, -0.035, accuracy: 1e-4)
+        expectEqual(export.zRange.upperBound, 0.935, accuracy: 1e-4)
+        #expect(HorizontalExportBackend.stepExportNote(
             HorizontalSTEPExportSettings(filename: "x", labelPrefix: "", include3DModels: false, copperLayers: .outer),
             report: export.report
-        ), " (with top and bottom copper)")
+        ) == " (with top and bottom copper)")
     }
 
     /// All layers puts each inner layer inside the board, under the
     /// substrate of the layers above it.
-    func testAllCopperLayersPutTheInnerLayersInsideTheBoard() throws {
+    @Test func testAllCopperLayersPutTheInnerLayersInsideTheBoard() throws {
         let layers = HorizontalExportBackend.stepCopperLayers(
             for: fourLayerBoard, selection: .all, boardThickness: 0.9, holes: []
         )
-        XCTAssertEqual(layers.map(\.layer), [Fixture.top, Fixture.inner1, Fixture.inner2, Fixture.bottom])
+        #expect(layers.map(\.layer) == [Fixture.top, Fixture.inner1, Fixture.inner2, Fixture.bottom])
         for (layer, z) in zip(layers, [0.9, 0.565, 0.265, -0.035]) {
-            XCTAssertEqual(layer.z, z, accuracy: 1e-9, "layer \(layer.layer)")
-            XCTAssertEqual(layer.thickness, 0.035, accuracy: 1e-9)
+            expectEqual(layer.z, z, accuracy: 1e-9, "layer \(layer.layer)")
+            expectEqual(layer.thickness, 0.035, accuracy: 1e-9)
         }
 
         let export = try export(fourLayerBoard) { $0.copperLayers = .all }
         for name in ["Top Copper", "Inner 1", "Inner 2", "Bottom Copper"] {
-            XCTAssertTrue(export.text.contains("'\(name)'"), name)
+            #expect(export.text.contains("'\(name)'"), Comment(rawValue: name))
         }
-        XCTAssertEqual(export.zRange.lowerBound, -0.035, accuracy: 1e-4)
-        XCTAssertEqual(export.zRange.upperBound, 0.935, accuracy: 1e-4)
+        expectEqual(export.zRange.lowerBound, -0.035, accuracy: 1e-4)
+        expectEqual(export.zRange.upperBound, 0.935, accuracy: 1e-4)
     }
 
     /// A layer's copper is one: a fill, a track over it and a via's ring are
     /// a single slab, less the via's drill and a slot's, round and long as
     /// they are and no smaller. With no holes given, as when the board
     /// leaves out holes under the minimum diameter, the copper is whole.
-    func testCopperIsMadeOneAndDrilled() throws {
+    @Test func testCopperIsMadeOneAndDrilled() throws {
         let fill = HorizontalPlaneFragment(paths: [square(1, 1, 9, 9)], orphan: false)
         let plane = HorizontalPlane(
             id: "p", netID: "gnd", polygonID: "p/polygon", layer: Fixture.top, priority: 0,
@@ -180,37 +181,37 @@ final class HorizontalSTEPExportTests: XCTestCase {
         let drilled = HorizontalExportBackend.stepCopperLayers(
             for: board, selection: .outer, boardThickness: 0.9, holes: board.viaHoles + board.holes
         )
-        let top = try XCTUnwrap(drilled.first { $0.layer == Fixture.top })
-        XCTAssertEqual(top.fragments.count, 1, "the fill, the track and the ring are one")
-        let paths = try XCTUnwrap(top.fragments.first)
-        XCTAssertEqual(paths.count, 3, "an outline and two holes")
+        let top = try #require(drilled.first { $0.layer == Fixture.top })
+        #expect(top.fragments.count == 1, "the fill, the track and the ring are one")
+        let paths = try #require(top.fragments.first)
+        #expect(paths.count == 3, "an outline and two holes")
         let holes = paths.dropFirst().sorted { HorizontalPolygonBoolean.area($0) < HorizontalPolygonBoolean.area($1) }
         // The drill's 0.15 mm radius, and the 3 µm the copper is shrunk by.
         let drillArea = HorizontalPolygonBoolean.area(holes[0]) / 1e12
-        XCTAssertGreaterThan(drillArea, Double.pi * 0.15 * 0.15)
-        XCTAssertLessThan(drillArea, Double.pi * 0.154 * 0.154)
+        #expect(drillArea > Double.pi * 0.15 * 0.15)
+        #expect(drillArea < Double.pi * 0.154 * 0.154)
         let slotXs = holes[1].map(\.x)
-        XCTAssertGreaterThanOrEqual((slotXs.max()! - slotXs.min()!) / 1e6, 2, "the slot is as long as it is")
-        let bottom = try XCTUnwrap(drilled.first { $0.layer == Fixture.bottom })
-        XCTAssertEqual(bottom.fragments.map(\.count), [2], "the via's ring, drilled")
+        #expect((slotXs.max()! - slotXs.min()!) / 1e6 >= 2, "the slot is as long as it is")
+        let bottom = try #require(drilled.first { $0.layer == Fixture.bottom })
+        #expect(bottom.fragments.map(\.count) == [2], "the via's ring, drilled")
 
         let whole = HorizontalExportBackend.stepCopperLayers(for: board, selection: .outer, boardThickness: 0.9, holes: [])
-        XCTAssertEqual(whole.first { $0.layer == Fixture.top }?.fragments.map(\.count), [1])
+        #expect(whole.first { $0.layer == Fixture.top }?.fragments.map(\.count) == [1])
     }
 
     /// Copper drawn round is round in the file: a via's ring, a 32-gon to
     /// the Gerber writer, is a slab with a round wall in and out on each
     /// side, where its chords made 64 flat walls. The board, a slab with
     /// its drill, is seven faces; each ring is four.
-    func testRoundCopperIsWrittenRound() throws {
+    @Test func testRoundCopperIsWrittenRound() throws {
         let via = HorizontalMarker(
             id: "v", position: point(5, 5), size: 600_000, holeSize: 300_000, layer: nil,
             connectedLayers: [Fixture.top, Fixture.bottom]
         )
         let export = try export(Fixture.board(vias: [via], polygons: [outline])) { $0.copperLayers = .outer }
-        XCTAssertTrue(export.text.contains("'Top Copper'"))
-        XCTAssertTrue(export.text.contains("'Bottom Copper'"))
-        XCTAssertEqual(export.text.components(separatedBy: "ADVANCED_FACE(").count - 1, 7 + 2 * 4)
+        #expect(export.text.contains("'Top Copper'"))
+        #expect(export.text.contains("'Bottom Copper'"))
+        #expect(export.text.components(separatedBy: "ADVANCED_FACE(").count - 1 == 7 + 2 * 4)
     }
 
     // MARK: Small components
@@ -220,7 +221,7 @@ final class HorizontalSTEPExportTests: XCTestCase {
     /// an 0805 as long as the size, a QFN as wide as it is flat, or a part
     /// standing taller than its footprint. Not asked, or asked for a smaller
     /// size, it keeps them all.
-    func testSmallComponentsAreLeftOutWhenAsked() throws {
+    @Test func testSmallComponentsAreLeftOutWhenAsked() throws {
         let chip0402 = try boxModel("0402", width: 1, depth: 0.5, height: 0.35)
         let chip0805 = try boxModel("0805", width: 2, depth: 1.25, height: 0.6)
         let qfn = try boxModel("qfn", width: 4, depth: 4, height: 0.8)
@@ -238,30 +239,30 @@ final class HorizontalSTEPExportTests: XCTestCase {
         ]
 
         let omitting = try export(board) { $0.omitSmallComponents = true }
-        XCTAssertEqual(omitting.report.omittedComponentCount, 3)
+        #expect(omitting.report.omittedComponentCount == 3)
         for refdes in ["C1", "U1", "J1"] {
-            XCTAssertTrue(omitting.text.contains("'\(refdes)'"), "\(refdes) is kept")
+            #expect(omitting.text.contains("'\(refdes)'"), "\(refdes) is kept")
         }
         for refdes in ["R1", "R2", "R3"] {
-            XCTAssertFalse(omitting.text.contains("'\(refdes)'"), "\(refdes) is left out")
+            #expect(!omitting.text.contains("'\(refdes)'"), "\(refdes) is left out")
         }
-        XCTAssertEqual(omitting.zRange.upperBound, 0.9 + 0.05 + 3, accuracy: 1e-3, "J1 stands 3 mm off the top")
-        XCTAssertEqual(HorizontalExportBackend.stepExportNote(
+        expectEqual(omitting.zRange.upperBound, 0.9 + 0.05 + 3, accuracy: 1e-3, "J1 stands 3 mm off the top")
+        #expect(HorizontalExportBackend.stepExportNote(
             HorizontalSTEPExportSettings(filename: "x", labelPrefix: "", omitSmallComponents: true),
             report: omitting.report
-        ), " (with component models, 3 smaller than 2 mm left out)")
+        ) == " (with component models, 3 smaller than 2 mm left out)")
 
         let keeping = try export(board)
-        XCTAssertEqual(keeping.report.omittedComponentCount, 0)
+        #expect(keeping.report.omittedComponentCount == 0)
         for refdes in ["R1", "R2", "R3", "C1", "U1", "J1"] {
-            XCTAssertTrue(keeping.text.contains("'\(refdes)'"), "\(refdes) is kept")
+            #expect(keeping.text.contains("'\(refdes)'"), "\(refdes) is kept")
         }
 
         let smallerSize = try export(board) {
             $0.omitSmallComponents = true
             $0.minimumComponentSizeMM = 0.9
         }
-        XCTAssertEqual(smallerSize.report.omittedComponentCount, 0)
-        XCTAssertTrue(smallerSize.text.contains("'R1'"))
+        #expect(smallerSize.report.omittedComponentCount == 0)
+        #expect(smallerSize.text.contains("'R1'"))
     }
 }

@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A delete that takes only copper off the board takes it out of the scene
@@ -10,7 +10,7 @@ import XCTest
 /// it cut off from its net is drawn again: what the canvas draws afterwards
 /// is what a canvas opened on the board it left draws.
 @MainActor
-final class BoardDeleteSceneSpliceTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardDeleteSceneSpliceTests {
     @MainActor private final class Host: ObservableObject {
         @Published var board: HorizontalBoard
         @Published var displayOptions: BoardDisplayOptions
@@ -115,7 +115,7 @@ final class BoardDeleteSceneSpliceTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { host.actions != nil && self.monitor(in: hosted) != nil && self.layer(in: hosted) != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         return (window, hosted)
     }
 
@@ -144,37 +144,36 @@ final class BoardDeleteSceneSpliceTests: XCTestCase {
     /// not the via, which the delete leaves on no net, to be drawn again.
     /// The scene the delete leaves is read before anything else changes: a
     /// change of what is shown that changes the layers built rebuilds it.
-    func testASplicedDeleteDrawsWhatABuildOfTheBoardLeftDraws() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testASplicedDeleteDrawsWhatABuildOfTheBoardLeftDraws() async throws {
         var options = BoardDisplayOptions()
         options.vias = false
         let host = Host(board(), displayOptions: options)
-        XCTAssertEqual(host.board.vias.map(\.netID), ["n"])
+        #expect(host.board.vias.map(\.netID) == ["n"])
         let (window, hosted) = await mount(host)
         defer { window.close() }
         let drawn = await settle { !self.scene(in: hosted).isEmpty }
-        XCTAssertTrue(drawn)
+        #expect(drawn)
         let before = scene(in: hosted)
 
         host.undo.beginUndoGrouping()
         host.actions?.dispatch(.selectAll)
         host.undo.endUndoGrouping()
         let selected = await settle { host.actions?.canDeleteSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         host.undo.beginUndoGrouping()
         host.actions?.dispatch(.deleteSelection)
         host.undo.endUndoGrouping()
         let committed = await settle { host.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(host.committed.last)
-        XCTAssertEqual(board.tracks, [], "the tracks went")
-        XCTAssertEqual(board.vias.map(\.id), ["v"], "the via, hidden, was not selected")
-        XCTAssertEqual(board.vias.map(\.netID), [nil], "and is on no net now")
-        XCTAssertEqual(board.packages.count, 2, "the fixed parts stayed")
-        XCTAssertEqual(Set(board.junctions.keys), ["j3"], "the via holds its junction")
+        #expect(committed)
+        let board = try #require(host.committed.last)
+        #expect(board.tracks == [], "the tracks went")
+        #expect(board.vias.map(\.id) == ["v"], "the via, hidden, was not selected")
+        #expect(board.vias.map(\.netID) == [nil], "and is on no net now")
+        #expect(board.packages.count == 2, "the fixed parts stayed")
+        #expect(Set(board.junctions.keys) == ["j3"], "the via holds its junction")
 
         let changed = await settle { self.scene(in: hosted) != before }
-        XCTAssertTrue(changed, "the tracks left the scene")
+        #expect(changed, "the tracks left the scene")
         try? await Task.sleep(for: .milliseconds(300))
         let spliced = scene(in: hosted)
 
@@ -182,14 +181,14 @@ final class BoardDeleteSceneSpliceTests: XCTestCase {
         let (freshWindow, freshHosted) = await mount(fresh)
         defer { freshWindow.close() }
         let built = await settle { !self.scene(in: freshHosted).isEmpty }
-        XCTAssertTrue(built)
+        #expect(built)
         try? await Task.sleep(for: .milliseconds(300))
         let rebuilt = scene(in: freshHosted)
 
-        XCTAssertFalse(spliced.isEmpty)
-        XCTAssertEqual(spliced.count, rebuilt.count, "as many distinct lines")
-        XCTAssertEqual(spliced.filter { rebuilt[$0.key] != $0.value }.count, 0, "lines the spliced scene has that a build lacks")
-        XCTAssertEqual(rebuilt.filter { spliced[$0.key] != $0.value }.count, 0, "lines a build has that the spliced scene lacks")
+        #expect(!spliced.isEmpty)
+        #expect(spliced.count == rebuilt.count, "as many distinct lines")
+        #expect(spliced.filter { rebuilt[$0.key] != $0.value }.count == 0, "lines the spliced scene has that a build lacks")
+        #expect(rebuilt.filter { spliced[$0.key] != $0.value }.count == 0, "lines a build has that the spliced scene lacks")
     }
 }
 #endif

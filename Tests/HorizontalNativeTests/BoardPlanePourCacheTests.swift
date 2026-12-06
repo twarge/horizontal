@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Reusing a plane's previous fill instead of pouring it again.
@@ -6,7 +7,7 @@ import XCTest
 /// The dangerous failure is silent: skip a plane whose inputs did change and the
 /// board shows copper that is not what would be fabricated, with nothing to
 /// notice. So most of these tests are about when the cache must NOT be used.
-final class BoardPlanePourCacheTests: XCTestCase {
+@Suite struct BoardPlanePourCacheTests {
     private let mm = 1_000_000.0
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
@@ -66,21 +67,21 @@ final class BoardPlanePourCacheTests: XCTestCase {
     // MARK: - Reuse
 
     /// Pouring an unchanged board a second time must produce the same fills.
-    func testSecondPourOfAnUnchangedBoardMatches() throws {
+    @Test func testSecondPourOfAnUnchangedBoardMatches() throws {
         let board = makeBoard(planes: [plane("p1", half: 10 * mm, net: "gnd")])
         let first = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board, cache: HorizontalPlanePourCache())
         let second = HorizontalBoardPlaneUpdater.updateAllPlanes(in: first.board, cache: first.cache)
 
-        let a = try XCTUnwrap(first.board.planes.first)
-        let b = try XCTUnwrap(second.board.planes.first)
-        XCTAssertFalse(a.fragments.isEmpty, "precondition: something was poured")
-        XCTAssertEqual(a.fragments, b.fragments)
+        let a = try #require(first.board.planes.first)
+        let b = try #require(second.board.planes.first)
+        #expect(!a.fragments.isEmpty, "precondition: something was poured")
+        #expect(a.fragments == b.fragments)
     }
 
     /// A cached fill is served even when the board handed in has lost its
     /// fragments — after Clear All Planes, or an undo. The cache carries the
     /// geometry, so a skip cannot serve whatever happens to be on the board.
-    func testCacheSurvivesAClearedBoard() throws {
+    @Test func testCacheSurvivesAClearedBoard() throws {
         let board = makeBoard(planes: [plane("p1", half: 10 * mm, net: "gnd")])
         let first = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board, cache: HorizontalPlanePourCache())
 
@@ -88,15 +89,15 @@ final class BoardPlanePourCacheTests: XCTestCase {
         cleared.planes = cleared.planes.map { var p = $0; p.fragments = []; return p }
         let again = HorizontalBoardPlaneUpdater.updateAllPlanes(in: cleared, cache: first.cache)
 
-        XCTAssertEqual(try XCTUnwrap(again.board.planes.first).fragments,
-                       try XCTUnwrap(first.board.planes.first).fragments)
+        #expect(try unwrap(again.board.planes.first).fragments
+                == unwrap(first.board.planes.first).fragments)
     }
 
     // MARK: - Scoping: what must NOT invalidate
 
     /// The point of the whole exercise: routing on the bottom must not force the
     /// top plane to pour again.
-    func testCopperOnAnotherLayerDoesNotInvalidateAPlane() {
+    @Test func testCopperOnAnotherLayerDoesNotInvalidateAPlane() {
         let top = plane("p1", half: 10 * mm, net: "gnd", layer: 0)
         let before = makeBoard(planes: [top])
         let after = makeBoard(planes: [top], tracks: [
@@ -104,12 +105,12 @@ final class BoardPlanePourCacheTests: XCTestCase {
                               width: 200_000, layer: HorizontalBoardLayers.bottomCopper, netID: "sig")
         ])
 
-        XCTAssertEqual(signature(top, before), signature(top, after))
+        #expect(signature(top, before) == signature(top, after))
     }
 
     // MARK: - Scoping: what MUST invalidate
 
-    func testCopperOnTheSameLayerInvalidatesTheePlane() {
+    @Test func testCopperOnTheSameLayerInvalidatesTheePlane() {
         let top = plane("p1", half: 10 * mm, net: "gnd", layer: 0)
         let before = makeBoard(planes: [top])
         let after = makeBoard(planes: [top], tracks: [
@@ -117,7 +118,7 @@ final class BoardPlanePourCacheTests: XCTestCase {
                               width: 200_000, layer: 0, netID: "sig")
         ])
 
-        XCTAssertNotEqual(signature(top, before), signature(top, after))
+        #expect(signature(top, before) != signature(top, after))
     }
 
     /// A junction anchors a fragment on the layers its copper spans, and a top
@@ -125,7 +126,7 @@ final class BoardPlanePourCacheTests: XCTestCase {
     /// too, as Horizon's layer range does. So a track on another layer can
     /// decide whether an inner plane keeps a fragment, with no junction and
     /// nothing on the plane's layer changing.
-    func testATrackWideningAJunctionOntoThePlanesLayerInvalidatesIt() {
+    @Test func testATrackWideningAJunctionOntoThePlanesLayerInvalidatesIt() {
         let inner = plane("p1", half: 10 * mm, net: "gnd", layer: HorizontalBoardLayers.in1Copper)
         func board(bottomTrack: Bool) -> HorizontalBoard {
             var tracks = [
@@ -143,24 +144,24 @@ final class BoardPlanePourCacheTests: XCTestCase {
             return board
         }
 
-        XCTAssertNotEqual(signature(inner, board(bottomTrack: false)), signature(inner, board(bottomTrack: true)))
+        #expect(signature(inner, board(bottomTrack: false)) != signature(inner, board(bottomTrack: true)))
     }
 
     /// A via goes through the board, so the pour reads every via whatever layer
     /// it is pouring. Scoping vias by layer would be wrong.
-    func testAViaAnywhereInvalidatesEveryPlane() {
+    @Test func testAViaAnywhereInvalidatesEveryPlane() {
         let top = plane("p1", half: 10 * mm, net: "gnd", layer: 0)
         let before = makeBoard(planes: [top])
         var after = makeBoard(planes: [top])
         after.vias = [HorizontalMarker(id: "v", position: p(mm, mm), size: 600_000,
                                        layer: HorizontalBoardLayers.bottomCopper)]
 
-        XCTAssertNotEqual(signature(top, before), signature(top, after),
-                          "a via reaches this layer even when it is drawn on another")
+        #expect(signature(top, before) != signature(top, after),
+                "a via reaches this layer even when it is drawn on another")
     }
 
     /// Likewise a drill hole.
-    func testAHoleAnywhereInvalidatesEveryPlane() {
+    @Test func testAHoleAnywhereInvalidatesEveryPlane() {
         let top = plane("p1", half: 10 * mm, net: "gnd", layer: 0)
         let before = makeBoard(planes: [top])
         var after = makeBoard(planes: [top])
@@ -168,73 +169,73 @@ final class BoardPlanePourCacheTests: XCTestCase {
             id: "h", position: p(mm, mm), diameter: 800_000, length: 0,
             shape: .round, plated: false, netID: nil)]
 
-        XCTAssertNotEqual(signature(top, before), signature(top, after))
+        #expect(signature(top, before) != signature(top, after))
     }
 
-    func testRuleChangesInvalidateEveryPlane() {
+    @Test func testRuleChangesInvalidateEveryPlane() {
         let top = plane("p1", half: 10 * mm, net: "gnd", layer: 0)
         let before = makeBoard(planes: [top])
         var after = makeBoard(planes: [top])
         after.rules.planeRules = [HorizontalRulePlane(json: ["enabled": true, "order": 1])]
 
-        XCTAssertNotEqual(signature(top, before), signature(top, after))
+        #expect(signature(top, before) != signature(top, after))
     }
 
     /// An earlier tier's fill is an input to a later one, so a plane can need
     /// re-pouring purely because a higher-priority plane above it moved.
-    func testAnEarlierTiersFillInvalidatesALaterPlane() {
+    @Test func testAnEarlierTiersFillInvalidatesALaterPlane() {
         let low = plane("p2", half: 10 * mm, net: "gnd", layer: 0, priority: 5)
         let board = makeBoard(planes: [low])
         let obstacle = HorizontalBoardPlaneUpdater.PlaneObstacle(
             path: [p(0, 0), p(mm, 0), p(mm, mm)], netID: "vcc", layer: 0)
 
-        XCTAssertNotEqual(
-            HorizontalBoardPlaneUpdater.planeInputSignature(for: low, in: board),
-            HorizontalBoardPlaneUpdater.planeInputSignature(
+        #expect(
+            HorizontalBoardPlaneUpdater.planeInputSignature(for: low, in: board)
+            != HorizontalBoardPlaneUpdater.planeInputSignature(
                 for: low, in: board, planeObstacles: [obstacle])
         )
     }
 
     /// An obstacle on a different layer is not this plane's business.
-    func testAnEarlierTiersFillOnAnotherLayerDoesNot() {
+    @Test func testAnEarlierTiersFillOnAnotherLayerDoesNot() {
         let top = plane("p1", half: 10 * mm, net: "gnd", layer: 0)
         let board = makeBoard(planes: [top])
         let obstacle = HorizontalBoardPlaneUpdater.PlaneObstacle(
             path: [p(0, 0), p(mm, 0), p(mm, mm)], netID: "vcc",
             layer: HorizontalBoardLayers.bottomCopper)
 
-        XCTAssertEqual(
-            HorizontalBoardPlaneUpdater.planeInputSignature(for: top, in: board),
-            HorizontalBoardPlaneUpdater.planeInputSignature(
+        #expect(
+            HorizontalBoardPlaneUpdater.planeInputSignature(for: top, in: board)
+            == HorizontalBoardPlaneUpdater.planeInputSignature(
                 for: top, in: board, planeObstacles: [obstacle])
         )
     }
 
-    func testPlaneSettingsInvalidateItsOwnFill() {
+    @Test func testPlaneSettingsInvalidateItsOwnFill() {
         var changed = plane("p1", half: 10 * mm, net: "gnd")
         let original = plane("p1", half: 10 * mm, net: "gnd")
         changed.minWidth = 500_000
         let board = makeBoard(planes: [original])
 
-        XCTAssertNotEqual(signature(original, board), signature(changed, board))
+        #expect(signature(original, board) != signature(changed, board))
     }
 
     /// Deleting a plane must not leave its fill cached forever.
-    func testDroppedPlanesAreEvicted() {
+    @Test func testDroppedPlanesAreEvicted() {
         let board = makeBoard(planes: [plane("p1", half: 10 * mm, net: "gnd"),
                                        plane("p2", half: 5 * mm, net: "gnd")])
         let first = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board, cache: HorizontalPlanePourCache())
-        XCTAssertEqual(first.cache.count, 2)
+        #expect(first.cache.count == 2)
 
         var fewer = board
         fewer.planes = [board.planes[0]]
         let second = HorizontalBoardPlaneUpdater.updateAllPlanes(in: fewer, cache: first.cache)
-        XCTAssertEqual(second.cache.count, 1)
+        #expect(second.cache.count == 1)
     }
 
     /// The cache must never change what a pour produces — only how long it
     /// takes. A cold pour and a warm one have to agree object for object.
-    func testCachedAndUncachedPoursAgree() {
+    @Test func testCachedAndUncachedPoursAgree() {
         let board = makeBoard(
             planes: [plane("top", half: 10 * mm, net: "gnd", layer: 0),
                      plane("bottom", half: 10 * mm, net: "gnd", layer: -100, priority: 2)],
@@ -250,6 +251,6 @@ final class BoardPlanePourCacheTests: XCTestCase {
         let cached = HorizontalBoardPlaneUpdater.updateAllPlanes(in: edited, cache: warm.cache).board
         let fresh = HorizontalBoardPlaneUpdater.updateAllPlanes(in: edited, cache: HorizontalPlanePourCache()).board
 
-        XCTAssertEqual(cached.planes.map(\.fragments), fresh.planes.map(\.fragments))
+        #expect(cached.planes.map(\.fragments) == fresh.planes.map(\.fragments))
     }
 }

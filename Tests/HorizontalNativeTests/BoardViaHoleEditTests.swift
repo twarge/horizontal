@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A via read with no hole diameter in its parameter set has no drill object,
@@ -9,7 +9,7 @@ import XCTest
 /// inspector drew no hole until the board was opened again (three of
 /// Board C's vias were like that). The edit now makes the drill.
 @MainActor
-final class BoardViaHoleEditTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardViaHoleEditTests {
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var source: HorizontalBoard
@@ -47,8 +47,7 @@ final class BoardViaHoleEditTests: XCTestCase {
         return predicate()
     }
 
-    func testAHoleDiameterGivenToAViaWithNoHoleDrawsItsDrill() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testAHoleDiameterGivenToAViaWithNoHoleDrawsItsDrill() async throws {
         var board = HorizontalGerberExportFixture.board()
         board.vias = [HorizontalMarker(
             id: "v", position: HorizontalPoint(x: 10_000_000, y: 10_000_000), size: 450_000, holeSize: nil,
@@ -67,7 +66,7 @@ final class BoardViaHoleEditTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         let ref = HorizontalSelectableRef(id: "v", type: .via)
         state.undo.beginUndoGrouping()
@@ -75,13 +74,13 @@ final class BoardViaHoleEditTests: XCTestCase {
             ref: ref, type: .via, propertyID: "holeDiameter", value: .length(200_000), applyToAll: false))
         let committed = await settle { state.committed.last != nil }
         state.undo.endUndoGrouping()
-        XCTAssertTrue(committed)
+        #expect(committed)
 
-        let result = try XCTUnwrap(state.committed.last)
-        XCTAssertEqual(result.vias.first?.holeSize, 200_000)
-        let hole = try XCTUnwrap(result.viaHoles.first { $0.id == "v/hole" }, "the via has a drill to draw")
-        XCTAssertEqual(hole.diameter, 200_000)
-        XCTAssertEqual(hole.position, result.vias.first?.position)
+        let result = try #require(state.committed.last)
+        #expect(result.vias.first?.holeSize == 200_000)
+        let hole = try #require(result.viaHoles.first { $0.id == "v/hole" }, "the via has a drill to draw")
+        #expect(hole.diameter == 200_000)
+        #expect(hole.position == result.vias.first?.position)
     }
 }
 #endif

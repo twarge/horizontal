@@ -1,12 +1,12 @@
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The airwire filter (the board rail's filter button, Design ▸ Filter
 /// Airwires…): which nets it lists, which airwires it lets draw, that it is
 /// saved with the board's view, and that the live channel says what it hides
 /// while still holding every airwire up against check's.
-final class BoardAirwireFilterTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardAirwireFilterTests {
     private let mm = 1_000_000.0
 
     private func airwire(_ id: String, net: String?, from: Double, to: Double) -> HorizontalSegment {
@@ -41,7 +41,7 @@ final class BoardAirwireFilterTests: XCTestCase {
         ]
     }
 
-    func testListsTheNetsWithAirwiresAndTheHiddenOnesTheBoardStillHas() {
+    @Test func testListsTheNetsWithAirwiresAndTheHiddenOnesTheBoardStillHas() {
         let board = board(airwires: [
             airwire("a1", net: "n-gnd", from: 0, to: 1),
             airwire("a2", net: "n-gnd", from: 1, to: 2),
@@ -54,55 +54,55 @@ final class BoardAirwireFilterTests: XCTestCase {
         options.setAirwiresShown(false, forNets: ["N-ROUTED", "n-gone", "n-sda"])
 
         let rows = BoardAirwireFilter.rows(board: board, options: options)
-        XCTAssertEqual(rows.map(\.name), ["GND", "SCL", "SDA", "VBUS"])
-        XCTAssertEqual(rows.map(\.airwireCount), [2, 1, 1, 0])
-        XCTAssertEqual(rows.map(\.isShown), [true, true, false, false])
-        XCTAssertEqual(rows.map(\.id), ["n-gnd", "n-scl", "n-sda", "n-routed"], "by uuid, lowercased")
-        XCTAssertEqual(BoardAirwireFilter.netClasses(in: rows).map(\.name), ["Default", "Power"])
+        #expect(rows.map(\.name) == ["GND", "SCL", "SDA", "VBUS"])
+        #expect(rows.map(\.airwireCount) == [2, 1, 1, 0])
+        #expect(rows.map(\.isShown) == [true, true, false, false])
+        #expect(rows.map(\.id) == ["n-gnd", "n-scl", "n-sda", "n-routed"], "by uuid, lowercased")
+        #expect(BoardAirwireFilter.netClasses(in: rows).map(\.name) == ["Default", "Power"])
 
-        XCTAssertEqual(BoardAirwireFilter.matching(rows, search: "s", netClassID: nil).map(\.name), ["SCL", "SDA", "VBUS"])
-        XCTAssertEqual(BoardAirwireFilter.matching(rows, search: " sd ", netClassID: nil).map(\.name), ["SDA"])
-        XCTAssertEqual(BoardAirwireFilter.matching(rows, search: "", netClassID: "power").map(\.name), ["GND", "VBUS"])
-        XCTAssertEqual(BoardAirwireFilter.matching(rows, search: "s", netClassID: "power").map(\.name), ["VBUS"])
+        #expect(BoardAirwireFilter.matching(rows, search: "s", netClassID: nil).map(\.name) == ["SCL", "SDA", "VBUS"])
+        #expect(BoardAirwireFilter.matching(rows, search: " sd ", netClassID: nil).map(\.name) == ["SDA"])
+        #expect(BoardAirwireFilter.matching(rows, search: "", netClassID: "power").map(\.name) == ["GND", "VBUS"])
+        #expect(BoardAirwireFilter.matching(rows, search: "s", netClassID: "power").map(\.name) == ["VBUS"])
 
         // Show All and Hide All take what is listed.
         let listed = BoardAirwireFilter.matching(rows, search: "", netClassID: "default").map(\.id)
         options.setAirwiresShown(true, forNets: listed)
-        XCTAssertEqual(options.hiddenAirwireNetIDs, ["n-routed", "n-gone"])
+        #expect(options.hiddenAirwireNetIDs == ["n-routed", "n-gone"])
         options.setAirwiresShown(false, forNets: listed)
-        XCTAssertEqual(options.hiddenAirwireNetIDs, ["n-routed", "n-gone", "n-scl", "n-sda"])
+        #expect(options.hiddenAirwireNetIDs == ["n-routed", "n-gone", "n-scl", "n-sda"])
     }
 
-    func testAnUnnamedNetIsListedByItsUUID() {
+    @Test func testAnUnnamedNetIsListedByItsUUID() {
         let unnamed = HorizontalNetDetails(id: "0123456789abcdef", name: "")
         let rows = BoardAirwireFilter.rows(
             board: board(airwires: [airwire("a1", net: unnamed.id, from: 0, to: 1)], nets: [unnamed]),
             options: BoardDisplayOptions()
         )
-        XCTAssertEqual(rows.map(\.name), ["Unnamed net 01234567"])
+        #expect(rows.map(\.name) == ["Unnamed net 01234567"])
     }
 
-    func testOnlyTheHiddenNetsAirwiresAreLeftOut() {
+    @Test func testOnlyTheHiddenNetsAirwiresAreLeftOut() {
         let airwires = [
             airwire("a1", net: "n-gnd", from: 0, to: 1),
             airwire("a2", net: "n-sda", from: 1, to: 2),
             airwire("a3", net: nil, from: 2, to: 3),
         ]
         var options = BoardDisplayOptions()
-        XCTAssertEqual(BoardAirwireFilter.shown(airwires, options: options).map(\.id), ["a1", "a2", "a3"])
+        #expect(BoardAirwireFilter.shown(airwires, options: options).map(\.id) == ["a1", "a2", "a3"])
         options.setAirwiresShown(false, forNets: ["N-GND"])
-        XCTAssertFalse(options.showsAirwires(ofNet: "n-gnd"))
-        XCTAssertFalse(options.showsAirwires(ofNet: "N-Gnd"), "net uuids are compared lowercased")
-        XCTAssertTrue(options.showsAirwires(ofNet: nil))
-        XCTAssertEqual(BoardAirwireFilter.shown(airwires, options: options).map(\.id), ["a2", "a3"])
+        #expect(!options.showsAirwires(ofNet: "n-gnd"))
+        #expect(!options.showsAirwires(ofNet: "N-Gnd"), "net uuids are compared lowercased")
+        #expect(options.showsAirwires(ofNet: nil))
+        #expect(BoardAirwireFilter.shown(airwires, options: options).map(\.id) == ["a2", "a3"])
 
         let drawn = HorizontalDrawnAirwires(airwires: airwires, shown: true, hiddenNetIDs: options.hiddenAirwireNetIDs)
-        XCTAssertEqual(drawn.visibleAirwires.map(\.id), ["a2", "a3"])
+        #expect(drawn.visibleAirwires.map(\.id) == ["a2", "a3"])
     }
 
     /// The scene's connection lines lose a hidden net's airwires at concat
     /// time; the net's own drawn connection lines and the other nets' stay.
-    func testTheSceneBatchDropsOnlyTheHiddenNetsAirwires() {
+    @Test func testTheSceneBatchDropsOnlyTheHiddenNetsAirwires() {
         var batch = BoardMetalElementBatch()
         let color = HorizontalMetalRGBA(red: 0, green: 0, blue: 1, alpha: 1)
         func line(_ x: Double) -> HorizontalMetalLinePrimitive {
@@ -113,41 +113,41 @@ final class BoardAirwireFilterTests: XCTestCase {
         batch.appendLine(line(3), owner: HorizontalSelectableRef(id: "airwire/n-sda", type: .connectionLine))
         batch.appendLine(line(4), owner: HorizontalSelectableRef(id: "airwire/n-gnd", type: .connectionLine))
 
-        XCTAssertEqual(batch.filtered(hidingAirwiresOf: []).lines.map(\.from.x), [1, 2, 3, 4])
-        XCTAssertEqual(batch.filtered(hidingAirwiresOf: ["n-other"]).lines.map(\.from.x), [1, 2, 3, 4])
+        #expect(batch.filtered(hidingAirwiresOf: []).lines.map(\.from.x) == [1, 2, 3, 4])
+        #expect(batch.filtered(hidingAirwiresOf: ["n-other"]).lines.map(\.from.x) == [1, 2, 3, 4])
         let filtered = batch.filtered(hidingAirwiresOf: ["n-gnd"])
-        XCTAssertEqual(filtered.lines.map(\.from.x), [1, 3])
-        XCTAssertEqual(filtered.lineOwners.map { $0?.id }, ["cl1", "airwire/n-sda"])
-        XCTAssertEqual(filtered.lineLabelSizes.count, 2)
+        #expect(filtered.lines.map(\.from.x) == [1, 3])
+        #expect(filtered.lineOwners.map { $0?.id } == ["cl1", "airwire/n-sda"])
+        #expect(filtered.lineLabelSizes.count == 2)
     }
 
-    func testHiddenNetsAreSavedWithTheBoardsView() throws {
+    @Test func testHiddenNetsAreSavedWithTheBoardsView() throws {
         var options = BoardDisplayOptions()
         options.setAirwiresShown(false, forNets: ["n-gnd", "n-sda"])
         var state = HorizontalFileViewState.default
         state.boardDisplayOptions = options
         let decoded = try JSONDecoder().decode(HorizontalFileViewState.self, from: JSONEncoder().encode(state))
-        XCTAssertEqual(decoded.boardDisplayOptions.hiddenAirwireNetIDs, ["n-gnd", "n-sda"])
-        XCTAssertEqual(decoded.boardDisplayOptions, options)
-        XCTAssertEqual(BoardDisplayOptions.opening(decoded.boardDisplayOptions).hiddenAirwireNetIDs, ["n-gnd", "n-sda"],
-                       "a board opens with its filter, as with its other object switches")
+        #expect(decoded.boardDisplayOptions.hiddenAirwireNetIDs == ["n-gnd", "n-sda"])
+        #expect(decoded.boardDisplayOptions == options)
+        #expect(BoardDisplayOptions.opening(decoded.boardDisplayOptions).hiddenAirwireNetIDs == ["n-gnd", "n-sda"],
+                "a board opens with its filter, as with its other object switches")
 
         // A view saved before the filter has none; one written by hand in
         // another case is read lowercased.
         let old = try JSONDecoder().decode(BoardDisplayOptions.self, from: Data(#"{"connectionLines": false}"#.utf8))
-        XCTAssertTrue(old.hiddenAirwireNetIDs.isEmpty)
-        XCTAssertFalse(old.connectionLines)
+        #expect(old.hiddenAirwireNetIDs.isEmpty)
+        #expect(!old.connectionLines)
         let mixed = try JSONDecoder().decode(BoardDisplayOptions.self, from: Data(#"{"hiddenAirwireNetIDs": ["N-GND"]}"#.utf8))
-        XCTAssertEqual(mixed.hiddenAirwireNetIDs, ["n-gnd"])
+        #expect(mixed.hiddenAirwireNetIDs == ["n-gnd"])
     }
 
     /// The live channel's comparison keeps every airwire, so a filtered scene
     /// still matches check, and says what the filter leaves out.
-    func testTheLiveChannelSaysWhatTheFilterHidesAndStillMatchesCheck() throws {
+    @Test func testTheLiveChannelSaysWhatTheFilterHidesAndStillMatchesCheck() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-airwire-filter-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         let packageURL = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: packageURL)
         let index = HorizontalDesignIndex(project: try HorizontalProject.load(from: packageURL))
@@ -159,17 +159,17 @@ final class BoardAirwireFilterTests: XCTestCase {
         ]
         let unfiltered = HorizontalDispatchMethods.canvasAirwiresJSON(
             HorizontalDrawnAirwires(airwires: airwires, shown: true), reported: airwires, index: index)
-        XCTAssertNil(unfiltered["filtered"])
-        XCTAssertNil(unfiltered["hidden_nets"])
+        #expect(unfiltered["filtered"] == nil)
+        #expect(unfiltered["hidden_nets"] == nil)
 
         let drawn = HorizontalDrawnAirwires(airwires: airwires, shown: true, hiddenNetIDs: ["n-gnd", "n-gone"])
         let json = HorizontalDispatchMethods.canvasAirwiresJSON(drawn, reported: airwires, index: index)
-        XCTAssertEqual(json["matches_check"] as? Bool, true, "\(json)")
-        XCTAssertEqual(json.int("count"), 3, "the scene's airwires, the hidden ones too")
-        XCTAssertEqual(json.int("filtered"), 2)
-        let hidden = try XCTUnwrap(json["hidden_nets"] as? [JSONDictionary])
-        XCTAssertEqual(hidden.map { $0.string("net_id") }, ["n-gnd"], "a net the scene has no airwires on is left out")
-        XCTAssertEqual(hidden.first?.int("airwires"), 2)
+        #expect((json["matches_check"] as? Bool) == true, "\(json)")
+        #expect(json.int("count") == 3, "the scene's airwires, the hidden ones too")
+        #expect(json.int("filtered") == 2)
+        let hidden = try #require(json["hidden_nets"] as? [JSONDictionary])
+        #expect(hidden.map { $0.string("net_id") } == ["n-gnd"], "a net the scene has no airwires on is left out")
+        #expect(hidden.first?.int("airwires") == 2)
     }
 }
 
@@ -182,7 +182,7 @@ import SwiftUI
 /// moment the filter changes, a move's live airwires leave them out too, and
 /// the menu item reaches the host.
 @MainActor
-final class BoardAirwireFilterCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardAirwireFilterCanvasTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         @Published var options = BoardDisplayOptions()
@@ -290,10 +290,9 @@ final class BoardAirwireFilterCanvasTests: XCTestCase {
         return (window, hosted)
     }
 
-    func testTheSceneLeavesOutAHiddenNetsAirwiresAtOnce() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheSceneLeavesOutAHiddenNetsAirwiresAtOnce() async throws {
         let state = State(board())
-        XCTAssertEqual(Set(state.board.airwires.compactMap(\.netID)), ["n", "h"], "each net has an airwire")
+        #expect(Set(state.board.airwires.compactMap(\.netID)) == ["n", "h"], "each net has an airwire")
         let (window, hosted) = mount(state)
         defer { window.close() }
         func sceneLines() -> [(from: SIMD2<Float>, to: SIMD2<Float>)] {
@@ -301,39 +300,38 @@ final class BoardAirwireFilterCanvasTests: XCTestCase {
         }
 
         let drawn = await settle { self.draws(sceneLines(), self.padA, self.padB) && self.draws(sceneLines(), self.padC, self.padD) }
-        XCTAssertTrue(drawn, "both nets' airwires are drawn")
-        XCTAssertEqual(state.actions?.canFilterAirwires, true, "the menu item is on for the board")
+        #expect(drawn, "both nets' airwires are drawn")
+        #expect(state.actions?.canFilterAirwires == true, "the menu item is on for the board")
         state.actions?.dispatch(.filterAirwires)
-        XCTAssertEqual(state.filterRequests, 1, "the menu item opens the host's filter")
+        #expect(state.filterRequests == 1, "the menu item opens the host's filter")
 
         state.options.setAirwiresShown(false, forNets: ["H"])
         let filtered = await settle { !self.draws(sceneLines(), self.padC, self.padD) }
-        XCTAssertTrue(filtered, "h's airwire is gone")
-        XCTAssertTrue(draws(sceneLines(), padA, padB), "n's stays")
-        let reported = try XCTUnwrap(state.actions?.drawnAirwires?())
-        XCTAssertEqual(reported.airwires.count, 2, "the live channel keeps every airwire to compare with check")
-        XCTAssertEqual(reported.visibleAirwires.compactMap(\.netID), ["n"])
-        XCTAssertEqual(reported.hiddenNetIDs, ["h"])
+        #expect(filtered, "h's airwire is gone")
+        #expect(draws(sceneLines(), padA, padB), "n's stays")
+        let reported = try #require(state.actions?.drawnAirwires?())
+        #expect(reported.airwires.count == 2, "the live channel keeps every airwire to compare with check")
+        #expect(reported.visibleAirwires.compactMap(\.netID) == ["n"])
+        #expect(reported.hiddenNetIDs == ["h"])
 
         state.options.setAirwiresShown(true, forNets: ["h"])
         let back = await settle { self.draws(sceneLines(), self.padC, self.padD) }
-        XCTAssertTrue(back, "shown again, h's airwire is back")
+        #expect(back, "shown again, h's airwire is back")
     }
 
-    func testAMovesLiveAirwiresLeaveOutAHiddenNet() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testAMovesLiveAirwiresLeaveOutAHiddenNet() async throws {
         let state = State(board())
         state.options.setAirwiresShown(false, forNets: ["h"])
         let (window, hosted) = mount(state)
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         func key(_ code: UInt16, _ characters: String) throws {
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         func liveLines() -> [(from: SIMD2<Float>, to: SIMD2<Float>)] {
             layer("Metal top overlay", in: hosted)?.residentLineEndpoints(compositeGroup: 0) ?? []
@@ -356,16 +354,16 @@ final class BoardAirwireFilterCanvasTests: XCTestCase {
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         // Up one step, then again once the live airwires, made off the main
         // thread, have landed and draw from the next body pass.
         try key(126, "\u{f700}")
         try? await Task.sleep(for: .milliseconds(300))
         try key(126, "\u{f700}")
         let live = await settle { drawsMovedUp(self.padA, self.padB) }
-        XCTAssertTrue(live, "the move draws n's airwire live")
-        XCTAssertFalse(drawsMovedUp(padC, padD), "and not hidden h's")
-        XCTAssertFalse(draws(liveLines(), padC, padD), "nor h's where it was")
+        #expect(live, "the move draws n's airwire live")
+        #expect(!drawsMovedUp(padC, padD), "and not hidden h's")
+        #expect(!draws(liveLines(), padC, padD), "nor h's where it was")
     }
 }
 #endif

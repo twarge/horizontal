@@ -1,11 +1,11 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Plated package holes get a copper barrel in 3D whatever pad they sit
 /// in: a round pad is replaced by a ring around it, any other pad keeps
 /// its copper and gets the barrel alone.
-final class BoardScenePackageViaTests: XCTestCase {
+@Suite struct BoardScenePackageViaTests {
     private let mm = 1_000_000.0
 
     private func circle(center: HorizontalPoint, radius: Double, segments: Int = 24) -> [HorizontalPoint] {
@@ -52,32 +52,32 @@ final class BoardScenePackageViaTests: XCTestCase {
         return board
     }
 
-    func testAPlatedHoleInAnObroundPadGetsABarrelButNoRing() {
+    @Test func testAPlatedHoleInAnObroundPadGetsABarrelButNoRing() {
         let center = HorizontalPoint(x: 10 * mm, y: 5 * mm)
         let holes = [HorizontalPoint(x: center.x - 0.9 * mm, y: center.y), HorizontalPoint(x: center.x + 0.9 * mm, y: center.y)]
         let markers = BoardSceneFactory.packageViaMarkers(for: board(padVertices: obround(center: center), holePositions: holes))
-        XCTAssertEqual(markers.count, 2, "one barrel per plated hole")
+        #expect(markers.count == 2, "one barrel per plated hole")
         for entry in markers {
-            XCTAssertEqual(entry.marker.holeSize, 0.9 * mm)
-            XCTAssertEqual(entry.marker.size, 0.9 * mm, "no ring: the pad draws its own copper")
-            XCTAssertTrue(entry.coveredPadIDs.isEmpty, "the pad stays")
-            XCTAssertEqual(entry.marker.netID, "gnd")
-            XCTAssertEqual(Set(entry.marker.connectedLayers), [HorizontalBoardLayers.topCopper, HorizontalBoardLayers.bottomCopper])
+            #expect(entry.marker.holeSize == 0.9 * mm)
+            #expect(entry.marker.size == 0.9 * mm, "no ring: the pad draws its own copper")
+            #expect(entry.coveredPadIDs.isEmpty, "the pad stays")
+            #expect(entry.marker.netID == "gnd")
+            #expect(Set(entry.marker.connectedLayers) == [HorizontalBoardLayers.topCopper, HorizontalBoardLayers.bottomCopper])
         }
     }
 
-    func testAPlatedHoleInARoundPadIsReplacedByARing() {
+    @Test func testAPlatedHoleInARoundPadIsReplacedByARing() {
         let center = HorizontalPoint(x: 0, y: 0)
         let markers = BoardSceneFactory.packageViaMarkers(for: board(padVertices: circle(center: center, radius: 0.8 * mm), holePositions: [center]))
-        XCTAssertEqual(markers.count, 1)
+        #expect(markers.count == 1)
         let entry = markers[0]
-        XCTAssertEqual(entry.marker.size, 1.6 * mm, accuracy: 1_000)
-        XCTAssertEqual(entry.coveredPadIDs.count, 2, "both round pads are drawn as rings")
+        expectEqual(entry.marker.size, 1.6 * mm, accuracy: 1_000)
+        #expect(entry.coveredPadIDs.count == 2, "both round pads are drawn as rings")
     }
 
-    func testAnUnplatedHoleGetsNoBarrel() {
+    @Test func testAnUnplatedHoleGetsNoBarrel() {
         var unplated = board(padVertices: obround(center: .zero), holePositions: [.zero])
         unplated.packageHoles[0].plated = false
-        XCTAssertTrue(BoardSceneFactory.packageViaMarkers(for: unplated).isEmpty)
+        #expect(BoardSceneFactory.packageViaMarkers(for: unplated).isEmpty)
     }
 }

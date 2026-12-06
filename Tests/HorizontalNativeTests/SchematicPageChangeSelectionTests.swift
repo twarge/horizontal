@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A schematic page change drops the schematic's own selection, which is of
@@ -11,18 +11,18 @@ import XCTest
 /// made: it stays the workspace's, boxed in blue on the page turned to and
 /// what Spotlight spotlights. It used to go with every page change.
 @MainActor
-final class SchematicPageChangeSelectionTests: XCTestCase {
-    func testOnlyASelectionTheSchematicMadeGoesWithItsPage() {
+@Suite(.serialized(on: .appKit)) struct SchematicPageChangeSelectionTests {
+    @Test func testOnlyASelectionTheSchematicMadeGoesWithItsPage() {
         let window = UUID()
-        XCTAssertTrue(HorizontalSelectionOrigin(pane: .schematic, window: window).goesWithSchematicPage(in: window))
-        XCTAssertFalse(HorizontalSelectionOrigin(pane: .board, window: window).goesWithSchematicPage(in: window),
-                       "the board's is still selected on the board")
-        XCTAssertFalse(HorizontalSelectionOrigin(pane: nil, window: window).goesWithSchematicPage(in: window),
-                       "as is one from the 3D view, Find, the Parts pane or the live channel")
-        XCTAssertFalse(HorizontalSelectionOrigin(pane: .schematic, window: UUID()).goesWithSchematicPage(in: window),
-                       "and one another window's schematic made")
-        XCTAssertTrue(HorizontalSelectionOrigin(pane: .schematic).goesWithSchematicPage(), "one window, as on the iPad")
-        XCTAssertFalse(HorizontalSelectionOrigin(pane: .board).goesWithSchematicPage())
+        #expect(HorizontalSelectionOrigin(pane: .schematic, window: window).goesWithSchematicPage(in: window))
+        #expect(!HorizontalSelectionOrigin(pane: .board, window: window).goesWithSchematicPage(in: window),
+                "the board's is still selected on the board")
+        #expect(!HorizontalSelectionOrigin(pane: nil, window: window).goesWithSchematicPage(in: window),
+                "as is one from the 3D view, Find, the Parts pane or the live channel")
+        #expect(!HorizontalSelectionOrigin(pane: .schematic, window: UUID()).goesWithSchematicPage(in: window),
+                "and one another window's schematic made")
+        #expect(HorizontalSelectionOrigin(pane: .schematic).goesWithSchematicPage(), "one window, as on the iPad")
+        #expect(!HorizontalSelectionOrigin(pane: .board).goesWithSchematicPage())
     }
 
     @MainActor private final class Spot: ObservableObject {
@@ -58,12 +58,11 @@ final class SchematicPageChangeSelectionTests: XCTestCase {
     /// showing. A selection and a spotlight made over the live channel, as
     /// one made in the 3D view or by Find is, are still there after the
     /// schematic turns to the second sheet and back.
-    func testASelectionMadeOutsideTheSchematicStaysThroughAPageChange() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testASelectionMadeOutsideTheSchematicStaysThroughAPageChange() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("page-selection-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         let starter = try HorizontalProject.load(from: root)
         let edited = try HorizontalCanvasProjectEdit.archive(
             applying: [["op": "add_sheet", "name": "Two"]],
@@ -71,9 +70,9 @@ final class SchematicPageChangeSelectionTests: XCTestCase {
         ).archive
         var project = try HorizontalProject.loadSnapshot(of: edited)
         project.rebaseURLs(onto: starter)
-        let schematic = try XCTUnwrap(project.schematics.first)
+        let schematic = try #require(project.schematics.first)
         let sheets = schematic.schematic.sheets.sorted { $0.index < $1.index }
-        XCTAssertEqual(sheets.count, 2, "precondition: two pages to turn between")
+        #expect(sheets.count == 2, "precondition: two pages to turn between")
 
         let spot = Spot(edited)
         let defaults = UserDefaults(suiteName: "page-selection-\(UUID().uuidString)")!
@@ -94,25 +93,25 @@ final class SchematicPageChangeSelectionTests: XCTestCase {
         let up = await settle(timeout: 15) {
             (live()?.visibleBounds(.schematic)?.width ?? 0) > 0 && (live()?.visibleBounds(.board)?.width ?? 0) > 0
         }
-        XCTAssertTrue(up, "the schematic and the board show")
-        let document = try XCTUnwrap(live())
-        XCTAssertEqual(document.currentSheet(), sheets[0].id)
+        #expect(up, "the schematic and the board show")
+        let document = try #require(live())
+        #expect(document.currentSheet() == sheets[0].id)
 
         document.setSelection(["net-1"], ["part-1"])
         document.setHighlight(["net-1"], ["part-1"])
-        XCTAssertEqual(spot.shared.selectedComponentIDs, ["part-1"])
-        XCTAssertEqual(spot.shared.selectedNetIDs, ["net-1"])
+        #expect(spot.shared.selectedComponentIDs == ["part-1"])
+        #expect(spot.shared.selectedNetIDs == ["net-1"])
 
         for sheet in [sheets[1], sheets[0]] {
             document.showSheet(schematic.block.uuid, sheet.id)
             let turned = await settle { document.currentSheet() == sheet.id }
-            XCTAssertTrue(turned, "the schematic turns to \(sheet.name)")
+            #expect(turned, "the schematic turns to \(sheet.name)")
             // The canvas takes the page a view update or two later.
             try await Task.sleep(for: .milliseconds(400))
-            XCTAssertEqual(spot.shared.selectedComponentIDs, ["part-1"], "the selection stays, on \(sheet.name)")
-            XCTAssertEqual(spot.shared.selectedNetIDs, ["net-1"])
-            XCTAssertEqual(spot.shared.highlightedNetIDs, ["net-1"], "and the spotlight")
-            XCTAssertEqual(spot.shared.highlightedComponentIDs, ["part-1"])
+            #expect(spot.shared.selectedComponentIDs == ["part-1"], "the selection stays, on \(sheet.name)")
+            #expect(spot.shared.selectedNetIDs == ["net-1"])
+            #expect(spot.shared.highlightedNetIDs == ["net-1"], "and the spotlight")
+            #expect(spot.shared.highlightedComponentIDs == ["part-1"])
         }
     }
 }

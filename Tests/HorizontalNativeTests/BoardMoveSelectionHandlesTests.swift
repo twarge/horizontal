@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The selection's handles, the marks on a selected track's ends among them,
@@ -11,7 +11,7 @@ import XCTest
 /// uploads that layer's lines anew; the handles, not uploaded again, were then
 /// moved by the whole move once more each step, and ran ahead of the part.
 @MainActor
-final class BoardMoveSelectionHandlesTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMoveSelectionHandlesTests {
     @MainActor private final class State {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -99,11 +99,10 @@ final class BoardMoveSelectionHandlesTests: XCTestCase {
         return view.subviews.lazy.compactMap { self.overlayRenderer(in: $0) }.first
     }
 
-    func testTheSelectionsHandlesStayWithAPackageAndTrackMovedTogether() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheSelectionsHandlesStayWithAPackageAndTrackMovedTogether() async throws {
         _ = NSApplication.shared
         let state = State(board())
-        XCTAssertFalse(state.source.airwires.isEmpty, "the part's pads have an airwire between them")
+        #expect(!state.source.airwires.isEmpty, "the part's pads have an airwire between them")
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
@@ -114,29 +113,29 @@ final class BoardMoveSelectionHandlesTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         func key(_ code: UInt16, _ characters: String) throws {
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         let drawn = await settle { !(self.overlayRenderer(in: hosted)?.residentHandleCenters().isEmpty ?? true) }
-        XCTAssertTrue(drawn, "the selection draws handles")
-        let renderer = try XCTUnwrap(overlayRenderer(in: hosted))
+        #expect(drawn, "the selection draws handles")
+        let renderer = try #require(overlayRenderer(in: hosted))
         let atRest = renderer.residentHandleCenters()
 
         // Up one step.
         try key(126, "\u{f700}")
         let started = await settle { renderer.residentHandleCenters() != atRest }
-        XCTAssertTrue(started, "the move set is drawn")
+        #expect(started, "the move set is drawn")
         let firstStep = renderer.residentHandleCenters()
-        XCTAssertFalse(firstStep.isEmpty)
+        #expect(!firstStep.isEmpty)
         // The live airwire lands off the main thread; once it shows, each
         // step uploads the layer's lines anew.
         try? await Task.sleep(for: .milliseconds(300))
@@ -145,7 +144,7 @@ final class BoardMoveSelectionHandlesTests: XCTestCase {
             let previous = shown
             try key(126, "\u{f700}")
             let stepped = await settle { renderer.residentHandleCenters() != previous }
-            XCTAssertTrue(stepped)
+            #expect(stepped)
             try? await Task.sleep(for: .milliseconds(150))
             shown = renderer.residentHandleCenters()
         }
@@ -153,24 +152,24 @@ final class BoardMoveSelectionHandlesTests: XCTestCase {
 
         try key(36, "\r")
         let committed = await settle { state.committed.count == 1 }
-        XCTAssertTrue(committed)
-        let board = try XCTUnwrap(state.committed.last)
-        let delta = try XCTUnwrap(board.junctions["j1"]) - HorizontalPoint(x: 10 * mm, y: 20 * mm)
-        XCTAssertGreaterThan(delta.y, 0, "the move went up")
-        XCTAssertEqual(board.packages.first { $0.id == "pkg" }?.position.y, 10 * mm + delta.y, "the part with it")
+        #expect(committed)
+        let board = try #require(state.committed.last)
+        let delta = try #require(board.junctions["j1"]) - HorizontalPoint(x: 10 * mm, y: 20 * mm)
+        #expect(delta.y > 0, "the move went up")
+        #expect(board.packages.first { $0.id == "pkg" }?.position.y == 10 * mm + delta.y, "the part with it")
         func near(_ point: SIMD2<Float>, _ expected: HorizontalPoint) -> Bool {
             abs(Double(point.x) - expected.x) < 50 && abs(Double(point.y) - expected.y) < 50
         }
         let padA = HorizontalPoint(x: 8 * mm, y: 10 * mm) + delta
         let padB = HorizontalPoint(x: 12 * mm, y: 10 * mm) + delta
-        XCTAssertTrue(shownLines.contains { (near($0.from, padA) && near($0.to, padB)) || (near($0.from, padB) && near($0.to, padA)) },
-                      "the move drew the part's airwire live, in the selection's layer")
+        #expect(shownLines.contains { (near($0.from, padA) && near($0.to, padB)) || (near($0.from, padB) && near($0.to, padA)) },
+                "the move drew the part's airwire live, in the selection's layer")
         // Three steps in all, two of them since the first was drawn.
         let twoSteps = HorizontalPoint(x: delta.x * 2 / 3, y: delta.y * 2 / 3)
-        XCTAssertEqual(shown.count, firstStep.count)
+        #expect(shown.count == firstStep.count)
         for (index, (was, now)) in zip(firstStep, shown).enumerated() {
-            XCTAssertEqual(Double(now.x), Double(was.x) + twoSteps.x, accuracy: 50, "handle \(index) kept with the selection")
-            XCTAssertEqual(Double(now.y), Double(was.y) + twoSteps.y, accuracy: 50, "handle \(index) kept with the selection")
+            expectEqual(Double(now.x), Double(was.x) + twoSteps.x, accuracy: 50, "handle \(index) kept with the selection")
+            expectEqual(Double(now.y), Double(was.y) + twoSteps.y, accuracy: 50, "handle \(index) kept with the selection")
         }
     }
 }

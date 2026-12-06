@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A selected smashed text is drawn a line to its package, and a selected
 /// package one to each of its smashed texts that shows, as Horizon's text
 /// owner annotation draws them.
-final class BoardTextOwnerLinesTests: XCTestCase {
+@Suite struct BoardTextOwnerLinesTests {
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
     private func text(_ id: String, at point: HorizontalPoint, layer: Int, smashed: Bool = true) -> HorizontalText {
@@ -44,40 +45,40 @@ final class BoardTextOwnerLinesTests: XCTestCase {
         BoardTextOwnerLines.lines(in: makeBoard(), selectedRefs: refs, showsText: shows)
     }
 
-    func testASelectedSmashedTextIsDrawnALineToItsPackage() {
+    @Test func testASelectedSmashedTextIsDrawnALineToItsPackage() {
         let drawn = lines([HorizontalSelectableRef(id: "pkg1/text/refdes", type: .text, layer: topSilk)])
-        XCTAssertEqual(drawn, [BoardTextOwnerLines.Line(text: p(0, 3_000_000), package: p(0, 0))], "ids are matched lowercased")
+        #expect(drawn == [BoardTextOwnerLines.Line(text: p(0, 3_000_000), package: p(0, 0))], "ids are matched lowercased")
     }
 
-    func testASelectedPackageIsDrawnALineToEachOfItsSmashedTexts() {
+    @Test func testASelectedPackageIsDrawnALineToEachOfItsSmashedTexts() {
         let drawn = lines([HorizontalSelectableRef(id: "pkg1", type: .boardPackage)])
-        XCTAssertEqual(drawn, [
+        #expect(drawn == [
             BoardTextOwnerLines.Line(text: p(0, 3_000_000), package: p(0, 0)),
             BoardTextOwnerLines.Line(text: p(2_000_000, 3_000_000), package: p(0, 0))
         ], "the package's own text, never smashed, goes with it unannotated")
     }
 
-    func testAPackagesHiddenTextsAreLeftOutButASelectedTextIsNot() {
+    @Test func testAPackagesHiddenTextsAreLeftOutButASelectedTextIsNot() {
         let hidden: (HorizontalText) -> Bool = { $0.id != "pkg1/text/value" && $0.id != "PKG1/text/refdes" }
-        XCTAssertTrue(lines([HorizontalSelectableRef(id: "pkg1", type: .boardPackage)], shows: hidden).isEmpty)
-        XCTAssertEqual(
-            lines([HorizontalSelectableRef(id: "pkg1/text/refdes", type: .text, layer: topSilk)], shows: { _ in false }).count, 1,
+        #expect(lines([HorizontalSelectableRef(id: "pkg1", type: .boardPackage)], shows: hidden).isEmpty)
+        #expect(
+            lines([HorizontalSelectableRef(id: "pkg1/text/refdes", type: .text, layer: topSilk)], shows: { _ in false }).count == 1,
             "a selected text is annotated whatever the layers show, as Horizon's is"
         )
     }
 
-    func testATextAndItsPackageSelectedTogetherDrawOneLine() {
+    @Test func testATextAndItsPackageSelectedTogetherDrawOneLine() {
         let drawn = lines([
             HorizontalSelectableRef(id: "pkg1/text/refdes", type: .text, layer: topSilk),
             HorizontalSelectableRef(id: "pkg1", type: .boardPackage)
         ])
-        XCTAssertEqual(drawn.count, 2, "refdes and value, the refdes once")
+        #expect(drawn.count == 2, "refdes and value, the refdes once")
     }
 
-    func testNothingIsDrawnForBoardTextATextOnItsOriginOrAnUnrelatedSelection() {
-        XCTAssertTrue(lines([HorizontalSelectableRef(id: "board-text", type: .text, layer: topSilk)]).isEmpty)
-        XCTAssertTrue(lines([HorizontalSelectableRef(id: "pkg2/text/on-origin", type: .text, layer: topSilk)]).isEmpty)
-        XCTAssertTrue(lines([HorizontalSelectableRef(id: "t1", type: .track, layer: 0)]).isEmpty)
-        XCTAssertTrue(lines([]).isEmpty)
+    @Test func testNothingIsDrawnForBoardTextATextOnItsOriginOrAnUnrelatedSelection() {
+        #expect(lines([HorizontalSelectableRef(id: "board-text", type: .text, layer: topSilk)]).isEmpty)
+        #expect(lines([HorizontalSelectableRef(id: "pkg2/text/on-origin", type: .text, layer: topSilk)]).isEmpty)
+        #expect(lines([HorizontalSelectableRef(id: "t1", type: .track, layer: 0)]).isEmpty)
+        #expect(lines([]).isEmpty)
     }
 }

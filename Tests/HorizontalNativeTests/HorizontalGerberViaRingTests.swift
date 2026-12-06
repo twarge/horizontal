@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Vias must reach the fabrication output as copper. A via's padstack is a
@@ -7,7 +8,7 @@ import XCTest
 /// Gerber layer collector used to emit only package pads, so boards went out
 /// with drill hits and no annular rings. These tests drive the real Gerber
 /// writer and read the files back.
-final class HorizontalGerberViaRingTests: XCTestCase {
+@Suite struct HorizontalGerberViaRingTests {
     private typealias Fixture = HorizontalGerberExportFixture
     private let top = HorizontalGerberExportFixture.top
     private let inner1 = HorizontalGerberExportFixture.inner1
@@ -36,28 +37,28 @@ final class HorizontalGerberViaRingTests: XCTestCase {
     }
 
     private func assertRing(_ via: HorizontalMarker, in gerber: String?, layer: Int,
-                            file: StaticString = #filePath, line: UInt = #line) {
+                            sourceLocation: SourceLocation = #_sourceLocation) {
         guard let gerber else {
-            XCTFail("No Gerber written for layer \(HorizontalBoardLayers.name(for: layer))", file: file, line: line)
+            Issue.record("No Gerber written for layer \(HorizontalBoardLayers.name(for: layer))", sourceLocation: sourceLocation)
             return
         }
-        XCTAssertTrue(
+        #expect(
             gerber.contains("G36*\n\(ringStart(via))"),
             "\(via.id) ring missing on \(HorizontalBoardLayers.name(for: layer))",
-            file: file, line: line
+            sourceLocation: sourceLocation
         )
     }
 
     private func assertNoRing(_ via: HorizontalMarker, in gerber: String?, layer: Int,
-                              file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertFalse(
-            gerber?.contains(ringStart(via)) ?? false,
+                              sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(
+            !(gerber?.contains(ringStart(via)) ?? false),
             "\(via.id) ring must not appear on \(HorizontalBoardLayers.name(for: layer))",
-            file: file, line: line
+            sourceLocation: sourceLocation
         )
     }
 
-    func testThroughViaRingLandsOnEveryCopperLayer() throws {
+    @Test func testThroughViaRingLandsOnEveryCopperLayer() throws {
         let through = via("v-through", at: point(10_000_000, 5_000_000), size: 600_000,
                           layers: [top, inner1, inner2, bottom])
         let gerbers = try Fixture.exportGerbers(board: Fixture.board(vias: [through]))
@@ -67,7 +68,7 @@ final class HorizontalGerberViaRingTests: XCTestCase {
         }
     }
 
-    func testBlindViaRingStopsAtItsSpan() throws {
+    @Test func testBlindViaRingStopsAtItsSpan() throws {
         let blind = via("v-blind", at: point(20_000_000, 5_000_000), size: 500_000, layers: [top, inner1])
         let gerbers = try Fixture.exportGerbers(board: Fixture.board(vias: [blind]))
 
@@ -80,7 +81,7 @@ final class HorizontalGerberViaRingTests: XCTestCase {
     /// A via with no span recorded (older in-app vias) is treated as sitting on
     /// the layer it was placed on, top copper by default — the same rule the
     /// canvas uses.
-    func testViaWithoutSpanRingsTopCopperOnly() throws {
+    @Test func testViaWithoutSpanRingsTopCopperOnly() throws {
         let legacy = via("v-legacy", at: point(30_000_000, 5_000_000), size: 400_000, layers: [])
         let gerbers = try Fixture.exportGerbers(board: Fixture.board(vias: [legacy]))
 
@@ -93,7 +94,7 @@ final class HorizontalGerberViaRingTests: XCTestCase {
     /// Tented vias have no mask opening, and nothing else about a via belongs
     /// on a non-copper layer, so the ring must stay off mask, paste, silk and
     /// outline files.
-    func testRingsStayOffNonCopperLayers() throws {
+    @Test func testRingsStayOffNonCopperLayers() throws {
         let through = via("v-through", at: point(10_000_000, 5_000_000), size: 600_000,
                           layers: [top, inner1, inner2, bottom])
         let gerbers = try Fixture.exportGerbers(board: Fixture.board(vias: [through]))
@@ -103,17 +104,17 @@ final class HorizontalGerberViaRingTests: XCTestCase {
         }
     }
 
-    func testRingOutlineIsAClosedCircleOfTheViaDiameter() {
+    @Test func testRingOutlineIsAClosedCircleOfTheViaDiameter() {
         let marker = via("v", at: point(1_000_000, 2_000_000), size: 500_000, layers: [top, bottom])
         let ring = marker.ringOutline()
 
-        XCTAssertEqual(ring.count, 32)
+        #expect(ring.count == 32)
         for vertex in ring {
             let dx = vertex.x - 1_000_000
             let dy = vertex.y - 2_000_000
-            XCTAssertEqual((dx * dx + dy * dy).squareRoot(), 250_000, accuracy: 1)
+            expectEqual((dx * dx + dy * dy).squareRoot(), 250_000, accuracy: 1)
         }
-        XCTAssertEqual(marker.copperLayers, [bottom, top])
-        XCTAssertTrue(via("empty", at: .zero, size: 0, layers: [top]).ringOutline().isEmpty)
+        #expect(marker.copperLayers == [bottom, top])
+        #expect(via("empty", at: .zero, size: 0, layers: [top]).ringOutline().isEmpty)
     }
 }

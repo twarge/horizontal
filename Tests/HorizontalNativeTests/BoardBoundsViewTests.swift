@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A board's bounds are its content's, and zoom and pan are measured from
@@ -11,7 +11,7 @@ import XCTest
 /// in every frame the renderer takes; another board is shown fitted, as
 /// before.
 @MainActor
-final class BoardBoundsViewTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardBoundsViewTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         var actions: HorizontalCanvasCommandActions?
@@ -50,15 +50,14 @@ final class BoardBoundsViewTests: XCTestCase {
     }
 
     private func assertEqual(_ shown: HorizontalRect?, _ wanted: HorizontalRect, _ message: String,
-                             file: StaticString = #filePath, line: UInt = #line) {
-        guard let shown else { return XCTFail("The canvas reports no view", file: file, line: line) }
+                             sourceLocation: SourceLocation = #_sourceLocation) {
+        guard let shown else { Issue.record("The canvas reports no view", sourceLocation: sourceLocation); return }
         for (shown, wanted) in zip([shown.minX, shown.minY, shown.maxX, shown.maxY], [wanted.minX, wanted.minY, wanted.maxX, wanted.maxY]) {
-            XCTAssertEqual(shown, wanted, accuracy: 1_000, message, file: file, line: line)
+            expectEqual(shown, wanted, accuracy: 1_000, Comment(rawValue: message), sourceLocation: sourceLocation)
         }
     }
 
-    func testBoundsGrownByAnEditLeaveTheViewAndAnotherBoardIsFitted() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testBoundsGrownByAnEditLeaveTheViewAndAnotherBoardIsFitted() async throws {
         _ = NSApplication.shared
         let state = State(board(bounds: rect(0, 0, 40, 30)))
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -74,12 +73,12 @@ final class BoardBoundsViewTests: XCTestCase {
             state.actions?.visibleWorldBounds?() != nil
                 && CanvasFrameRecording.renderer(in: hosted)?.frame.viewport.reference != nil
         }
-        XCTAssertTrue(mounted)
-        let view = try XCTUnwrap(state.actions?.visibleWorldBounds?())
-        let renderer = try XCTUnwrap(CanvasFrameRecording.renderer(in: hosted))
+        #expect(mounted)
+        let view = try #require(state.actions?.visibleWorldBounds?())
+        let renderer = try #require(CanvasFrameRecording.renderer(in: hosted))
         let settled = renderer.frame
-        XCTAssertEqual(settled.viewport.reference, CanvasViewport.Reference(identity: "board", bounds: rect(0, 0, 40, 30)),
-                       "The viewport is pinned to the bounds the board was shown with")
+        #expect(settled.viewport.reference == CanvasViewport.Reference(identity: "board", bounds: rect(0, 0, 40, 30)),
+                "The viewport is pinned to the bounds the board was shown with")
         let probes = [HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: 37_000_000, y: 21_000_000)]
         renderer.recordedFrames = []
 
@@ -94,7 +93,7 @@ final class BoardBoundsViewTests: XCTestCase {
         assertEqual(state.actions?.visibleWorldBounds?(), view, "Bounds shrunk by an edit moved the view")
         CanvasFrameRecording.assertEveryFrameShows(probes, as: settled, in: renderer,
                                                    "An edit's new bounds moved the view, if only for a frame")
-        XCTAssertEqual(renderer.frame.bounds, rect(0, 0, 40, 30), "The renderer measures from the pinned bounds")
+        #expect(renderer.frame.bounds == rect(0, 0, 40, 30), "The renderer measures from the pinned bounds")
         renderer.recordedFrames = nil
 
         // Another board is shown as it always was: fitted, at the zoom kept.
@@ -104,7 +103,7 @@ final class BoardBoundsViewTests: XCTestCase {
             guard let shown = state.actions?.visibleWorldBounds?() else { return false }
             return abs(shown.center.x - other.center.x) < 1_000 && abs(shown.center.y - other.center.y) < 1_000
         }
-        XCTAssertTrue(fitted, "Another board must be shown fitted to its own bounds")
+        #expect(fitted, "Another board must be shown fitted to its own bounds")
     }
 }
 #endif

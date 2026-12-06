@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Exercises `HorizontalBoardPlaneUpdater.updateAllPlanes` — the whole Swift-side
@@ -32,7 +33,7 @@ private final class ProgressCollector: @unchecked Sendable {
     }
 }
 
-final class BoardPlanePourTests: XCTestCase {
+@Suite struct BoardPlanePourTests {
     private let mm = 1_000_000.0
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
@@ -118,23 +119,23 @@ final class BoardPlanePourTests: XCTestCase {
 
     // MARK: - Tests
 
-    func testAnchoredPlanePours() throws {
+    @Test func testAnchoredPlanePours() throws {
         let board = makeBoard(
             polygons: [outline(half: 12 * mm)],
             planes: [plane("p1", half: 10 * mm, net: "gnd")],
             packagePads: [anchor()]
         )
-        let updated = try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
+        let updated = try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
 
-        XCTAssertFalse(updated.fragments.isEmpty, "a plane anchored by same-net copper must pour")
-        XCTAssertGreaterThan(area(updated) / (mm * mm), 300, "should cover most of the 20mm square")
+        #expect(!updated.fragments.isEmpty, "a plane anchored by same-net copper must pour")
+        #expect(area(updated) / (mm * mm) > 300, "should cover most of the 20mm square")
     }
 
     /// A plane pours its polygon as the board has it now. Its copy of the
     /// polygon is taken when the board loads or the plane is defined, and a
     /// polygon moved or reshaped on the canvas left the copy where the polygon
     /// had been, so the pour put the fill back there.
-    func testAPlanePoursItsPolygonWhereTheBoardHasIt() throws {
+    @Test func testAPlanePoursItsPolygonWhereTheBoardHasIt() throws {
         // The copy is at the lower left, away from the anchor; the polygon has
         // since moved to the upper right, over it.
         let stale = plane("p1", half: 4 * mm, net: "gnd", cx: -6 * mm, cy: -6 * mm)
@@ -144,12 +145,12 @@ final class BoardPlanePourTests: XCTestCase {
             planes: [stale],
             packagePads: [anchor()]
         )
-        let updated = try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
+        let updated = try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
 
-        XCTAssertFalse(updated.fragments.isEmpty, "the polygon where it is now covers the anchor")
+        #expect(!updated.fragments.isEmpty, "the polygon where it is now covers the anchor")
         let points = updated.fragments.flatMap(\.paths).flatMap { $0 }
-        XCTAssertTrue(points.allSatisfy { $0.x >= 2 * mm && $0.y >= 2 * mm }, "the fill is inside the moved polygon")
-        XCTAssertEqual(updated.fallbackPolygon?.vertices, moved.vertices)
+        #expect(points.allSatisfy { $0.x >= 2 * mm && $0.y >= 2 * mm }, "the fill is inside the moved polygon")
+        #expect(updated.fallbackPolygon?.vertices == moved.vertices)
     }
 
     /// A plane with no same-net copper anywhere pours NOTHING: every fragment is
@@ -160,13 +161,13 @@ final class BoardPlanePourTests: XCTestCase {
     /// (`keepOrphans` on the plane does not override this when `fromRules` is
     /// false; retention is governed by the effective settings, not the stored
     /// flag. Not asserted here because it is not what this test is about.)
-    func testUnanchoredPlanePoursNothing() throws {
+    @Test func testUnanchoredPlanePoursNothing() throws {
         let board = makeBoard(
             polygons: [outline(half: 12 * mm)],
             planes: [plane("p1", half: 10 * mm, net: "gnd")]
         )
-        let poured = try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
-        XCTAssertTrue(poured.fragments.isEmpty)
+        let poured = try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
+        #expect(poured.fragments.isEmpty)
     }
 
     /// A fragment is anchored by same-net copper in its fill, not by copper in
@@ -175,7 +176,7 @@ final class BoardPlanePourTests: XCTestCase {
     /// at the middle of a foreign pad, so in the hole the pad's clearance
     /// punches: inside the half's box and its outline, but not its copper. The
     /// right half is an orphan and goes.
-    func testAnAnchorInAHoleDoesNotAnchorTheFragment() throws {
+    @Test func testAnAnchorInAHoleDoesNotAnchorTheFragment() throws {
         let strip = HorizontalPolygon(
             id: "strip",
             vertices: [p(-500_000, -11 * mm), p(500_000, -11 * mm), p(500_000, 11 * mm), p(-500_000, 11 * mm)],
@@ -198,10 +199,10 @@ final class BoardPlanePourTests: XCTestCase {
                               netID: "gnd", fromJunctionID: "j", toJunctionID: "k"),
         ]
 
-        let poured = try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
-        XCTAssertEqual(poured.fragments.count, 1, "only the anchored half is kept")
-        let outer = try XCTUnwrap(poured.fragments.first?.paths.first)
-        XCTAssertLessThan(HorizontalRect(points: outer).maxX, 0, "the kept half is the left one")
+        let poured = try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
+        #expect(poured.fragments.count == 1, "only the anchored half is kept")
+        let outer = try #require(poured.fragments.first?.paths.first)
+        #expect(HorizontalRect(points: outer).maxX < 0, "the kept half is the left one")
     }
 
     /// A junction of the plane's net anchors a fragment only where its copper
@@ -212,7 +213,7 @@ final class BoardPlanePourTests: XCTestCase {
     /// the left half holds a ground pad, and the right half a ground junction
     /// on a bottom track, alone, with a blind via from the bottom to the first
     /// inner layer, or with a via through the board.
-    func testAJunctionAnchorsOnlyOnTheLayersOfItsCopper() throws {
+    @Test func testAJunctionAnchorsOnlyOnTheLayersOfItsCopper() throws {
         let strip = HorizontalPolygon(
             id: "strip",
             vertices: [p(-500_000, -11 * mm), p(500_000, -11 * mm), p(500_000, 11 * mm), p(-500_000, 11 * mm)],
@@ -236,21 +237,21 @@ final class BoardPlanePourTests: XCTestCase {
                 board.vias = [HorizontalMarker(id: "v", position: junction, size: 600_000, layer: nil,
                                                connectedLayers: connectedLayers, netID: "gnd")]
             }
-            return try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
+            return try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
         }
 
-        XCTAssertEqual(try pour(via: nil).fragments.count, 1,
-                       "a junction of bottom copper does not anchor the top plane")
-        XCTAssertEqual(
-            try pour(via: [HorizontalBoardLayers.in1Copper, HorizontalBoardLayers.bottomCopper]).fragments.count, 1,
+        #expect(try pour(via: nil).fragments.count == 1,
+                "a junction of bottom copper does not anchor the top plane")
+        #expect(
+            try pour(via: [HorizontalBoardLayers.in1Copper, HorizontalBoardLayers.bottomCopper]).fragments.count == 1,
             "nor does one on a via that stops short of the top")
-        XCTAssertEqual(try pour(via: []).fragments.count, 2,
-                       "a via through the board puts its junction on the top, and it keeps the right half")
+        #expect(try pour(via: []).fragments.count == 2,
+                "a via through the board puts its junction on the top, and it keeps the right half")
     }
 
     /// Foreign copper must be cut out, or a pour would short to every pad it
     /// covers.
-    func testForeignPadIsCutOut() throws {
+    @Test func testForeignPadIsCutOut() throws {
         let bare = makeBoard(
             polygons: [outline(half: 12 * mm)],
             planes: [plane("p1", half: 10 * mm, net: "gnd")],
@@ -262,11 +263,11 @@ final class BoardPlanePourTests: XCTestCase {
             packagePads: [anchor(), square("pad1", cx: 0, cy: 0, half: 2 * mm, net: "vcc")]
         )
 
-        let a = try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: bare).planes.first)
-        let b = try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: withForeign).planes.first)
+        let a = try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: bare).planes.first)
+        let b = try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: withForeign).planes.first)
 
-        XCTAssertGreaterThan(
-            (area(a) - area(b)) / (mm * mm), 9,
+        #expect(
+            (area(a) - area(b)) / (mm * mm) > 9,
             "a 4mm foreign pad plus its clearance must be removed from the fill"
         )
     }
@@ -277,7 +278,7 @@ final class BoardPlanePourTests: XCTestCase {
     /// the middle of a top and a bottom ground plane: the top plane has a hole
     /// round it, the bottom one none, as Horizon pours them; a via through the
     /// board punches both.
-    func testAForeignViaIsCutOutOnlyOnTheLayersOfItsSpan() throws {
+    @Test func testAForeignViaIsCutOutOnlyOnTheLayersOfItsSpan() throws {
         func pour(via connectedLayers: [Int]?) throws -> (top: HorizontalPlane, bottom: HorizontalPlane) {
             var board = makeBoard(
                 polygons: [outline(half: 12 * mm)],
@@ -298,34 +299,34 @@ final class BoardPlanePourTests: XCTestCase {
                                                  diameter: 300_000, length: 300_000, plated: true, netID: "sig")]
             }
             let planes = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes
-            return (try XCTUnwrap(planes.first { $0.id == "top" }), try XCTUnwrap(planes.first { $0.id == "bottom" }))
+            return (try #require(planes.first { $0.id == "top" }), try #require(planes.first { $0.id == "bottom" }))
         }
         func holes(_ plane: HorizontalPlane) -> Int {
             plane.fragments.reduce(0) { $0 + $1.paths.count - 1 }
         }
 
         let bare = try pour(via: nil)
-        XCTAssertEqual(holes(bare.top), 0)
-        XCTAssertEqual(holes(bare.bottom), 0)
+        #expect(holes(bare.top) == 0)
+        #expect(holes(bare.bottom) == 0)
 
         let blind = try pour(via: [HorizontalBoardLayers.topCopper, HorizontalBoardLayers.in1Copper])
-        XCTAssertEqual(holes(blind.top), 1, "the top plane clears the via on its span")
-        XCTAssertGreaterThan((area(bare.top) - area(blind.top)) / (mm * mm), 0.28,
-                             "at least the 0.6 mm ring is removed from the top fill")
-        XCTAssertEqual(holes(blind.bottom), 0, "neither the via's ring nor its drill reaches the bottom plane")
-        XCTAssertEqual(blind.bottom.fragments, bare.bottom.fragments,
-                       "the bottom plane pours as if the via were not there")
+        #expect(holes(blind.top) == 1, "the top plane clears the via on its span")
+        #expect((area(bare.top) - area(blind.top)) / (mm * mm) > 0.28,
+                "at least the 0.6 mm ring is removed from the top fill")
+        #expect(holes(blind.bottom) == 0, "neither the via's ring nor its drill reaches the bottom plane")
+        #expect(blind.bottom.fragments == bare.bottom.fragments,
+                "the bottom plane pours as if the via were not there")
 
         let through = try pour(via: [])
-        XCTAssertEqual(holes(through.top), 1)
-        XCTAssertEqual(holes(through.bottom), 1, "a via through the board is cut from the bottom plane too")
+        #expect(holes(through.top) == 1)
+        #expect(holes(through.bottom) == 1, "a via through the board is cut from the bottom plane too")
     }
 
     /// The progress callback drives the pour overlay's ring, so it has to report
     /// once per plane, count up, and finish at the total — a ring that stalls
     /// short of full or repeats a step reads as a hang on a board that is in
     /// fact still working.
-    func testProgressIsReportedOncePerPlaneInOrder() {
+    @Test func testProgressIsReportedOncePerPlaneInOrder() {
         let collector = ProgressCollector()
         let board = makeBoard(
             polygons: [outline(half: 12 * mm)],
@@ -341,14 +342,14 @@ final class BoardPlanePourTests: XCTestCase {
             collector.record(completed: completed, total: total)
         }
 
-        XCTAssertEqual(collector.steps.map(\.completed), [1, 2, 3])
-        XCTAssertEqual(Set(collector.steps.map(\.total)), [3], "total must be every plane on the board")
+        #expect(collector.steps.map(\.completed) == [1, 2, 3])
+        #expect(Set(collector.steps.map(\.total)) == [3], "total must be every plane on the board")
     }
 
     /// Reported totals come from the board, not the tier, so planes spread over
     /// several priority tiers still count towards one run to 100% rather than
     /// restarting the ring at each tier.
-    func testProgressSpansPriorityTiers() {
+    @Test func testProgressSpansPriorityTiers() {
         let collector = ProgressCollector()
         var low = plane("p1", half: 4 * mm, net: "gnd", cx: -5 * mm)
         low.priority = 1
@@ -364,13 +365,13 @@ final class BoardPlanePourTests: XCTestCase {
             collector.record(completed: completed, total: total)
         }
 
-        XCTAssertEqual(collector.steps.map(\.completed), [1, 2])
-        XCTAssertEqual(Set(collector.steps.map(\.total)), [2])
+        #expect(collector.steps.map(\.completed) == [1, 2])
+        #expect(Set(collector.steps.map(\.total)) == [2])
     }
 
     /// Pouring twice must give the same answer: fragments are zeroed before
     /// recomputing, so an already-poured board is not a different input.
-    func testPourIsIdempotent() throws {
+    @Test func testPourIsIdempotent() throws {
         let board = makeBoard(
             polygons: [outline(half: 12 * mm)],
             planes: [plane("p1", half: 10 * mm, net: "gnd")],
@@ -379,10 +380,10 @@ final class BoardPlanePourTests: XCTestCase {
         let once = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board)
         let twice = HorizontalBoardPlaneUpdater.updateAllPlanes(in: once)
 
-        let a = try XCTUnwrap(once.planes.first)
-        let b = try XCTUnwrap(twice.planes.first)
-        XCTAssertEqual(a.fragments.count, b.fragments.count)
-        XCTAssertEqual(area(a), area(b), accuracy: 1)
+        let a = try #require(once.planes.first)
+        let b = try #require(twice.planes.first)
+        #expect(a.fragments.count == b.fragments.count)
+        expectEqual(area(a), area(b), accuracy: 1)
     }
 
     /// How close the fill comes to a track's centreline, from `points` along
@@ -424,7 +425,7 @@ final class BoardPlanePourTests: XCTestCase {
     /// of every bend that the clearance only partly filled (70 µm short at
     /// this 90° bend), and brought the fill over the round end of a track
     /// that stops in it, onto the other net's copper.
-    func testTheFillKeepsItsClearanceRoundBendsAndEnds() throws {
+    @Test func testTheFillKeepsItsClearanceRoundBendsAndEnds() throws {
         let width = 600_000.0
         let corner = p(0, 0)
         for bend in [p(5 * mm, 5 * mm), p(0, 5 * mm)] {
@@ -440,17 +441,17 @@ final class BoardPlanePourTests: XCTestCase {
                 HorizontalSegment(id: "out", from: corner, to: bend, width: width, layer: 0, netID: "vcc"),
             ]
             let clearance = Double(board.rules.clearanceCopper(net1: "gnd", net2: "vcc", layer: 0).clearance(.track, .plane))
-            XCTAssertGreaterThan(clearance, 0)
-            let poured = try XCTUnwrap(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
-            XCTAssertFalse(poured.fragments.isEmpty)
+            #expect(clearance > 0)
+            let poured = try #require(HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.first)
+            #expect(!poured.fragments.isEmpty)
 
             // Within the chords of the round ends and the clipper's 2 µm arc
             // tolerance.
             let rule = width / 2 + clearance
             for (place, point) in [("the bend", corner), ("the free end", start), ("the other free end", bend)] {
                 let approach = closestApproach(of: poured, to: [start, corner, bend], near: point, radius: 2 * mm)
-                XCTAssertGreaterThan(approach, rule - 5_000,
-                                     "\(place), bending to \(bend.x / mm), \(bend.y / mm) mm: the fill comes \((rule - approach) / 1000) µm too close")
+                #expect(approach > rule - 5_000,
+                        "\(place), bending to \(bend.x / mm), \(bend.y / mm) mm: the fill comes \((rule - approach) / 1000) µm too close")
             }
         }
     }

@@ -3,11 +3,11 @@ import AppKit
 import HorizontalProjectIO
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 @MainActor
-final class SchematicSheetSelectionTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct SchematicSheetSelectionTests {
     private final class State: ObservableObject {
         let sheets: [HorizontalSchematicSheet]
         @Published var sheetIndex = 0
@@ -41,40 +41,40 @@ final class SchematicSheetSelectionTests: XCTestCase {
         }
     }
 
-    func testComponentAndGroupSelectionOnAnotherSheetBeforeSelectingAnyNet() async throws {
+    @Test(.requiresMetal) func testComponentAndGroupSelectionOnAnotherSheetBeforeSelectingAnyNet() async throws {
         let (state, window, hosted) = try mountCanvas()
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.renderer(in: hosted)?.presentedContentKey != nil }
-        XCTAssertTrue(mounted)
-        let renderer = try XCTUnwrap(renderer(in: hosted))
+        #expect(mounted)
+        let renderer = try #require(renderer(in: hosted))
 
         // Both pages start with no selection. A sheet switch must refresh
         // the workspace's callbacks even when no selection state changed.
         let firstFrame = renderer.presentedContentKey
         state.sheetIndex = 1
         let switched = await settle { renderer.presentedContentKey != firstFrame }
-        XCTAssertTrue(switched)
+        #expect(switched)
         state.actions?.selectComponents?(["component-1-0"])
         let selected = await settle { self.selectedSymbolIDs(state) == ["symbol-1-0"] }
-        XCTAssertTrue(selected, "The first component selection on the second sheet must work without selecting a net first")
+        #expect(selected, "The first component selection on the second sheet must work without selecting a net first")
 
         state.actions?.selectComponents?(["component-1-0", "component-1-1"])
         let groupSelected = await settle { self.selectedSymbolIDs(state) == ["symbol-1-0", "symbol-1-1"] }
-        XCTAssertTrue(groupSelected, "A group must select the current sheet's symbols")
+        #expect(groupSelected, "A group must select the current sheet's symbols")
 
         // Return to a cached sheet with an empty selection: its original
         // callbacks must not be reused for whichever page was last active.
         state.actions?.selectComponents?([])
         let cleared = await settle { self.selectedSymbolIDs(state).isEmpty }
-        XCTAssertTrue(cleared)
+        #expect(cleared)
         let secondFrame = renderer.presentedContentKey
         state.sheetIndex = 0
         let returned = await settle { renderer.presentedContentKey != secondFrame }
-        XCTAssertTrue(returned)
+        #expect(returned)
         state.actions?.dispatch(.selectAll)
         let allSelected = await settle { self.selectedSymbolIDs(state) == ["symbol-0-0", "symbol-0-1"] }
-        XCTAssertTrue(allSelected, "Select All and selection reporting must use the current page")
-        XCTAssertEqual(state.selectedComponents, ["component-0-0", "component-0-1"])
+        #expect(allSelected, "Select All and selection reporting must use the current page")
+        #expect(state.selectedComponents == ["component-0-0", "component-0-1"])
     }
 
     private func selectedSymbolIDs(_ state: State) -> Set<String> {
@@ -95,12 +95,12 @@ final class SchematicSheetSelectionTests: XCTestCase {
     }
 
     private func mountCanvas() throws -> (State, NSWindow, NSView) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("sheet-selection-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
         defer { try? FileManager.default.removeItem(at: root) }
-        let template = try XCTUnwrap(HorizontalProject.load(from: root).schematic?.sheets.first)
+        let template = try #require(HorizontalProject.load(from: root).schematic?.sheets.first)
         let sheets = (0..<2).map { index in
             var sheet = template
             sheet.id = "sheet-\(index)"

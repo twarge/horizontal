@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The board scene's per-object cache: a rebuild replays what each section and
@@ -10,7 +10,7 @@ import XCTest
 /// second time without the caches and compares the two; these edits on a
 /// mounted canvas must leave it nothing to report, and must replay.
 @MainActor
-final class BoardSceneObjectCacheTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSceneObjectCacheTests {
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var source: HorizontalBoard
@@ -97,8 +97,7 @@ final class BoardSceneObjectCacheTests: XCTestCase {
         return view.subviews.lazy.compactMap { self.monitor(in: $0) }.first
     }
 
-    func testEditsRebuildTheSceneAsAFullBuildWouldAndReplayTheRest() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testEditsRebuildTheSceneAsAFullBuildWouldAndReplayTheRest() async throws {
         _ = NSApplication.shared
         let wasEnabled = BoardSceneVerifier.isEnabled
         BoardSceneVerifier.isEnabled = true
@@ -116,9 +115,9 @@ final class BoardSceneObjectCacheTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let up = await settle { state.actions?.visibleWorldBounds?() != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(up)
-        let monitor = try XCTUnwrap(monitor(in: hosted))
-        let visible = try XCTUnwrap(state.actions?.visibleWorldBounds?())
+        #expect(up)
+        let monitor = try #require(monitor(in: hosted))
+        let visible = try #require(state.actions?.visibleWorldBounds?())
         let size = monitor.bounds.size
         let handle = monitor.makeEventHandler()
         func click(_ world: HorizontalPoint) {
@@ -127,7 +126,7 @@ final class BoardSceneObjectCacheTests: XCTestCase {
             monitor.onPrimaryClick?(point, size, CGPoint(x: point.x, y: size.height - point.y), monitor, .replace, 1)
         }
         func key(_ code: UInt16, _ characters: String) throws {
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
             _ = handle(event)
@@ -138,15 +137,15 @@ final class BoardSceneObjectCacheTests: XCTestCase {
         // Each edit: a commit, and the rebuild after it checked.
         func committed(_ count: Int, _ message: String) async {
             let done = await settle { state.committed.count >= count }
-            XCTAssertTrue(done, message)
+            #expect(done, Comment(rawValue: message))
             let checked = await settle { BoardSceneVerifier.comparisons > 0 }
-            XCTAssertTrue(checked, "the verifier compared the rebuilt scene")
+            #expect(checked, "the verifier compared the rebuilt scene")
         }
 
         // Reshape: an edge of the copper polygon nudged up on its own.
         click(HorizontalPoint(x: 20 * mm, y: 16 * mm))
         let picked = await settle { state.details.groups.contains { $0.type == .polygonEdge } }
-        XCTAssertTrue(picked, "an edge selected: \(state.details.groups.map(\.type))")
+        #expect(picked, "an edge selected: \(state.details.groups.map(\.type))")
         try key(126, "\u{f700}")
         _ = await settle { state.actions?.canCommitInteraction == true }
         state.actions?.dispatch(.commitInteraction)
@@ -169,12 +168,11 @@ final class BoardSceneObjectCacheTests: XCTestCase {
         await committed(4, "the delete commits")
 
         try? await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(BoardSceneVerifier.mismatches, [], "every rebuilt scene is what a full build draws")
-        XCTAssertGreaterThan(BoardSceneVerifier.comparisons, 3)
+        #expect(BoardSceneVerifier.mismatches == [], "every rebuilt scene is what a full build draws")
+        #expect(BoardSceneVerifier.comparisons > 3)
     }
 
-    func testARebuildReplaysWhatDidNotChange() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testARebuildReplaysWhatDidNotChange() throws {
         let cache = BoardSceneObjectCache()
         let buckets = BoardMetalElementBuckets()
         func line(_ y: Double, group: Int) -> HorizontalMetalLinePrimitive {
@@ -200,22 +198,22 @@ final class BoardSceneObjectCacheTests: XCTestCase {
         _ = buckets
         var drawn = [String]()
         let first = build([("a", 1), ("b", 2), ("c", 3)], drawn: &drawn)
-        XCTAssertEqual(drawn, ["a", "b", "c"])
-        let firstStamp = try XCTUnwrap(first.groupStamps?[\BoardMetalElementBuckets.alwaysOnLayered]?[7])
+        #expect(drawn == ["a", "b", "c"])
+        let firstStamp = try #require(first.groupStamps?[\BoardMetalElementBuckets.alwaysOnLayered]?[7])
 
         drawn = []
         let same = build([("a", 1), ("b", 2), ("c", 3)], drawn: &drawn)
-        XCTAssertEqual(drawn, [], "an unchanged section is replayed whole")
-        XCTAssertEqual(same.alwaysOnLayered, first.alwaysOnLayered)
-        XCTAssertEqual(same.groupStamps?[\BoardMetalElementBuckets.alwaysOnLayered]?[7], firstStamp, "and keeps its stamp")
+        #expect(drawn == [], "an unchanged section is replayed whole")
+        #expect(same.alwaysOnLayered == first.alwaysOnLayered)
+        #expect(same.groupStamps?[\BoardMetalElementBuckets.alwaysOnLayered]?[7] == firstStamp, "and keeps its stamp")
 
         drawn = []
         let changed = build([("a", 1), ("b", 5), ("c", 3)], drawn: &drawn)
-        XCTAssertEqual(drawn, ["b"], "only the changed object is drawn again")
-        XCTAssertEqual(changed.alwaysOnLayered.lines.map(\.from.y), [1, 5, 3], "in its place")
-        XCTAssertNotEqual(changed.groupStamps?[\BoardMetalElementBuckets.alwaysOnLayered]?[7], firstStamp)
-        XCTAssertEqual(cache.counters.objectsReplayed, 2)
-        XCTAssertEqual(cache.counters.objectsBuilt, 1)
+        #expect(drawn == ["b"], "only the changed object is drawn again")
+        #expect(changed.alwaysOnLayered.lines.map(\.from.y) == [1, 5, 3], "in its place")
+        #expect(changed.groupStamps?[\BoardMetalElementBuckets.alwaysOnLayered]?[7] != firstStamp)
+        #expect(cache.counters.objectsReplayed == 2)
+        #expect(cache.counters.objectsBuilt == 1)
     }
 }
 #endif

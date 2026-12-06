@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The board canvas feeds the route inspector while the track tool is in
@@ -9,7 +9,7 @@ import XCTest
 /// layer, through a change to the rules made without a reload, and back from
 /// a custom width.
 @MainActor
-final class BoardRouteInspectorTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardRouteInspectorTests {
     private static let top = HorizontalBoardLayers.topCopper
     private static let bottom = HorizontalBoardLayers.bottomCopper
 
@@ -56,8 +56,7 @@ final class BoardRouteInspectorTests: XCTestCase {
         ] as JSONDictionary] as JSONDictionary]
     }
 
-    func testTheRouteInspectorFollowsTheRouteAndTheRules() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheRouteInspectorFollowsTheRouteAndTheRules() async throws {
         var board = HorizontalGerberExportFixture.board()
         board.takeRules(Self.rules(bottomWidth: 250_000))
         let state = State(board)
@@ -73,25 +72,25 @@ final class BoardRouteInspectorTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         // The tool starts: the inspector has the rule's width on top copper.
         state.drawTrack = HorizontalDrawTrackCommand()
         let started = await settle { state.model.state != nil }
-        XCTAssertTrue(started)
-        XCTAssertTrue(state.model.isRouting)
-        var shown = try XCTUnwrap(state.model.state)
-        XCTAssertEqual(shown.layer, Self.top)
-        XCTAssertEqual(shown.width, 150_000)
-        XCTAssertEqual(shown.widthSource, .rule(id: "all"))
-        XCTAssertFalse(shown.hasStarted)
+        #expect(started)
+        #expect(state.model.isRouting)
+        var shown = try #require(state.model.state)
+        #expect(shown.layer == Self.top)
+        #expect(shown.width == 150_000)
+        #expect(shown.widthSource == .rule(id: "all"))
+        #expect(!shown.hasStarted)
 
         // A route not yet started goes on the layer the pane picks, at that
         // layer's width.
         state.layer = Self.bottom
         let moved = await settle { state.model.state?.layer == Self.bottom }
-        XCTAssertTrue(moved)
-        XCTAssertEqual(state.model.state?.width, 250_000)
+        #expect(moved)
+        #expect(state.model.state?.width == 250_000)
 
         // The rules change without a reload: the route takes the new width.
         var changed = state.board
@@ -99,31 +98,31 @@ final class BoardRouteInspectorTests: XCTestCase {
         state.board = changed
         state.rulesRevision += 1
         let followed = await settle { state.model.state?.width == 350_000 }
-        XCTAssertTrue(followed)
+        #expect(followed)
 
         // A custom width, then the rules again.
         state.toolSettings.explicitTrackWidth = 420_000
         let custom = await settle { state.model.state?.widthSource == .custom }
-        XCTAssertTrue(custom)
-        XCTAssertEqual(state.model.state?.width, 420_000)
+        #expect(custom)
+        #expect(state.model.state?.width == 420_000)
         state.toolSettings.explicitTrackWidth = nil
         state.widthCommand = HorizontalRouteWidthCommand()
         let ruled = await settle { state.model.state?.widthSource == .rule(id: "all") }
-        XCTAssertTrue(ruled)
-        shown = try XCTUnwrap(state.model.state)
-        XCTAssertEqual(shown.width, 350_000)
-        XCTAssertEqual(shown.widthRule?.widths.def, 350_000)
+        #expect(ruled)
+        shown = try #require(state.model.state)
+        #expect(shown.width == 350_000)
+        #expect(shown.widthRule?.widths.def == 350_000)
 
         // A custom width typed while the rules' showed, then Define Rule, as
         // the host makes it: the rule's default becomes the custom width and
         // the route takes it from the rules.
-        let typed = try XCTUnwrap(shown.command(typingWidth: 480_000))
-        XCTAssertEqual(typed, .useCustomWidth(480_000))
+        let typed = try #require(shown.command(typingWidth: 480_000))
+        #expect(typed == .useCustomWidth(480_000))
         state.toolSettings.explicitTrackWidth = 480_000
         let typedCustom = await settle { state.model.state?.widthSource == .custom }
-        XCTAssertTrue(typedCustom)
-        let defineWidth = try XCTUnwrap(state.model.state?.defineWidthRule)
-        var rulesJSON = try XCTUnwrap(HorizontalRouteRuleEditing.applying(
+        #expect(typedCustom)
+        let defineWidth = try #require(state.model.state?.defineWidthRule)
+        var rulesJSON = try #require(HorizontalRouteRuleEditing.applying(
             defineWidth, to: Self.rules(bottomWidth: 350_000), copperLayers: [Self.top, Self.bottom]))
         changed = state.board
         changed.takeRules(rulesJSON)
@@ -132,27 +131,27 @@ final class BoardRouteInspectorTests: XCTestCase {
         state.toolSettings.explicitTrackWidth = nil
         state.widthCommand = HorizontalRouteWidthCommand()
         let defined = await settle { state.model.state?.widthSource == .rule(id: "all") }
-        XCTAssertTrue(defined)
-        shown = try XCTUnwrap(state.model.state)
-        XCTAssertEqual(shown.width, 480_000)
-        XCTAssertEqual(shown.widthRule?.widths.def, 480_000)
-        XCTAssertNil(shown.defineWidthRule)
+        #expect(defined)
+        shown = try #require(state.model.state)
+        #expect(shown.width == 480_000)
+        #expect(shown.widthRule?.widths.def == 480_000)
+        #expect(shown.defineWidthRule == nil)
 
         // The via: the rules', then one of the tool's own size.
-        XCTAssertEqual(shown.via.isCustom, false)
-        XCTAssertNotNil(shown.via.rule, "the via rule the board is given at load")
-        XCTAssertNil(shown.via.defineRule)
+        #expect(shown.via.isCustom == false)
+        #expect(shown.via.rule != nil, "the via rule the board is given at load")
+        #expect(shown.via.defineRule == nil)
         state.toolSettings.viaDiameter = 650_000
         state.toolSettings.viaHoleDiameter = 300_000
         let ownVia = await settle { state.model.state?.via.isCustom == true }
-        XCTAssertTrue(ownVia)
-        XCTAssertEqual(state.model.state?.via.diameter, 650_000)
-        XCTAssertEqual(state.model.state?.via.holeDiameter, 300_000)
+        #expect(ownVia)
+        #expect(state.model.state?.via.diameter == 650_000)
+        #expect(state.model.state?.via.holeDiameter == 300_000)
 
         // Define Rule for the via: the via rule takes the size, and the via
         // comes from the rules at it.
-        let defineVia = try XCTUnwrap(state.model.state?.via.defineRule)
-        rulesJSON = try XCTUnwrap(HorizontalRouteRuleEditing.applying(
+        let defineVia = try #require(state.model.state?.via.defineRule)
+        rulesJSON = try #require(HorizontalRouteRuleEditing.applying(
             defineVia, to: rulesJSON, copperLayers: [Self.top, Self.bottom]))
         changed = state.board
         changed.takeRules(rulesJSON)
@@ -160,15 +159,15 @@ final class BoardRouteInspectorTests: XCTestCase {
         state.rulesRevision += 1
         state.toolSettings.setVia(diameter: nil, holeDiameter: nil)
         let ruledVia = await settle { state.model.state?.via.isCustom == false }
-        XCTAssertTrue(ruledVia)
-        XCTAssertEqual(state.model.state?.via.diameter, 650_000)
-        XCTAssertEqual(state.model.state?.via.holeDiameter, 300_000)
+        #expect(ruledVia)
+        #expect(state.model.state?.via.diameter == 650_000)
+        #expect(state.model.state?.via.holeDiameter == 300_000)
 
         // Escape ends the tool, and the inspector with it.
         state.actions?.dispatch(.cancelInteraction)
         let ended = await settle { !state.model.isRouting }
-        XCTAssertTrue(ended)
-        XCTAssertNil(state.model.state)
+        #expect(ended)
+        #expect(state.model.state == nil)
     }
 }
 #endif

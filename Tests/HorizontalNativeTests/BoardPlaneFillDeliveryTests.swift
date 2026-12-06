@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A pour's fills reach the board canvas without its being reset: the board
@@ -10,7 +10,7 @@ import XCTest
 /// Before, a pour landed through `syncRevision`, which ended any move, route
 /// or placement in progress and rebuilt the whole scene.
 @MainActor
-final class BoardPlaneFillDeliveryTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardPlaneFillDeliveryTests {
     @MainActor private final class State: ObservableObject {
         @Published var delivery: HorizontalPlaneFillDelivery?
         var source: HorizontalBoard
@@ -110,7 +110,7 @@ final class BoardPlaneFillDeliveryTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -121,57 +121,57 @@ final class BoardPlaneFillDeliveryTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil && self.drawnAirwireIDs(state) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         return (window, key)
     }
 
-    func testTheCanvasTakesNewFillsInPlace() async throws {
+    @Test(.requiresMetal) func testTheCanvasTakesNewFillsInPlace() async throws {
         let board = fixture()
         let state = State(board)
         let (window, _) = try await mount(state)
         defer { window.close() }
-        XCTAssertEqual(drawnAirwireIDs(state), [])
+        #expect(drawnAirwireIDs(state) == [])
 
         state.delivery = delivery(for: board, revision: 1)
         let taken = await settle { drawnAirwireIDs(state) == ["airwire/gnd/1"] }
-        XCTAssertTrue(taken, "the scene draws the pour's airwires, so it took the fills")
-        XCTAssertTrue(state.committed.isEmpty, "the fills are the document's already; the canvas reports no edit")
+        #expect(taken, "the scene draws the pour's airwires, so it took the fills")
+        #expect(state.committed.isEmpty, "the fills are the document's already; the canvas reports no edit")
     }
 
-    func testAMoveInProgressKeepsGoingAndTheFillsWaitForIt() async throws {
+    @Test(.requiresMetal) func testAMoveInProgressKeepsGoingAndTheFillsWaitForIt() async throws {
         let board = fixture()
         let state = State(board)
         let (window, key) = try await mount(state)
         defer { window.close() }
-        XCTAssertEqual(state.actions?.selectComponents?(["component"]), true)
+        #expect(state.actions?.selectComponents?(["component"]) == true)
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
 
         try key(126, "\u{f700}")   // up: a keyboard move
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
+        #expect(moving)
 
         state.delivery = delivery(for: board, revision: 1)
         try? await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(state.actions?.canCommitInteraction, true, "a pour landing does not end the move")
-        XCTAssertEqual(drawnAirwireIDs(state), [], "and its fills wait until the move is done")
+        #expect(state.actions?.canCommitInteraction == true, "a pour landing does not end the move")
+        #expect(drawnAirwireIDs(state) == [], "and its fills wait until the move is done")
 
         // Esc puts the board back as it was, which is the board the fills
         // were poured for, so they are taken then.
         try key(53, "\u{1b}")
         let taken = await settle { drawnAirwireIDs(state) == ["airwire/gnd/1"] }
-        XCTAssertTrue(taken)
-        XCTAssertEqual(state.actions?.canCommitInteraction, false)
+        #expect(taken)
+        #expect(state.actions?.canCommitInteraction == false)
     }
 
-    func testFillsPouredForOtherCopperAreTurnedDown() async throws {
+    @Test(.requiresMetal) func testFillsPouredForOtherCopperAreTurnedDown() async throws {
         let board = fixture()
         let state = State(board)
         let (window, _) = try await mount(state)
@@ -180,11 +180,11 @@ final class BoardPlaneFillDeliveryTests: XCTestCase {
         let inputs = HorizontalBoardPlaneInputs.signature(of: board)
         state.delivery = delivery(for: board, revision: 1, inputs: inputs &+ 1)
         try? await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(drawnAirwireIDs(state), [], "the board has moved on from what these fills were poured around")
+        #expect(drawnAirwireIDs(state) == [], "the board has moved on from what these fills were poured around")
 
         state.delivery = delivery(for: board, revision: 2)
         let taken = await settle { drawnAirwireIDs(state) == ["airwire/gnd/1"] }
-        XCTAssertTrue(taken, "the next pour, for the board as it is, is taken")
+        #expect(taken, "the next pour, for the board as it is, is taken")
     }
 }
 #endif

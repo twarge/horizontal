@@ -2,11 +2,17 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 @MainActor
-final class SchematicDeletionTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class SchematicDeletionTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         @Published var project: HorizontalProject
         @Published var revision = 0
@@ -53,7 +59,7 @@ final class SchematicDeletionTests: XCTestCase {
             SchematicCanvasView(
                 sheet: state.sheet, allSheets: state.project.schematic!.sheets,
                 viewport: $viewport, undoManager: state.undo,
-                onSheetChange: { _ in XCTFail("Deleting components must use the project undo transaction") },
+                onSheetChange: { _ in Issue.record("Deleting components must use the project undo transaction") },
                 onDeleteSelection: state.delete,
                 onSelectionDetailsChange: { state.details = $0 },
                 onCanvasCommandActionsChange: { state.actions = $0 },
@@ -62,8 +68,7 @@ final class SchematicDeletionTests: XCTestCase {
         }
     }
 
-    func testGroupDeletionRemovesBoardPackagesAndSidebarEntriesAndUndoesTogether() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for canvas presentation") }
+    @Test(.requiresMetal) func testGroupDeletionRemovesBoardPackagesAndSidebarEntriesAndUndoesTogether() async throws {
         let state = try fixture()
         let defaults = UserDefaults(suiteName: "schematic-deletion-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -75,57 +80,57 @@ final class SchematicDeletionTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
-        let boardBefore = try XCTUnwrap(state.project.board)
+        #expect(mounted)
+        let boardBefore = try #require(state.project.board)
         let originalPackages = boardBefore.packages
-        XCTAssertEqual(Set(originalPackages.map(\.label)), ["R1", "R3"])
-        XCTAssertEqual(boardBefore.unplacedObjects.map(\.label), ["R2"])
-        XCTAssertEqual(state.sheet.symbols.count, 2)
-        XCTAssertEqual(state.sheet.texts.count, 1)
+        #expect(Set(originalPackages.map(\.label)) == ["R1", "R3"])
+        #expect(boardBefore.unplacedObjects.map(\.label) == ["R2"])
+        #expect(state.sheet.symbols.count == 2)
+        #expect(state.sheet.texts.count == 1)
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle {
             state.actions?.canDeleteSelection == true && state.details.groups.flatMap(\.items).count >= 3
         }
-        XCTAssertTrue(selected)
+        #expect(selected)
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.deleteSelection)
         state.undo.endUndoGrouping()
         let deleted = await settle { state.revision == 1 }
-        XCTAssertTrue(deleted)
-        XCTAssertNil(state.error)
+        #expect(deleted)
+        #expect(state.error == nil)
         try assertDeleted(state.project)
-        XCTAssertTrue(state.undo.canUndo)
-        XCTAssertEqual(state.undo.undoActionName, "Delete")
+        #expect(state.undo.canUndo)
+        #expect(state.undo.undoActionName == "Delete")
 
         state.undo.undo()
         let restored = await settle { state.revision == 2 }
-        XCTAssertTrue(restored)
-        XCTAssertEqual(state.project.board?.packages.sorted { $0.id < $1.id }, originalPackages.sorted { $0.id < $1.id },
-                       "Undo restores footprint positions and identities")
-        XCTAssertEqual(state.project.board?.unplacedObjects.map(\.label), ["R2"])
-        XCTAssertEqual(state.sheet.symbols.count, 2)
-        XCTAssertEqual(state.sheet.texts.count, 1, "Mixed selections restore in the same Undo step")
-        XCTAssertFalse(state.undo.canUndo, "Deletion must register only one project-wide step")
+        #expect(restored)
+        #expect(state.project.board?.packages.sorted { $0.id < $1.id } == originalPackages.sorted { $0.id < $1.id },
+                "Undo restores footprint positions and identities")
+        #expect(state.project.board?.unplacedObjects.map(\.label) == ["R2"])
+        #expect(state.sheet.symbols.count == 2)
+        #expect(state.sheet.texts.count == 1, "Mixed selections restore in the same Undo step")
+        #expect(!state.undo.canUndo, "Deletion must register only one project-wide step")
 
         state.undo.redo()
         let redone = await settle { state.revision == 3 }
-        XCTAssertTrue(redone)
+        #expect(redone)
         try assertDeleted(state.project)
-        XCTAssertNil(state.error)
+        #expect(state.error == nil)
 
         let saved = state.project.baseURL.deletingLastPathComponent().appendingPathComponent("Saved.horizontal")
         try state.archive.write(to: saved)
         try assertDeleted(HorizontalProject.load(from: saved))
         let boardJSON = try json("board.json", in: state.archive)
-        XCTAssertEqual(boardJSON.dictionaryMap("packages").count, 1, "The footprint must also be removed from the saved board")
-        XCTAssertEqual(boardJSON.dictionaryMap("tracks").count, 1, "Deleting a footprint preserves routed copper")
-        let track = try XCTUnwrap(boardJSON.dictionaryMap("tracks").values.first)
-        XCTAssertNil(track.dictionary("from")?.string("pad"), "Copper must not reference a deleted pad")
-        XCTAssertNotNil(track.dictionary("from")?.string("junc"))
+        #expect(boardJSON.dictionaryMap("packages").count == 1, "The footprint must also be removed from the saved board")
+        #expect(boardJSON.dictionaryMap("tracks").count == 1, "Deleting a footprint preserves routed copper")
+        let track = try #require(boardJSON.dictionaryMap("tracks").values.first)
+        #expect(track.dictionary("from")?.string("pad") == nil, "Copper must not reference a deleted pad")
+        #expect(track.dictionary("from")?.string("junc") != nil)
     }
 
-    func testDeletingOneGateKeepsAComponentStillUsedOnAnotherSheet() throws {
+    @Test func testDeletingOneGateKeepsAComponentStillUsedOnAnotherSheet() throws {
         let state = try fixture(otherGate: true)
         var draft = state.sheet
         draft.symbols = []
@@ -133,23 +138,22 @@ final class SchematicDeletionTests: XCTestCase {
             deletingSelectionFrom: draft, schematicURL: state.project.schematic!.url, to: state.archive, in: state.project
         )
         let reloaded = try HorizontalProject.loadSnapshot(of: edited)
-        XCTAssertEqual(Set(try XCTUnwrap(reloaded.board).packages.map(\.label)), ["R1", "R3"])
-        XCTAssertEqual(Set(try json("top_block.json", in: edited).dictionaryMap("components").values.compactMap { $0.string("refdes") }), ["R1", "R3"])
-        XCTAssertEqual(reloaded.schematic?.sheets[0].symbols.count, 2)
-        XCTAssertEqual(reloaded.schematic?.sheets[1].symbols.count, 0)
+        #expect(Set(try unwrap(reloaded.board).packages.map(\.label)) == ["R1", "R3"])
+        #expect(Set(try json("top_block.json", in: edited).dictionaryMap("components").values.compactMap { $0.string("refdes") }) == ["R1", "R3"])
+        #expect(reloaded.schematic?.sheets[0].symbols.count == 2)
+        #expect(reloaded.schematic?.sheets[1].symbols.count == 0)
         // The sheet's own copy of the connection was left in place here, and
         // the save takes it off all the same: no sheet draws the gate now.
-        XCTAssertTrue(try connections(of: "R1", in: edited).isEmpty, "A deleted gate leaves its nets, as Horizon's disconnect_symbol has it")
+        #expect(try connections(of: "R1", in: edited).isEmpty, "A deleted gate leaves its nets, as Horizon's disconnect_symbol has it")
     }
 
     /// Item 49's deleted gate: deleting one gate of a part whose other gate
     /// stays took the gate back to the unplaced list still on its nets, so
     /// placed again it came back wired to them. Horizon disconnects a symbol
     /// before deleting it.
-    func testDeletingAGateOnTheCanvasTakesItsPinsOffTheirNets() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for canvas presentation") }
+    @Test(.requiresMetal) func testDeletingAGateOnTheCanvasTakesItsPinsOffTheirNets() async throws {
         let state = try fixture(otherGate: true)
-        XCTAssertEqual(try connections(of: "R1", in: state.archive).count, 1, "R1's first gate starts on SIG")
+        #expect(try connections(of: "R1", in: state.archive).count == 1, "R1's first gate starts on SIG")
         let defaults = UserDefaults(suiteName: "schematic-deletion-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: defaults)))
@@ -160,60 +164,60 @@ final class SchematicDeletionTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle {
             state.actions?.canDeleteSelection == true && state.details.groups.flatMap(\.items).count >= 3
         }
-        XCTAssertTrue(selected)
+        #expect(selected)
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.deleteSelection)
         state.undo.endUndoGrouping()
         let deleted = await settle { state.revision == 1 }
-        XCTAssertTrue(deleted)
-        XCTAssertNil(state.error)
+        #expect(deleted)
+        #expect(state.error == nil)
 
         let components = try json("top_block.json", in: state.archive).dictionaryMap("components")
-        XCTAssertTrue(components.values.contains { $0.string("refdes") == "R1" }, "R1 stays for the gate still drawn")
-        XCTAssertTrue(try connections(of: "R1", in: state.archive).isEmpty)
-        let r1 = try XCTUnwrap(state.project.schematic?.sheets[0].componentInfo.first { $0.value.refdes == "R1" }?.key)
-        for sheet in try XCTUnwrap(state.project.schematic?.sheets) {
-            XCTAssertTrue(sheet.componentInfo[r1]?.connections.isEmpty ?? true, "No sheet's copy keeps the deleted gate on SIG")
+        #expect(components.values.contains { $0.string("refdes") == "R1" }, "R1 stays for the gate still drawn")
+        #expect(try connections(of: "R1", in: state.archive).isEmpty)
+        let r1 = try #require(state.project.schematic?.sheets[0].componentInfo.first { $0.value.refdes == "R1" }?.key)
+        for sheet in try #require(state.project.schematic?.sheets) {
+            #expect(sheet.componentInfo[r1]?.connections.isEmpty ?? true, "No sheet's copy keeps the deleted gate on SIG")
         }
-        let unplaced = try XCTUnwrap(state.project.schematic?.sheets[1].unplacedObjects.first { $0.label.hasPrefix("R1") })
-        let placing = try XCTUnwrap(HorizontalSchematic.placingUnplacedSymbol(
-            unplaced, in: try XCTUnwrap(state.project.schematic?.sheets[1]), at: .zero,
+        let unplaced = try #require(state.project.schematic?.sheets[1].unplacedObjects.first { $0.label.hasPrefix("R1") })
+        let placing = try #require(HorizontalSchematic.placingUnplacedSymbol(
+            unplaced, in: try unwrap(state.project.schematic?.sheets[1]), at: .zero,
             poolURL: state.project.baseURL.appendingPathComponent(state.project.poolDirectory ?? "pool")
         ))
-        XCTAssertFalse(placing.sheet.symbolPins.isEmpty)
-        XCTAssertTrue(placing.sheet.symbolPins.allSatisfy { $0.netID == nil }, "Placed again, the gate is on no net")
+        #expect(!placing.sheet.symbolPins.isEmpty)
+        #expect(placing.sheet.symbolPins.allSatisfy { $0.netID == nil }, "Placed again, the gate is on no net")
 
         state.undo.undo()
         let restored = await settle { state.revision == 2 }
-        XCTAssertTrue(restored)
-        XCTAssertEqual(try connections(of: "R1", in: state.archive).count, 1, "Undo puts the gate back on SIG")
+        #expect(restored)
+        #expect(try connections(of: "R1", in: state.archive).count == 1, "Undo puts the gate back on SIG")
     }
 
     /// A component's connections in the block, by gate/pin path.
     private func connections(of refdes: String, in archive: HorizontalProjectArchive) throws -> JSONDictionary {
-        let component = try XCTUnwrap(try json("top_block.json", in: archive).dictionaryMap("components").values.first { $0.string("refdes") == refdes })
+        let component = try #require(try json("top_block.json", in: archive).dictionaryMap("components").values.first { $0.string("refdes") == refdes })
         return component.dictionary("connections") ?? [:]
     }
 
-    private func assertDeleted(_ project: HorizontalProject, file: StaticString = #filePath, line: UInt = #line) throws {
-        let board = try XCTUnwrap(project.board)
-        XCTAssertEqual(board.packages.map(\.label), ["R3"], file: file, line: line)
-        XCTAssertEqual(board.placeableObjects.map(\.label), ["R3"], file: file, line: line)
-        XCTAssertTrue(board.unplacedObjects.isEmpty, file: file, line: line)
-        let sheets = try XCTUnwrap(project.schematic?.sheets)
-        XCTAssertEqual(sheets[0].symbols.count, 1, file: file, line: line)
-        XCTAssertTrue(sheets[1].symbols.isEmpty, file: file, line: line)
-        XCTAssertTrue(sheets[1].texts.isEmpty, file: file, line: line)
+    private func assertDeleted(_ project: HorizontalProject, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let board = try #require(project.board)
+        #expect(board.packages.map(\.label) == ["R3"], sourceLocation: sourceLocation)
+        #expect(board.placeableObjects.map(\.label) == ["R3"], sourceLocation: sourceLocation)
+        #expect(board.unplacedObjects.isEmpty, sourceLocation: sourceLocation)
+        let sheets = try #require(project.schematic?.sheets)
+        #expect(sheets[0].symbols.count == 1, sourceLocation: sourceLocation)
+        #expect(sheets[1].symbols.isEmpty, sourceLocation: sourceLocation)
+        #expect(sheets[1].texts.isEmpty, sourceLocation: sourceLocation)
         for sheet in sheets {
-            XCTAssertEqual(Set(sheet.componentInfo.values.map(\.refdes)), ["R3"], file: file, line: line)
-            XCTAssertFalse(sheet.placeableObjects.contains { $0.label.hasPrefix("R1") || $0.label.hasPrefix("R2") }, file: file, line: line)
-            XCTAssertFalse(sheet.unplacedObjects.contains { $0.label.hasPrefix("R1") || $0.label.hasPrefix("R2") }, file: file, line: line)
+            #expect(Set(sheet.componentInfo.values.map(\.refdes)) == ["R3"], sourceLocation: sourceLocation)
+            #expect(!(sheet.placeableObjects.contains { $0.label.hasPrefix("R1") || $0.label.hasPrefix("R2") }), sourceLocation: sourceLocation)
+            #expect(!(sheet.unplacedObjects.contains { $0.label.hasPrefix("R1") || $0.label.hasPrefix("R2") }), sourceLocation: sourceLocation)
         }
     }
 
@@ -224,15 +228,15 @@ final class SchematicDeletionTests: XCTestCase {
     }
 
     private func json(_ path: String, in archive: HorizontalProjectArchive) throws -> JSONDictionary {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: path))
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let data = try #require(archive.regularFileData(relativePath: path))
+        return try #require(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
     }
 
     private func fixture(otherGate: Bool = false) throws -> State {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("schematic-delete-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Test.horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
         let poolURL = url.appendingPathComponent("pool")
@@ -241,10 +245,10 @@ final class SchematicDeletionTests: XCTestCase {
         unit.pins = [pin: HorizontalUnitPin(id: pin, primaryName: "1")]
         var entity = HorizontalPoolItemFactory.newEntity(for: unit)
         entity.prefix = "R"
-        let gate = try XCTUnwrap(entity.gates.keys.first)
+        let gate = try #require(entity.gates.keys.first)
         let auxiliaryGate = HorizontalPoolItemFactory.newUUID()
         if otherGate {
-            var auxiliary = try XCTUnwrap(entity.gates[gate])
+            var auxiliary = try #require(entity.gates[gate])
             auxiliary.id = auxiliaryGate
             auxiliary.name = "Aux"
             auxiliary.suffix = "B"

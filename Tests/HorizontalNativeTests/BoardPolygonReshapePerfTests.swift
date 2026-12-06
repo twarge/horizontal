@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// What a step of dragging part of a polygon costs on a real board: an edge
@@ -10,7 +10,13 @@ import XCTest
 /// nudged whole. A benchmark, not a correctness test: it runs only with
 /// HORIZONTAL_REAL_BOARD_FOLDER set to a project folder, and prints.
 @MainActor
-final class BoardPolygonReshapePerfTests: XCTestCase {
+@Suite(.serialized(on: .appKit, .standardDefaults)) final class BoardPolygonReshapePerfTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var source: HorizontalBoard
@@ -48,7 +54,7 @@ final class BoardPolygonReshapePerfTests: XCTestCase {
     private func loadBoard() throws -> HorizontalBoard {
         let base = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HORIZONTAL_REAL_BOARD_FOLDER"] ?? "/nonexistent")
         guard FileManager.default.fileExists(atPath: base.appendingPathComponent("board.json").path) else {
-            throw XCTSkip("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
+            try Test.cancel("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
         }
         var diagnostics = [HorizontalDiagnostic]()
         return try HorizontalBoard.load(
@@ -78,12 +84,12 @@ final class BoardPolygonReshapePerfTests: XCTestCase {
     }
 
     private func mount(_ board: HorizontalBoard) async throws -> Mounted {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let defaults = UserDefaults.standard
         let readOnly = defaults.object(forKey: HorizontalOperationDefaults.readOnlyOperationKey)
         defaults.set(false, forKey: HorizontalOperationDefaults.readOnlyOperationKey)
-        addTeardownBlock { defaults.set(readOnly, forKey: HorizontalOperationDefaults.readOnlyOperationKey) }
+        teardown.add { defaults.set(readOnly, forKey: HorizontalOperationDefaults.readOnlyOperationKey) }
         let state = State(board)
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -92,14 +98,14 @@ final class BoardPolygonReshapePerfTests: XCTestCase {
         hosted.frame = window.contentLayoutRect
         window.contentView = hosted
         window.orderFront(nil)
-        addTeardownBlock { @MainActor in window.close() }
+        teardown.add { window.close() }
         let up = await settle { state.actions?.visibleWorldBounds?() != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(up)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(up)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         state.undo.beginUndoGrouping()
-        addTeardownBlock { @MainActor in state.undo.endUndoGrouping() }
+        teardown.add { state.undo.endUndoGrouping() }
         return Mounted(state: state, window: window, key: { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
             _ = handle(event)
@@ -135,16 +141,16 @@ final class BoardPolygonReshapePerfTests: XCTestCase {
         return elapsed / Double(steps)
     }
 
-    func testReshapeStepCost() async throws {
+    @Test(.requiresMetal, .requiresRealBoard) func testReshapeStepCost() async throws {
         let board = try loadBoard()
         let canvas = try await mount(board)
         let steps = 30
 
         // The plane with the most outline vertices, one of its edges and the
         // whole outline; and the largest polygon of the board's own.
-        let plane = try XCTUnwrap(board.planes.filter { $0.fallbackPolygon != nil }
+        let plane = try #require(board.planes.filter { $0.fallbackPolygon != nil }
             .max { ($0.fallbackPolygon?.polygonVertices.count ?? 0) < ($1.fallbackPolygon?.polygonVertices.count ?? 0) })
-        let outline = try XCTUnwrap(plane.fallbackPolygon)
+        let outline = try #require(plane.fallbackPolygon)
         let edge = HorizontalSelectableRef(id: outline.id, type: .polygonEdge, vertex: 0, layer: outline.layer)
 
         await select(edge, in: canvas)

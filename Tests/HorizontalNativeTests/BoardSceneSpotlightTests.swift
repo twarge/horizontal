@@ -4,7 +4,7 @@ import ImageIO
 import RealityKit
 import simd
 import UniformTypeIdentifiers
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The 3D view's Spotlight: a highlighted part is lit by a spot over it that
@@ -13,7 +13,7 @@ import XCTest
 /// above, on a plain grey board under the scene's own lights. Set HORIZONTAL_SPOTLIGHT_RENDERS to a
 /// folder to have the renders written there as PNGs.
 @MainActor
-final class BoardSceneSpotlightTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardSceneSpotlightTests {
     private let partSize = SIMD3<Float>(2, 1, 2)
     private let boardTop: Float = 0.5
 
@@ -108,29 +108,29 @@ final class BoardSceneSpotlightTests: XCTestCase {
         }
     }
 
-    func testTheHouseLightsGoDownWhileASpotIsLit() async throws {
+    @Test func testTheHouseLightsGoDownWhileASpotIsLit() async throws {
         let scene = scene()
         let full = scene.houseLightIntensities
-        XCTAssertEqual(full.count, 4, "the key, fill, rim and under-light")
-        XCTAssertEqual(scene.environmentExposure, 0)
+        #expect(full.count == 4, "the key, fill, rim and under-light")
+        #expect(scene.environmentExposure == 0)
         scene.applyHighlight(componentIDs: ["c-a"])
         let level = BoardSceneEntities.spotlitHouseLightLevel
         for (dimmed, up) in zip(scene.houseLightIntensities, full) {
-            XCTAssertEqual(dimmed, up * level, accuracy: 0.5)
+            expectEqual(dimmed, up * level, accuracy: 0.5)
         }
-        XCTAssertEqual(scene.environmentExposure, log2(level), accuracy: 0.001, "the studio light goes down with them")
+        expectEqual(scene.environmentExposure, log2(level), accuracy: 0.001, "the studio light goes down with them")
 
         let plain = middleRow(try await render(self.scene(), name: "house-up"))
         putOutTheSpots(scene)
         let dimmed = middleRow(try await render(scene, name: "house-down"))
-        XCTAssertGreaterThan(plain[60] - dimmed[60], 40, "the board away from the part is darker")
+        #expect(plain[60] - dimmed[60] > 40, "the board away from the part is darker")
 
         scene.applyHighlight(componentIDs: [])
-        XCTAssertEqual(scene.houseLightIntensities, full, "up again when the spot goes")
-        XCTAssertEqual(scene.environmentExposure, 0)
+        #expect(scene.houseLightIntensities == full, "up again when the spot goes")
+        #expect(scene.environmentExposure == 0)
     }
 
-    func testPastTheLightBudgetTheHouseLightsStayUp() {
+    @Test func testPastTheLightBudgetTheHouseLightsStayUp() {
         let budget = BoardSceneEntities.highlightLightBudget
         let scene = scene()
         let full = scene.houseLightIntensities
@@ -146,14 +146,14 @@ final class BoardSceneSpotlightTests: XCTestCase {
         }
         let many = BoardSceneEntities(description: description)
         many.applyHighlight(componentIDs: Set((0...budget).map { "c\($0)" }))
-        XCTAssertTrue(many.highlightLights.isEmpty)
-        XCTAssertEqual(many.houseLightIntensities, full)
-        XCTAssertEqual(many.environmentExposure, 0)
+        #expect(many.highlightLights.isEmpty)
+        #expect(many.houseLightIntensities == full)
+        #expect(many.environmentExposure == 0)
         many.applyHighlight(componentIDs: Set((0..<budget).map { "c\($0)" }))
-        XCTAssertEqual(many.houseLightLevel, BoardSceneEntities.spotlitHouseLightLevel, "back within the budget, the spots light and the house goes down")
+        #expect(many.houseLightLevel == BoardSceneEntities.spotlitHouseLightLevel, "back within the budget, the spots light and the house goes down")
     }
 
-    func testTheSpotLightsThePartAndASmallMarginOfBoardAndNoMore() async throws {
+    @Test func testTheSpotLightsThePartAndASmallMarginOfBoardAndNoMore() async throws {
         let scene = scene()
         _ = try await render(scene, name: "top-plain")
         scene.applyHighlight(componentIDs: ["c-a"])
@@ -179,17 +179,17 @@ final class BoardSceneSpotlightTests: XCTestCase {
         let geometry = BoardSceneEntities.spotGeometry(low: low, high: high, bottom: false)
         // Just off the part, inside the pool: lit well past the house lights.
         let inside = gain(lit: lit, plain: dark, atMillimetres: 1.2)
-        XCTAssertGreaterThan(inside, 60, "the board just past the part is in the spot (pool to \(geometry.poolRadius) mm)")
+        #expect(inside > 60, "the board just past the part is in the spot (pool to \(geometry.poolRadius) mm)")
         // A millimetre past the edge of the falloff: the spot adds nothing.
         let outside = gain(lit: lit, plain: dark, atMillimetres: geometry.edgeRadius + 1)
-        XCTAssertLessThan(abs(outside), 8, "past \(geometry.edgeRadius) mm the board is as the house lights leave it")
+        #expect(abs(outside) < 8, "past \(geometry.edgeRadius) mm the board is as the house lights leave it")
         // Halfway through the falloff, dimmer than inside and brighter than outside.
         let fading = gain(lit: lit, plain: dark, atMillimetres: (geometry.poolRadius + geometry.edgeRadius) / 2)
-        XCTAssertLessThan(fading, inside)
-        XCTAssertGreaterThan(fading, outside)
+        #expect(fading < inside)
+        #expect(fading > outside)
     }
 
-    func testAPartOnTheBottomIsLitFromBelow() async throws {
+    @Test func testAPartOnTheBottomIsLitFromBelow() async throws {
         let scene = scene(bottom: true)
         _ = try await render(scene, fromBelow: true, name: "bottom-plain")
         scene.applyHighlight(componentIDs: ["c-a"])
@@ -199,21 +199,21 @@ final class BoardSceneSpotlightTests: XCTestCase {
         putOutTheSpots(scene)
         let dark = middleRow(try await render(scene, fromBelow: true, name: "bottom-house-down"))
         let topDark = middleRow(try await render(scene, name: "bottom-house-down-seen-from-top"))
-        XCTAssertGreaterThan(gain(lit: lit, plain: dark, atMillimetres: 1.2), 60, "the underside of the board by the part is in the spot")
-        XCTAssertLessThan(abs(gain(lit: topSide, plain: topDark, atMillimetres: 1.2)), 8, "the board's top is not lit by a spot under it")
+        #expect(gain(lit: lit, plain: dark, atMillimetres: 1.2) > 60, "the underside of the board by the part is in the spot")
+        #expect(abs(gain(lit: topSide, plain: topDark, atMillimetres: 1.2)) < 8, "the board's top is not lit by a spot under it")
     }
 
-    func testTheSpotIsALightOverThePartWithNothingDrawn() {
+    @Test func testTheSpotIsALightOverThePartWithNothingDrawn() {
         let scene = scene()
         scene.applyHighlight(componentIDs: ["c-a"])
-        let rig = try! XCTUnwrap(scene.highlightRigs.first)
-        XCTAssertEqual(rig.children.map(\.name), [BoardSceneEntities.highlightLightName], "the light alone: no beam")
-        XCTAssertFalse(rig.children.contains { $0 is ModelEntity })
-        let light = try! XCTUnwrap(scene.highlightLights.first)
+        let rig = try! #require(scene.highlightRigs.first)
+        #expect(rig.children.map(\.name) == [BoardSceneEntities.highlightLightName], "the light alone: no beam")
+        #expect(!(rig.children.contains { $0 is ModelEntity }))
+        let light = try! #require(scene.highlightLights.first)
         let lamp = light.position(relativeTo: nil)
         let foot = rig.parent!.convert(position: SIMD3(0, boardTop, 0), to: nil)
-        XCTAssertGreaterThan(lamp.y, foot.y + partSize.y, "the lamp hangs over the part")
-        XCTAssertEqual(lamp.x, foot.x, accuracy: 0.01)
-        XCTAssertEqual(lamp.z, foot.z, accuracy: 0.01)
+        #expect(lamp.y > foot.y + partSize.y, "the lamp hangs over the part")
+        expectEqual(lamp.x, foot.x, accuracy: 0.01)
+        expectEqual(lamp.z, foot.z, accuracy: 0.01)
     }
 }

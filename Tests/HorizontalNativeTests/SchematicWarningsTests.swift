@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
-final class SchematicWarningsTests: XCTestCase {
+@Suite struct SchematicWarningsTests {
     private func sheet() -> HorizontalSchematicSheet {
         HorizontalSchematicSheet.poolEditorSheet(id: "sheet", name: "Sheet", gridSpacing: 1_250_000)
     }
@@ -13,52 +14,52 @@ final class SchematicWarningsTests: XCTestCase {
         .init(id: id, name: name, netClassID: nil, netClassName: nil, isPower: power)
     }
 
-    func testConnectedWireEndpointIsNotAPinOnLineWarningButCrossingWireIs() {
+    @Test func testConnectedWireEndpointIsNotAPinOnLineWarningButCrossingWireIs() {
         var sheet = sheet()
         sheet.symbolPins = [.init(id: "s/pin/p", from: .zero, to: .init(x: 100, y: 0), width: 0, layer: nil, netID: "n")]
         sheet.netLines = [.init(id: "wire", from: .zero, to: .init(x: -100, y: 0), width: 0, layer: nil, netID: "n",
                                schematicFrom: .pin("s/p"), schematicTo: .junction("j"))]
-        XCTAssertFalse(messages(sheet).contains("Pin on Line"))
-        XCTAssertFalse(messages(sheet).contains("Pin connected to net: n"))
+        #expect(!messages(sheet).contains("Pin on Line"))
+        #expect(!messages(sheet).contains("Pin connected to net: n"))
         sheet.netLines[0].from = .init(x: 100, y: 0)
         sheet.netLines[0].schematicFrom = .junction("other")
-        XCTAssertTrue(messages(sheet).contains("Pin on Line"))
-        XCTAssertTrue(messages(sheet).contains("Pin connected to net: n"))
+        #expect(messages(sheet).contains("Pin on Line"))
+        #expect(messages(sheet).contains("Pin connected to net: n"))
     }
 
     /// Horizon's "Pin on Line" is a pin inside a wire; a wire ending at a
     /// junction on the pin is "Pin on junction" alone.
-    func testWireEndingAtAJunctionOnAPinIsNotPinOnLine() {
+    @Test func testWireEndingAtAJunctionOnAPinIsNotPinOnLine() {
         var sheet = sheet()
         sheet.junctions = ["j": .zero]
         sheet.symbolPins = [.init(id: "s/pin/p", from: .zero, to: .init(x: 100, y: 0), width: 0, layer: nil)]
         sheet.netLines = [.init(id: "wire", from: .zero, to: .init(x: -100, y: 0), width: 0, layer: nil, netID: "n",
                                schematicFrom: .junction("j"), schematicTo: .junction("k"))]
-        XCTAssertEqual(messages(sheet), ["Pin on junction"])
+        #expect(messages(sheet) == ["Pin on junction"])
     }
 
-    func testPinLabelZeroWireWarningsDisappearAfterMovingLabel() {
+    @Test func testPinLabelZeroWireWarningsDisappearAfterMovingLabel() {
         var sheet = sheet()
         sheet.junctions = ["j": .zero]
         sheet.netLabels = [.init(id: "label", text: "N", position: .zero, size: 100, orientation: "left", netID: "n", junctionID: "j")]
         sheet.symbolPins = [.init(id: "s/pin/p", from: .zero, to: .init(x: 100, y: 0), width: 0, layer: nil, netID: "n")]
         sheet.netLines = [.init(id: "wire", from: .zero, to: .zero, width: 0, layer: nil, netID: "n",
                                schematicFrom: .pin("s/p"), schematicTo: .junction("j"))]
-        XCTAssertEqual(messages(sheet), ["Pin on junction", "Zero length line"])
+        #expect(messages(sheet) == ["Pin on junction", "Zero length line"])
         SchematicMovePlanner.movePinLabels(at: .zero, by: .init(x: -100, y: 0), selected: [.init(id: "label", type: .netLabel)], sheet: &sheet)
-        XCTAssertTrue(messages(sheet).isEmpty)
+        #expect(messages(sheet).isEmpty)
     }
 
-    func testPinDecorationsDoNotProduceDuplicatePinWarnings() {
+    @Test func testPinDecorationsDoNotProduceDuplicatePinWarnings() {
         var sheet = sheet()
         sheet.symbolPins = [.init(id: "s/pin/p", from: .zero, to: .init(x: 100, y: 0), width: 0, layer: nil),
                             .init(id: "s/pin-decoration/p", from: .zero, to: .init(x: 50, y: 0), width: 0, layer: nil)]
-        XCTAssertTrue(messages(sheet).isEmpty)
+        #expect(messages(sheet).isEmpty)
         sheet.symbolPins.append(.init(id: "other/pin/p", from: .zero, to: .init(x: -100, y: 0), width: 0, layer: nil))
-        XCTAssertTrue(messages(sheet).contains("Pin on pin"))
+        #expect(messages(sheet).contains("Pin on pin"))
     }
 
-    func testMissingLabelsAreCheckedPerConnectedSegmentAndPowerSymbolsCountAsLabels() {
+    @Test func testMissingLabelsAreCheckedPerConnectedSegmentAndPowerSymbolsCountAsLabels() {
         var sheet = sheet()
         sheet.netDetails = ["n": net("n", name: "VCC", power: true)]
         sheet.junctions = ["a": .zero, "b": .init(x: 100, y: 0), "c": .init(x: 200, y: 0)]
@@ -67,12 +68,12 @@ final class SchematicWarningsTests: XCTestCase {
                                schematicFrom: .junction("a"), schematicTo: .junction("b"))]
         sheet.powerSymbols = [.init(id: "power", junctionID: "a", netID: "n", orientation: "up", mirrored: false)]
         let warnings = HorizontalSchematicWarnings.evaluate(sheet)
-        XCTAssertEqual(warnings.count, 1)
-        XCTAssertEqual(warnings.first?.position, .init(x: 200, y: 0))
-        XCTAssertEqual(Set(warnings.first?.messages ?? []), ["Label missing", "Power sym missing"])
+        #expect(warnings.count == 1)
+        #expect(warnings.first?.position == .init(x: 200, y: 0))
+        #expect(Set(warnings.first?.messages ?? []) == ["Label missing", "Power sym missing"])
     }
 
-    func testStaleGroundWireMetadataDoesNotMakeReferenceNetAPowerSegment() throws {
+    @Test func testStaleGroundWireMetadataDoesNotMakeReferenceNetAPowerSegment() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("stale-wire-\(UUID().uuidString).horizontal")
         defer { try? FileManager.default.removeItem(at: root) }
         var archive = HorizontalProjectArchive.newProject()
@@ -81,7 +82,7 @@ final class SchematicWarningsTests: XCTestCase {
                          "vref": ["name": "VREF 2V5", "is_power": false, "power_symbol_style": "gnd"]]
         try HorizontalSchematicClipboardEditor.write(block, path: "top_block.json", archive: &archive)
         var schematic = try HorizontalSchematicClipboardEditor.read("top_schematic.json", archive: archive)
-        let id = try XCTUnwrap(schematic.dictionaryMap("sheets").keys.first)
+        let id = try #require(schematic.dictionaryMap("sheets").keys.first)
         schematic["sheets"] = [id: [
             "name": "Sheet", "index": 1,
             "junctions": ["a": ["position": [0, 0], "net": "vref"],
@@ -97,25 +98,25 @@ final class SchematicWarningsTests: XCTestCase {
         try archive.write(to: root)
         let baseline = try HorizontalProjectArchive.snapshot(from: root)
         let project = try HorizontalProject.load(from: root)
-        let sheet = try XCTUnwrap(project.schematic?.sheets.first)
-        XCTAssertEqual(sheet.netDetails["vref"]?.isPower, false)
-        XCTAssertEqual(Set(sheet.netLines.compactMap(\.netID)), ["vref"])
-        XCTAssertFalse(messages(sheet).contains("Power sym missing"))
-        XCTAssertEqual(try HorizontalProjectArchive.snapshot(from: root), baseline, "Loading must not modify project files")
+        let sheet = try #require(project.schematic?.sheets.first)
+        #expect(sheet.netDetails["vref"]?.isPower == false)
+        #expect(Set(sheet.netLines.compactMap(\.netID)) == ["vref"])
+        #expect(!messages(sheet).contains("Power sym missing"))
+        #expect(try HorizontalProjectArchive.snapshot(from: root) == baseline, "Loading must not modify project files")
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: project.schematic!.url, in: project, to: &archive)
         let saved = try HorizontalSchematicClipboardEditor.read("top_schematic.json", archive: archive)
-        XCTAssertTrue(saved.dictionaryMap("sheets")[id]!.dictionaryMap("net_lines").values.allSatisfy { $0["net"] == nil },
-                      "the stale wire nets go: Horizon stores none")
-        let reloaded = try XCTUnwrap(HorizontalProject.loadSnapshot(of: archive).schematic?.sheets.first)
-        XCTAssertEqual(Set(reloaded.netLines.compactMap(\.netID)), ["vref"], "the label puts the wiring on its net")
-        XCTAssertFalse(messages(reloaded).contains("Power sym missing"))
+        #expect(saved.dictionaryMap("sheets")[id]!.dictionaryMap("net_lines").values.allSatisfy { $0["net"] == nil },
+                "the stale wire nets go: Horizon stores none")
+        let reloaded = try #require(HorizontalProject.loadSnapshot(of: archive).schematic?.sheets.first)
+        #expect(Set(reloaded.netLines.compactMap(\.netID)) == ["vref"], "the label puts the wiring on its net")
+        #expect(!messages(reloaded).contains("Power sym missing"))
     }
 
     /// Wiring that joins a pin to a net the block puts it apart from — C84 on
     /// ADC2 IN+ wired to the IN− rail, say — gets no net from the loader and
     /// is drawn in the error colour. The pin that disagrees with the rest of
     /// the wiring says so; when no net has the most, every one does.
-    func testAPinWiredToAnotherNetSaysSo() {
+    @Test func testAPinWiredToAnotherNetSaysSo() {
         var sheet = sheet()
         sheet.netDetails = ["minus": net("minus", name: "IN-"), "plus": net("plus", name: "IN+")]
         sheet.junctions = ["rail": .init(x: 100, y: 0), "label": .init(x: 200, y: 0)]
@@ -135,30 +136,30 @@ final class SchematicWarningsTests: XCTestCase {
                   schematicFrom: .pin("c/a"), schematicTo: .junction("rail")),
         ]
         let joined = HorizontalSchematicWarnings.findings(sheet).filter { $0.title == "Wired to another net" }
-        XCTAssertEqual(joined.map(\.message), ["Pin on IN+ wired to IN-"])
-        XCTAssertEqual(joined.first?.position, .init(x: 100, y: -100))
-        XCTAssertEqual(joined.first?.netID, "plus")
+        #expect(joined.map(\.message) == ["Pin on IN+ wired to IN-"])
+        #expect(joined.first?.position == .init(x: 100, y: -100))
+        #expect(joined.first?.netID == "plus")
 
         sheet.netLabels = []
         sheet.junctionNetIDs = [:]
         let even = HorizontalSchematicWarnings.findings(sheet).filter { $0.title == "Wired to another net" }
-        XCTAssertEqual(Set(even.map(\.message)), ["Pin on IN+ wired to IN-", "Pin on IN- wired to IN+"])
+        #expect(Set(even.map(\.message)) == ["Pin on IN+ wired to IN-", "Pin on IN- wired to IN+"])
 
         sheet.symbolPins[1].netID = "minus"
-        XCTAssertTrue(HorizontalSchematicWarnings.findings(sheet).allSatisfy { $0.title != "Wired to another net" })
+        #expect(HorizontalSchematicWarnings.findings(sheet).allSatisfy { $0.title != "Wired to another net" })
     }
 
-    func testUnnamedDisconnectedNetAndDuplicateNamesWarn() {
+    @Test func testUnnamedDisconnectedNetAndDuplicateNamesWarn() {
         var sheet = sheet()
         sheet.netDetails = ["n": net("n", name: "")]
         sheet.junctions = ["a": .zero, "b": .init(x: 100, y: 0)]
         sheet.junctionNetIDs = ["a": "n", "b": "n"]
-        XCTAssertTrue(messages(sheet).contains("Ambiguous nets"))
+        #expect(messages(sheet).contains("Ambiguous nets"))
         sheet.netDetails = ["n": net("n", name: "Signal"), "other": net("other", name: " signal ")]
-        XCTAssertTrue(messages(sheet).contains("Duplicate net name"))
+        #expect(messages(sheet).contains("Duplicate net name"))
     }
 
-    func testGraphicLineArcAndNetTieWarnings() {
+    @Test func testGraphicLineArcAndNetTieWarnings() {
         var sheet = sheet()
         sheet.junctions = ["a": .zero, "b": .init(x: 100, y: 0)]
         sheet.junctionNetIDs = ["a": "n", "b": "n"]
@@ -166,20 +167,20 @@ final class SchematicWarningsTests: XCTestCase {
         sheet.drawingLines = [.init(id: "graphic", from: .zero, to: .init(x: 0, y: 100), width: 0, layer: nil)]
         sheet.drawingArcs = [.init(id: "arc", from: .zero, to: .init(x: 0, y: 100), center: .init(x: 50, y: 50), width: 0, layer: nil)]
         sheet.netTies = [.init(id: "tie", from: .zero, to: .init(x: 100, y: 0), label: "", netIDs: ["n", "other"])]
-        XCTAssertTrue(messages(sheet).contains("Graphic line connected to junction with net/bus"))
-        XCTAssertTrue(messages(sheet).contains("Arc connected to junction with net/bus"))
-        XCTAssertTrue(messages(sheet).contains("Net tie connected to incorrect net"))
+        #expect(messages(sheet).contains("Graphic line connected to junction with net/bus"))
+        #expect(messages(sheet).contains("Arc connected to junction with net/bus"))
+        #expect(messages(sheet).contains("Net tie connected to incorrect net"))
         sheet.netTies[0].to = .zero
-        XCTAssertTrue(messages(sheet).contains("Zero length net tie"))
+        #expect(messages(sheet).contains("Zero length net tie"))
     }
 
     /// Horizon writes only a junction's position, so a tie's ends get their
     /// nets from the wiring when the sheet loads: a tie between the nets it
     /// joins is not "connected to incorrect net", one with both ends on one
     /// net is.
-    func testNetTieBetweenItsNetsLoadedFromHorizonFilesDoesNotWarn() throws {
+    @Test func testNetTieBetweenItsNetsLoadedFromHorizonFilesDoesNotWarn() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("schematic-warnings-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         func write(_ json: JSONDictionary, _ name: String) throws -> URL {
             let url = root.appendingPathComponent(name)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -203,50 +204,50 @@ final class SchematicWarningsTests: XCTestCase {
             ]
             let schematic = try write(["sheets": ["sheet": sheet]], "schematic.json")
             var diagnostics: [HorizontalDiagnostic] = []
-            return try XCTUnwrap(HorizontalSchematic.load(from: schematic, blockURL: block, diagnostics: &diagnostics).sheets.first)
+            return try #require(HorizontalSchematic.load(from: schematic, blockURL: block, diagnostics: &diagnostics).sheets.first)
         }
 
         let tied = try load(secondaryEnd: "secondary")
-        XCTAssertEqual(tied.junctionNetIDs["a"], "primary")
-        XCTAssertEqual(tied.junctionNetIDs["b"], "secondary")
-        XCTAssertFalse(messages(tied).contains("Net tie connected to incorrect net"))
-        XCTAssertTrue(messages(try load(secondaryEnd: "primary")).contains("Net tie connected to incorrect net"))
+        #expect(tied.junctionNetIDs["a"] == "primary")
+        #expect(tied.junctionNetIDs["b"] == "secondary")
+        #expect(!messages(tied).contains("Net tie connected to incorrect net"))
+        #expect(messages(try load(secondaryEnd: "primary")).contains("Net tie connected to incorrect net"))
     }
 
-    func testPortLabelsOnOtherSheetsSatisfyPortWarning() {
+    @Test func testPortLabelsOnOtherSheetsSatisfyPortWarning() {
         var sheet = sheet()
         sheet.netDetails = ["n": .init(id: "n", name: "SIGNAL", netClassID: nil, netClassName: nil, isPort: true)]
         sheet.junctions = ["j": .zero]
         sheet.junctionNetIDs = ["j": "n"]
-        XCTAssertTrue(messages(sheet).contains("Need 'show port' net label"))
+        #expect(messages(sheet).contains("Need 'show port' net label"))
         var other = sheet
         other.id = "other"
         other.netLabels = [.init(id: "label", text: "SIGNAL", position: .zero, size: 10, orientation: "left", netID: "n", showsPort: true)]
-        XCTAssertFalse(HorizontalSchematicWarnings.evaluate(sheet, allSheets: [sheet, other]).flatMap(\.messages).contains("Need 'show port' net label"))
+        #expect(!HorizontalSchematicWarnings.evaluate(sheet, allSheets: [sheet, other]).flatMap(\.messages).contains("Need 'show port' net label"))
     }
 
-    func testBlockPortsAndBusRippersWarnAtTheirAnchors() {
+    @Test func testBlockPortsAndBusRippersWarnAtTheirAnchors() {
         var sheet = sheet()
         sheet.blockSymbolPorts = [.init(id: "block/block-port/p", from: .zero, to: .init(x: 100, y: 0), width: 0, layer: nil, netID: "n")]
         sheet.junctions = ["bus-junction": .init(x: 200, y: 0)]
         sheet.warningContext.busRippers = ["r": .init(junctionID: "bus-junction", busID: "bus")]
         sheet.warningContext.missingPorts = ["block": ["OUT"]]
-        XCTAssertTrue(messages(sheet).contains("Port connected to net: n"))
-        XCTAssertTrue(messages(sheet).contains("Bus ripper connected to wrong net line"))
-        XCTAssertTrue(messages(sheet).contains("Missing ports: OUT"))
+        #expect(messages(sheet).contains("Port connected to net: n"))
+        #expect(messages(sheet).contains("Bus ripper connected to wrong net line"))
+        #expect(messages(sheet).contains("Missing ports: OUT"))
         sheet.busLabels = [.init(id: "label", text: "B:BUS", position: .init(x: 200, y: 0), size: 10, orientation: "right", busID: "bus")]
-        XCTAssertFalse(messages(sheet).contains("Bus ripper connected to wrong net line"))
+        #expect(!messages(sheet).contains("Bus ripper connected to wrong net line"))
         sheet.busLabels[0].busID = "other"
-        XCTAssertTrue(messages(sheet).contains("Bus ripper connected to wrong net line"))
+        #expect(messages(sheet).contains("Bus ripper connected to wrong net line"))
     }
 
     /// Horizon writes no bus on a junction: it gives each the bus of the bus
     /// labels on its net segment as it opens the schematic. A ripper on a bus
     /// line its bus labels is on the right line, one on a line another bus's
     /// label is on, or one no label is on, is not.
-    func testBusRipperOnItsBusLineLoadedFromHorizonFilesDoesNotWarn() throws {
+    @Test func testBusRipperOnItsBusLineLoadedFromHorizonFilesDoesNotWarn() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("schematic-warnings-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         func write(_ json: JSONDictionary, _ name: String) throws -> URL {
             let url = root.appendingPathComponent(name)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -273,12 +274,12 @@ final class SchematicWarningsTests: XCTestCase {
             }
             let schematic = try write(["sheets": ["sheet": sheet]], "schematic.json")
             var diagnostics: [HorizontalDiagnostic] = []
-            return try XCTUnwrap(HorizontalSchematic.load(from: schematic, blockURL: block, diagnostics: &diagnostics).sheets.first)
+            return try #require(HorizontalSchematic.load(from: schematic, blockURL: block, diagnostics: &diagnostics).sheets.first)
         }
         let wrongLine = "Bus ripper connected to wrong net line"
-        XCTAssertFalse(messages(try load(labelBus: "data")).contains(wrongLine))
-        XCTAssertTrue(messages(try load(labelBus: "other")).contains(wrongLine))
-        XCTAssertTrue(messages(try load(labelBus: nil)).contains(wrongLine))
-        XCTAssertTrue(messages(try load(labelBus: "data", labelJunction: "loose")).contains(wrongLine))
+        #expect(!messages(try load(labelBus: "data")).contains(wrongLine))
+        #expect(messages(try load(labelBus: "other")).contains(wrongLine))
+        #expect(messages(try load(labelBus: nil)).contains(wrongLine))
+        #expect(messages(try load(labelBus: "data", labelJunction: "loose")).contains(wrongLine))
     }
 }

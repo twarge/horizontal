@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A grid changed in the pane, on a board canvas that has a board of its own
@@ -9,7 +9,7 @@ import XCTest
 /// board it holds; the canvas went on stepping the arrow keys (and snapping)
 /// by its own board's old grid, and its next commit put the old grid back.
 @MainActor
-final class BoardGridChangeTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardGridChangeTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -65,7 +65,7 @@ final class BoardGridChangeTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -76,52 +76,52 @@ final class BoardGridChangeTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event))
+            #expect(handle(event) == nil)
         }
         return (window, key)
     }
 
     /// Moves R1 up a step with the keyboard, commits, and gives how far it went.
     private func moveThePartUp(_ state: State, key: (UInt16, String) throws -> Void) async throws -> Double {
-        let before = try XCTUnwrap(state.board.packages.first?.position)
+        let before = try #require(state.board.packages.first?.position)
         let commits = state.committed.count
         _ = state.actions?.selectComponents?(["component"])   // false once it is the selection already
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         try key(126, "\u{f700}")
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
+        #expect(moving)
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.commitInteraction)
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == commits + 1 }
-        XCTAssertTrue(committed)
-        let after = try XCTUnwrap(state.committed.last?.packages.first?.position)
-        XCTAssertEqual(after.x, before.x)
+        #expect(committed)
+        let after = try #require(state.committed.last?.packages.first?.position)
+        #expect(after.x == before.x)
         return abs(after.y - before.y)
     }
 
-    func testAGridChangedAfterAnEditStepsTheArrowKeysAndStays() async throws {
+    @Test(.requiresMetal) func testAGridChangedAfterAnEditStepsTheArrowKeysAndStays() async throws {
         let state = State(fixture())
         let (window, key) = try await mount(state)
         defer { window.close() }
 
         // An edit first, after which the canvas draws from a board of its own.
         let first = try await moveThePartUp(state, key: key)
-        XCTAssertEqual(first, 125_000, accuracy: 1)
+        expectEqual(first, 125_000, accuracy: 1)
 
         // The pane's grid settings change the board it holds.
         state.board.grid = grid(250_000)
         try? await Task.sleep(for: .milliseconds(100))
         let second = try await moveThePartUp(state, key: key)
-        XCTAssertEqual(second, 250_000, accuracy: 1, "the arrow keys step by the new grid")
-        XCTAssertEqual(state.committed.last?.grid.spacing.x, 250_000, "and the edit keeps it")
+        expectEqual(second, 250_000, accuracy: 1, "the arrow keys step by the new grid")
+        #expect(state.committed.last?.grid.spacing.x == 250_000, "and the edit keeps it")
     }
 }
 #endif

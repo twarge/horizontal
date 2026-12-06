@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A selected or hovered track is outlined by Horizon's box round it, not by
@@ -6,7 +7,7 @@ import XCTest
 /// track with half its width more at each end and as wide as the track,
 /// turned with it, and an arc track's is its centre line's bounds with half
 /// its width more on every side.
-final class BoardTrackSelectionOutlineTests: XCTestCase {
+@Suite struct BoardTrackSelectionOutlineTests {
     private static let mm = 1_000_000.0
     /// The slack `HorizontalSelectable.corners` adds to every box, in all.
     private static let cornerSlack = 100.0
@@ -47,21 +48,19 @@ final class BoardTrackSelectionOutlineTests: XCTestCase {
     private func assertSameCorners(
         _ lines: [HorizontalMetalLinePrimitive],
         _ expected: [HorizontalPoint],
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        XCTAssertEqual(lines.count, 4, "a closed box", file: file, line: line)
+        #expect(lines.count == 4, "a closed box", sourceLocation: sourceLocation)
         for corner in expected {
-            XCTAssertTrue(
+            #expect(
                 lines.contains { hypot($0.from.x - corner.x, $0.from.y - corner.y) < Self.cornerSlack },
                 "an edge starts at (\(corner.x / Self.mm), \(corner.y / Self.mm)) mm",
-                file: file,
-                line: line
+                sourceLocation: sourceLocation
             )
         }
     }
 
-    func testASelectedTrackIsOutlinedByTheBoxRoundIt() {
+    @Test func testASelectedTrackIsOutlinedByTheBoxRoundIt() {
         // 5 mm long, 1 mm wide, at the angle of a 3-4-5 triangle.
         let track = HorizontalSegment(
             id: "T", from: point(0, 0), to: point(3, 4), width: Self.mm, layer: HorizontalBoardLayers.topCopper
@@ -79,21 +78,21 @@ final class BoardTrackSelectionOutlineTests: XCTestCase {
         }
         let box = lines(in: overlay, longerThan: 0.5 * Self.mm)
         assertSameCorners(box, corners)
-        XCTAssertTrue(
+        #expect(
             box.allSatisfy { $0.normalOffset == -HorizontalSelectable.selectionOutlineScreenMargin },
             "drawn just outside the box, as every boxed selection is"
         )
-        XCTAssertFalse(
-            overlay.lines.contains { $0.from == track.from && $0.to == track.to },
+        #expect(
+            !(overlay.lines.contains { $0.from == track.from && $0.to == track.to }),
             "no line along the track's middle"
         )
-        XCTAssertTrue(
+        #expect(
             overlay.handles.contains { hypot($0.center.x - center.x, $0.center.y - center.y) < 1 },
             "the grab handle stays at the track's middle"
         )
     }
 
-    func testAHoveredTrackIsOutlinedByItsBoxInDashes() {
+    @Test func testAHoveredTrackIsOutlinedByItsBoxInDashes() {
         let track = HorizontalSegment(
             id: "T", from: point(0, 0), to: point(4, 0), width: 0.5 * Self.mm, layer: HorizontalBoardLayers.topCopper
         )
@@ -102,10 +101,10 @@ final class BoardTrackSelectionOutlineTests: XCTestCase {
 
         let box = lines(in: overlay, longerThan: 0.25 * Self.mm)
         assertSameCorners(box, [point(-0.25, -0.25), point(-0.25, 0.25), point(4.25, 0.25), point(4.25, -0.25)])
-        XCTAssertTrue(box.allSatisfy { $0.dashLength > 0 }, "a hovered box is dashed")
+        #expect(box.allSatisfy { $0.dashLength > 0 }, "a hovered box is dashed")
     }
 
-    func testAnArcTrackIsOutlinedByItsBoundsWithHalfItsWidthMore() throws {
+    @Test func testAnArcTrackIsOutlinedByItsBoundsWithHalfItsWidthMore() throws {
         // A quarter turn of radius 2 mm about the origin, 1 mm wide.
         let track = HorizontalSegment(
             id: "A", from: point(2, 0), to: point(0, 2), width: Self.mm, layer: HorizontalBoardLayers.topCopper,
@@ -114,9 +113,9 @@ final class BoardTrackSelectionOutlineTests: XCTestCase {
         let ref = HorizontalSelectableRef(id: "a", type: .track, layer: HorizontalBoardLayers.topCopper)
         let board = board(tracks: [track])
         let arcWidths = BoardTrackSelectionOutline.arcWidths(in: board, refs: [ref])
-        XCTAssertEqual(arcWidths, ["a": Self.mm])
+        #expect(arcWidths == ["a": Self.mm])
 
-        let selectable = try XCTUnwrap(
+        let selectable = try #require(
             HorizontalCanvasModeSupport.segmentSelectables([track], type: .track, convertsArcSegments: true).first
         )
         let bounds = selectable.axisAlignedBounds
@@ -131,7 +130,7 @@ final class BoardTrackSelectionOutlineTests: XCTestCase {
         ])
     }
 
-    func testOnlyArcTracksAmongTheRefsAreLookedUp() {
+    @Test func testOnlyArcTracksAmongTheRefsAreLookedUp() {
         let straight = HorizontalSegment(
             id: "T", from: point(0, 0), to: point(1, 0), width: Self.mm, layer: HorizontalBoardLayers.topCopper
         )
@@ -140,13 +139,13 @@ final class BoardTrackSelectionOutlineTests: XCTestCase {
             center: point(0, 0)
         )
         let board = board(tracks: [straight, arc])
-        XCTAssertEqual(
-            BoardTrackSelectionOutline.arcWidths(in: board, refs: [HorizontalSelectableRef(id: "T", type: .track)]),
-            [:]
+        #expect(
+            BoardTrackSelectionOutline.arcWidths(in: board, refs: [HorizontalSelectableRef(id: "T", type: .track)])
+            == [:]
         )
-        XCTAssertEqual(
-            BoardTrackSelectionOutline.arcWidths(in: board, refs: [HorizontalSelectableRef(id: "A", type: .via)]),
-            [:],
+        #expect(
+            BoardTrackSelectionOutline.arcWidths(in: board, refs: [HorizontalSelectableRef(id: "A", type: .via)])
+            == [:],
             "a ref of another type is not a track"
         )
     }

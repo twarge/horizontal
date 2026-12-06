@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A selected object marks its parts that select on their own, and a click on
@@ -6,7 +7,7 @@ import XCTest
 /// polygon's vertices and arc centres, the junctions a track, line or arc ends
 /// on, a dimension's two points and its label. A dimension's parts are
 /// Horizon's three selectables, and move as Horizon's move tool moves them.
-final class BoardSelectionVerticesTests: XCTestCase {
+@Suite struct BoardSelectionVerticesTests {
     private static let mm = 1_000_000.0
 
     private func board(
@@ -51,17 +52,17 @@ final class BoardSelectionVerticesTests: XCTestCase {
 
     // MARK: What a selection marks
 
-    func testASelectedTrackMarksTheJunctionsAtBothItsEnds() {
+    @Test func testASelectedTrackMarksTheJunctionsAtBothItsEnds() {
         let track = HorizontalSegment(
             id: "T", from: point(0, 0), to: point(5, 0), width: 250_000, layer: HorizontalBoardLayers.topCopper,
             fromJunctionID: "J1", toJunctionID: "J2"
         )
         let board = board(junctions: ["J1": point(0, 0), "J2": point(5, 0)], tracks: [track])
         let selected = [HorizontalSelectableRef(id: "t", type: .track, layer: HorizontalBoardLayers.topCopper)]
-        XCTAssertEqual(BoardSelectionVertices.refs(of: selected, in: board), [junction("J1"), junction("J2")])
+        #expect(BoardSelectionVertices.refs(of: selected, in: board) == [junction("J1"), junction("J2")])
     }
 
-    func testATrackEndOnAPadMarksNothingThere() {
+    @Test func testATrackEndOnAPadMarksNothingThere() {
         // The file names no junction for an end on a pad, and none is there.
         let track = HorizontalSegment(
             id: "T", from: point(0, 0), to: point(5, 0), width: 250_000, layer: HorizontalBoardLayers.topCopper,
@@ -69,20 +70,20 @@ final class BoardSelectionVerticesTests: XCTestCase {
         )
         let board = board(junctions: ["J2": point(5, 0)], tracks: [track])
         let selected = [HorizontalSelectableRef(id: "T", type: .track, layer: HorizontalBoardLayers.topCopper)]
-        XCTAssertEqual(BoardSelectionVertices.refs(of: selected, in: board), [junction("J2")])
+        #expect(BoardSelectionVertices.refs(of: selected, in: board) == [junction("J2")])
     }
 
-    func testATrackEndNamingNoJunctionTakesTheOneAtItsPoint() {
+    @Test func testATrackEndNamingNoJunctionTakesTheOneAtItsPoint() {
         // A track drawn here and not yet saved names none.
         let track = HorizontalSegment(
             id: "T", from: point(0, 0), to: point(5, 0), width: 250_000, layer: HorizontalBoardLayers.topCopper
         )
         let board = board(junctions: ["J1": point(0, 0), "J2": point(5, 0)], tracks: [track])
         let selected = [HorizontalSelectableRef(id: "T", type: .track, layer: HorizontalBoardLayers.topCopper)]
-        XCTAssertEqual(BoardSelectionVertices.refs(of: selected, in: board), [junction("J1"), junction("J2")])
+        #expect(BoardSelectionVertices.refs(of: selected, in: board) == [junction("J1"), junction("J2")])
     }
 
-    func testALineAndAnArcMarkTheJunctionsTheyEndOnAndTheArcsCentre() {
+    @Test func testALineAndAnArcMarkTheJunctionsTheyEndOnAndTheArcsCentre() {
         let silk = HorizontalBoardLayers.topSilkscreen
         let line = HorizontalSegment(id: "L", from: point(0, 0), to: point(5, 0), width: 150_000, layer: silk)
         let arc = HorizontalArc(id: "A", from: point(5, 0), to: point(0, 5), center: point(0, 0), width: 150_000, layer: silk)
@@ -94,11 +95,11 @@ final class BoardSelectionVerticesTests: XCTestCase {
             HorizontalSelectableRef(id: "L", type: .boardLine, layer: silk),
             HorizontalSelectableRef(id: "A", type: .boardArc, layer: silk),
         ]
-        XCTAssertEqual(BoardSelectionVertices.refs(of: selected, in: board),
-                       [junction("J1"), junction("J2"), junction("J3")], "each junction once")
+        #expect(BoardSelectionVertices.refs(of: selected, in: board)
+                == [junction("J1"), junction("J2"), junction("J3")], "each junction once")
     }
 
-    func testAnyPartOfAPolygonMarksAllItsVerticesAndArcCentres() {
+    @Test func testAnyPartOfAPolygonMarksAllItsVerticesAndArcCentres() {
         let layer = HorizontalBoardLayers.outline
         var outline = HorizontalPolygon(id: "Outline", vertices: [point(0, 0), point(10, 0), point(10, 10)], layer: layer, netID: nil)
         outline.polygonVertices[1].type = .arc
@@ -112,107 +113,107 @@ final class BoardSelectionVerticesTests: XCTestCase {
             HorizontalSelectableRef(id: "Outline", type: .polygonArcCenter, vertex: 1, layer: layer),
             HorizontalSelectableRef(id: "Outline", type: .polygonVertex, vertex: 2, layer: layer),
         ]
-        XCTAssertEqual(BoardSelectionVertices.refs(of: [edge], in: board), expected)
-        XCTAssertEqual(BoardSelectionVertices.refs(of: [edge, vertex], in: board), expected, "the polygon once, whatever of it is selected")
+        #expect(BoardSelectionVertices.refs(of: [edge], in: board) == expected)
+        #expect(BoardSelectionVertices.refs(of: [edge, vertex], in: board) == expected, "the polygon once, whatever of it is selected")
     }
 
-    func testAnyPartOfADimensionMarksAllThree() {
+    @Test func testAnyPartOfADimensionMarksAllThree() {
         let board = board(dimensions: [dimension])
         let parts = (0...2).map { BoardDimensionParts.ref(dimension, $0) }
-        XCTAssertEqual(BoardSelectionVertices.refs(of: [parts[2]], in: board), parts)
-        XCTAssertEqual(BoardSelectionVertices.refs(of: [parts[0]], in: board), parts)
+        #expect(BoardSelectionVertices.refs(of: [parts[2]], in: board) == parts)
+        #expect(BoardSelectionVertices.refs(of: [parts[0]], in: board) == parts)
     }
 
-    func testWhatHasNoPartsOfItsOwnMarksNothing() {
+    @Test func testWhatHasNoPartsOfItsOwnMarksNothing() {
         let board = board(junctions: ["J1": point(0, 0)])
-        XCTAssertEqual(BoardSelectionVertices.refs(of: [junction("J1")], in: board), [])
-        XCTAssertEqual(BoardSelectionVertices.refs(of: [HorizontalSelectableRef(id: "P", type: .boardPackage)], in: board), [])
+        #expect(BoardSelectionVertices.refs(of: [junction("J1")], in: board) == [])
+        #expect(BoardSelectionVertices.refs(of: [HorizontalSelectableRef(id: "P", type: .boardPackage)], in: board) == [])
     }
 
     // MARK: What a click on the marks picks
 
-    func testAClickPicksTheNearestMarkWithinReachAndNothingBeyond() {
+    @Test func testAClickPicksTheNearestMarkWithinReachAndNothingBeyond() {
         let marks = [
             HorizontalSelectable.point(ref: junction("A"), at: point(0, 0)),
             HorizontalSelectable.point(ref: junction("B"), at: point(1, 0)),
         ]
         let reach = 1.4 * Self.mm   // the hit box's width: a click within 0.7 mm
-        XCTAssertEqual(BoardSelectionVertices.pick(at: point(0.6, 0), among: marks, expand: reach), junction("B"))
-        XCTAssertEqual(BoardSelectionVertices.pick(at: point(0.4, 0.2), among: marks, expand: reach), junction("A"))
-        XCTAssertNil(BoardSelectionVertices.pick(at: point(0.5, 1), among: marks, expand: reach))
+        #expect(BoardSelectionVertices.pick(at: point(0.6, 0), among: marks, expand: reach) == junction("B"))
+        #expect(BoardSelectionVertices.pick(at: point(0.4, 0.2), among: marks, expand: reach) == junction("A"))
+        #expect(BoardSelectionVertices.pick(at: point(0.5, 1), among: marks, expand: reach) == nil)
     }
 
-    func testAPointMarkWinsOverABoxItSitsInAndTheBoxTakesTheRest() {
+    @Test func testAPointMarkWinsOverABoxItSitsInAndTheBoxTakesTheRest() {
         let box = HorizontalSelectable.bounds(
             ref: BoardDimensionParts.ref(dimension, BoardDimensionParts.label),
             points: [point(0, 0), point(4, 2)], fallbackCenter: point(0, 0), fallbackSize: 0
         )
         let marks = [box, HorizontalSelectable.point(ref: junction("A"), at: point(1, 1))]
         let reach = 1.4 * Self.mm
-        XCTAssertEqual(BoardSelectionVertices.pick(at: point(1.2, 1), among: marks, expand: reach), junction("A"))
-        XCTAssertEqual(BoardSelectionVertices.pick(at: point(3, 1), among: marks, expand: reach), box.ref)
+        #expect(BoardSelectionVertices.pick(at: point(1.2, 1), among: marks, expand: reach) == junction("A"))
+        #expect(BoardSelectionVertices.pick(at: point(3, 1), among: marks, expand: reach) == box.ref)
     }
 
     // MARK: A dimension's parts
 
-    func testADimensionIsItsTwoPointsAndALabelWhoseOriginStartsTheDimensionLine() throws {
+    @Test func testADimensionIsItsTwoPointsAndALabelWhoseOriginStartsTheDimensionLine() throws {
         let selectables = BoardDimensionParts.selectables(for: dimension)
-        XCTAssertEqual(selectables.map(\.ref.vertex).sorted(), [0, 1, 2])
-        let start = try XCTUnwrap(selectables.first { $0.ref.vertex == BoardDimensionParts.start })
-        let end = try XCTUnwrap(selectables.first { $0.ref.vertex == BoardDimensionParts.end })
-        XCTAssertTrue(start.isPoint && end.isPoint)
-        XCTAssertEqual(start.center, dimension.p0)
-        XCTAssertEqual(end.center, dimension.p1)
+        #expect(selectables.map(\.ref.vertex).sorted() == [0, 1, 2])
+        let start = try #require(selectables.first { $0.ref.vertex == BoardDimensionParts.start })
+        let end = try #require(selectables.first { $0.ref.vertex == BoardDimensionParts.end })
+        #expect(start.isPoint && end.isPoint)
+        #expect(start.center == dimension.p0)
+        #expect(end.center == dimension.p1)
 
-        let label = try XCTUnwrap(selectables.first { $0.ref.vertex == BoardDimensionParts.label })
-        XCTAssertEqual(label.center, point(0, 1), "Horizon's q0: p0 off by the label distance")
-        XCTAssertEqual(label.anchorSnapPoints, [point(0, 1)])
-        let text = try XCTUnwrap(dimension.labelText)
-        XCTAssertTrue(label.inside(text.position), "the box is round the label's text")
-        XCTAssertFalse(label.inside(dimension.p0), "the box is the label's, not the whole dimension's")
+        let label = try #require(selectables.first { $0.ref.vertex == BoardDimensionParts.label })
+        #expect(label.center == point(0, 1), "Horizon's q0: p0 off by the label distance")
+        #expect(label.anchorSnapPoints == [point(0, 1)])
+        let text = try #require(dimension.labelText)
+        #expect(label.inside(text.position), "the box is round the label's text")
+        #expect(!label.inside(dimension.p0), "the box is the label's, not the whole dimension's")
     }
 
-    func testADimensionThatMeasuresNothingHasNoLabelToSelect() {
+    @Test func testADimensionThatMeasuresNothingHasNoLabelToSelect() {
         var empty = dimension
         empty.p1 = empty.p0
-        XCTAssertEqual(BoardDimensionParts.selectables(for: empty).map(\.ref.vertex), [0, 1])
+        #expect(BoardDimensionParts.selectables(for: empty).map(\.ref.vertex) == [0, 1])
     }
 
-    func testAPointMovesAlone() {
+    @Test func testAPointMovesAlone() {
         let delta = point(1, 2)
         let moved = BoardDimensionParts.moved(dimension, parts: [BoardDimensionParts.end], by: delta)
-        XCTAssertEqual(moved.p0, dimension.p0)
-        XCTAssertEqual(moved.p1, dimension.p1 + delta)
-        XCTAssertEqual(moved.labelDistance, dimension.labelDistance)
-        XCTAssertFalse(BoardDimensionParts.movesWhole([BoardDimensionParts.end]))
+        #expect(moved.p0 == dimension.p0)
+        #expect(moved.p1 == dimension.p1 + delta)
+        #expect(moved.labelDistance == dimension.labelDistance)
+        #expect(!BoardDimensionParts.movesWhole([BoardDimensionParts.end]))
     }
 
-    func testTheLabelMovesOnlyAcrossTheDimension() {
+    @Test func testTheLabelMovesOnlyAcrossTheDimension() {
         let moved = BoardDimensionParts.moved(dimension, parts: [BoardDimensionParts.label], by: point(3, 2))
-        XCTAssertEqual(moved.p0, dimension.p0)
-        XCTAssertEqual(moved.p1, dimension.p1)
-        XCTAssertEqual(moved.labelDistance, 3 * Self.mm, accuracy: 1, "the 2 mm across it, not the 3 mm along it")
+        #expect(moved.p0 == dimension.p0)
+        #expect(moved.p1 == dimension.p1)
+        expectEqual(moved.labelDistance, 3 * Self.mm, accuracy: 1, "the 2 mm across it, not the 3 mm along it")
 
         var vertical = dimension
         vertical.mode = .vertical
         vertical.p1 = point(5, 8)
         let across = BoardDimensionParts.moved(vertical, parts: [BoardDimensionParts.label], by: point(2, 5))
-        XCTAssertEqual(across.labelDistance, 3 * Self.mm, accuracy: 1, "a vertical dimension's label moves in x")
+        expectEqual(across.labelDistance, 3 * Self.mm, accuracy: 1, "a vertical dimension's label moves in x")
     }
 
-    func testWithAPointSelectedTheLabelKeepsItsDistanceAndBothPointsMoveItWhole() {
+    @Test func testWithAPointSelectedTheLabelKeepsItsDistanceAndBothPointsMoveItWhole() {
         let delta = point(1, 1)
         let pointAndLabel = BoardDimensionParts.moved(
             dimension, parts: [BoardDimensionParts.start, BoardDimensionParts.label], by: delta
         )
-        XCTAssertEqual(pointAndLabel.p0, dimension.p0 + delta)
-        XCTAssertEqual(pointAndLabel.labelDistance, dimension.labelDistance)
+        #expect(pointAndLabel.p0 == dimension.p0 + delta)
+        #expect(pointAndLabel.labelDistance == dimension.labelDistance)
 
         let all: Set<Int> = [BoardDimensionParts.start, BoardDimensionParts.end, BoardDimensionParts.label]
-        XCTAssertTrue(BoardDimensionParts.movesWhole(all))
+        #expect(BoardDimensionParts.movesWhole(all))
         let whole = BoardDimensionParts.moved(dimension, parts: all, by: delta)
-        XCTAssertEqual(whole.p0, dimension.p0 + delta)
-        XCTAssertEqual(whole.p1, dimension.p1 + delta)
-        XCTAssertEqual(whole.labelDistance, dimension.labelDistance)
+        #expect(whole.p0 == dimension.p0 + delta)
+        #expect(whole.p1 == dimension.p1 + delta)
+        #expect(whole.labelDistance == dimension.labelDistance)
     }
 }

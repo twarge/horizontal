@@ -1,13 +1,13 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A track's width is the track width rules' or its own, as Horizon's
 /// `width_from_rules` says: read and written with the board, applied from the
 /// rules window, and chosen in the selection inspector. And a junction
 /// deleted takes what ends on it.
-final class BoardWidthFromRulesTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardWidthFromRulesTests {
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
 
@@ -27,7 +27,7 @@ final class BoardWidthFromRulesTests: XCTestCase {
         return track
     }
 
-    func testApplyingTheTrackWidthRulesGivesTheirWidthToTracksThatTakeIt() {
+    @Test func testApplyingTheTrackWidthRulesGivesTheirWidthToTracksThatTakeIt() {
         var board = HorizontalGerberExportFixture.board(tracks: [
             track("ruled", width: 300_000, fromRules: true),
             track("own", width: 300_000, fromRules: false),
@@ -39,20 +39,20 @@ final class BoardWidthFromRulesTests: XCTestCase {
         ])
         board.takeRules(Self.rules(def: 250_000))
         let changed = HorizontalTrackWidthRules.apply(to: &board)
-        XCTAssertEqual(Set(changed), ["ruled", "bottom"])
+        #expect(Set(changed) == ["ruled", "bottom"])
         let widths = Dictionary(uniqueKeysWithValues: board.tracks.map { ($0.id, $0.width) })
-        XCTAssertEqual(widths["ruled"], 250_000)
-        XCTAssertEqual(widths["own"], 300_000)
-        XCTAssertEqual(widths["netless"], 300_000, "Horizon leaves a track on no net")
-        XCTAssertEqual(widths["bottom"], 200_000)
+        #expect(widths["ruled"] == 250_000)
+        #expect(widths["own"] == 300_000)
+        #expect(widths["netless"] == 300_000, "Horizon leaves a track on no net")
+        #expect(widths["bottom"] == 200_000)
 
         // With no rule taking the net, Horizon would make it 0 wide; it is left.
         var unruled = HorizontalGerberExportFixture.board(tracks: [track("ruled", width: 300_000, fromRules: true)])
         unruled.takeRules([:])
-        XCTAssertTrue(HorizontalTrackWidthRules.apply(to: &unruled).isEmpty)
+        #expect(HorizontalTrackWidthRules.apply(to: &unruled).isEmpty)
     }
 
-    func testTheFlagIsSavedWithTheTrack() throws {
+    @Test func testTheFlagIsSavedWithTheTrack() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("width-from-rules-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -66,10 +66,10 @@ final class BoardWidthFromRulesTests: XCTestCase {
             var reloaded = try HorizontalProject.loadSnapshot(of: archive)
             reloaded.rebaseURLs(onto: project)
             project = reloaded
-            return try XCTUnwrap(project.board)
+            return try #require(project.board)
         }
 
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         board.junctions = ["j1": .zero, "j2": HorizontalPoint(x: 1_000_000, y: 0), "j3": HorizontalPoint(x: 2_000_000, y: 0)]
         var ruled = track("ruled", width: 250_000, fromRules: true, net: nil)
         ruled.fromJunctionID = "j1"
@@ -85,17 +85,17 @@ final class BoardWidthFromRulesTests: XCTestCase {
         func flag(_ id: String, in board: HorizontalBoard) -> Bool? {
             board.tracks.first { $0.id == id }?.widthFromRules
         }
-        XCTAssertEqual(flag("ruled", in: saved), true)
-        XCTAssertEqual(flag("own", in: saved), false)
+        #expect(flag("ruled", in: saved) == true)
+        #expect(flag("own", in: saved) == false)
 
         // Changed on a track the file already has.
-        let index = try XCTUnwrap(saved.tracks.firstIndex { $0.id == "ruled" })
+        let index = try #require(saved.tracks.firstIndex { $0.id == "ruled" })
         saved.tracks[index].widthFromRules = false
         saved = try save(saved)
-        XCTAssertEqual(flag("ruled", in: saved), false)
+        #expect(flag("ruled", in: saved) == false)
     }
 
-    func testADeletedJunctionTakesWhatEndsOnIt() {
+    @Test func testADeletedJunctionTakesWhatEndsOnIt() {
         var board = HorizontalGerberExportFixture.board()
         let point = HorizontalPoint(x: 1_000_000, y: 0)
         board.junctions = ["j": point, "other": .zero, "far": HorizontalPoint(x: 2_000_000, y: 0),
@@ -119,12 +119,12 @@ final class BoardWidthFromRulesTests: XCTestCase {
         board.lines = [HorizontalSegment(id: "line", from: point, to: .zero, width: 100_000, layer: HorizontalBoardLayers.topSilkscreen)]
 
         let refs = board.refsEnding(onJunction: "J")
-        XCTAssertEqual(Set(refs.map(\.id)), ["named", "unnamed", "line"])
-        XCTAssertTrue(refs.contains(HorizontalSelectableRef(id: "line", type: .boardLine)))
-        XCTAssertTrue(board.refsEnding(onJunction: "missing").isEmpty)
+        #expect(Set(refs.map(\.id)) == ["named", "unnamed", "line"])
+        #expect(refs.contains(HorizontalSelectableRef(id: "line", type: .boardLine)))
+        #expect(board.refsEnding(onJunction: "missing").isEmpty)
     }
 
-    func testADeletedJunctionTakesTheViaStandingOnIt() {
+    @Test func testADeletedJunctionTakesTheViaStandingOnIt() {
         var board = HorizontalGerberExportFixture.board()
         let point = HorizontalPoint(x: 1_000_000, y: 0), far = HorizontalPoint(x: 2_000_000, y: 0)
         board.junctions = ["j": point, "far": far, "bare": HorizontalPoint(x: 3_000_000, y: 0)]
@@ -137,10 +137,10 @@ final class BoardWidthFromRulesTests: XCTestCase {
         run.toJunctionID = "far"
         board.tracks = [run]
 
-        XCTAssertEqual(Set(board.refsEnding(onJunction: "j")),
-                       [HorizontalSelectableRef(id: "via", type: .via), HorizontalSelectableRef(id: "run", type: .track)],
-                       "its own via, not the one at the track's other end")
-        XCTAssertTrue(board.refsEnding(onJunction: "bare").isEmpty, "a junction with no via on it")
+        #expect(Set(board.refsEnding(onJunction: "j"))
+                == [HorizontalSelectableRef(id: "via", type: .via), HorizontalSelectableRef(id: "run", type: .track)],
+                "its own via, not the one at the track's other end")
+        #expect(board.refsEnding(onJunction: "bare").isEmpty, "a junction with no via on it")
     }
 }
 
@@ -151,7 +151,7 @@ import SwiftUI
 /// The selection inspector's Width from: Rules gives a track the rule's width
 /// and the flag; a width typed in makes it the track's own.
 @MainActor
-final class BoardWidthSourceInspectorTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardWidthSourceInspectorTests {
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var committed: [HorizontalBoard] = []
@@ -189,8 +189,7 @@ final class BoardWidthSourceInspectorTests: XCTestCase {
         return predicate()
     }
 
-    func testWidthFromRulesAndATypedWidth() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testWidthFromRulesAndATypedWidth() async throws {
         var track = HorizontalSegment(
             id: "t", from: .zero, to: HorizontalPoint(x: 5_000_000, y: 0), width: 300_000,
             layer: HorizontalBoardLayers.topCopper, netID: "gnd")
@@ -210,7 +209,7 @@ final class BoardWidthSourceInspectorTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         let ref = HorizontalSelectableRef(id: "t", type: .track)
         func send(_ propertyID: String, _ value: HorizontalSelectionPropertyValue) async -> HorizontalSegment? {
@@ -224,14 +223,14 @@ final class BoardWidthSourceInspectorTests: XCTestCase {
         }
 
         let ruledTrack = await send("widthSource", .choice("rules"))
-        let ruled = try XCTUnwrap(ruledTrack)
-        XCTAssertTrue(ruled.widthFromRules)
-        XCTAssertEqual(ruled.width, 250_000, "the rule's width")
+        let ruled = try #require(ruledTrack)
+        #expect(ruled.widthFromRules)
+        #expect(ruled.width == 250_000, "the rule's width")
 
         let typedTrack = await send("width", .length(400_000))
-        let typed = try XCTUnwrap(typedTrack)
-        XCTAssertFalse(typed.widthFromRules, "a width typed in is the track's own")
-        XCTAssertEqual(typed.width, 400_000)
+        let typed = try #require(typedTrack)
+        #expect(!typed.widthFromRules, "a width typed in is the track's own")
+        #expect(typed.width == 400_000)
     }
 }
 #endif

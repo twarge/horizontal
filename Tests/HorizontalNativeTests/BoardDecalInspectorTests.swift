@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A board decal in the sidebar inspector, as Horizon's property panel has
@@ -11,7 +11,13 @@ import XCTest
 /// which is written with them and reads back as the board had it. A decal
 /// nobody changed keeps its entry as the file wrote it.
 @MainActor
-final class BoardDecalInspectorTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardDecalInspectorTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var source: HorizontalBoard
@@ -95,7 +101,7 @@ final class BoardDecalInspectorTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-decal-inspector-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
         project = try HorizontalProject.load(from: url)
@@ -121,16 +127,16 @@ final class BoardDecalInspectorTests: XCTestCase {
 
     /// The decal as Place Decal… puts it down at `at`.
     private func placed(id: String = "d1", at: HorizontalPoint) throws -> HorizontalBoardDecal {
-        let item = try XCTUnwrap(HorizontalBoardDecalPlacement.choices(projectPoolURL: projectPoolURL)
+        let item = try #require(HorizontalBoardDecalPlacement.choices(projectPoolURL: projectPoolURL)
             .items(in: .decal).first { $0.uuid == decalID })
-        let placement = try XCTUnwrap(HorizontalBoardDecalPlacement(item: item))
-        return try XCTUnwrap(placement.decal(id: id, at: at, nInnerLayers: 0, projectPoolURL: projectPoolURL))
+        let placement = try #require(HorizontalBoardDecalPlacement(item: item))
+        return try #require(placement.decal(id: id, at: at, nInnerLayers: 0, projectPoolURL: projectPoolURL))
     }
 
     /// The board read from a file that has the decal at 10, 20 as `d1`.
     private func boardWithTheDecalInItsFile() throws -> HorizontalBoard {
         try fixture()
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         board.decals.append(try placed(at: point(10, 20)))
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
         return try reloaded()
@@ -141,12 +147,12 @@ final class BoardDecalInspectorTests: XCTestCase {
     private func reloaded() throws -> HorizontalBoard {
         var read = try HorizontalProject.loadSnapshot(of: archive)
         read.rebaseURLs(onto: project)
-        return try XCTUnwrap(read.board)
+        return try #require(read.board)
     }
 
     private func boardJSON() throws -> [String: Any] {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     private func decalEntries() throws -> [String: [String: Any]] {
@@ -158,25 +164,25 @@ final class BoardDecalInspectorTests: XCTestCase {
     }
 
     private func line(_ name: String, of decal: HorizontalBoardDecal) throws -> HorizontalSegment {
-        try XCTUnwrap(decal.lines.first { $0.id.hasSuffix("/line/\(name)") }, "line \(name) of \(decal.lines.map(\.id))")
+        try #require(decal.lines.first { $0.id.hasSuffix("/line/\(name)") }, "line \(name) of \(decal.lines.map(\.id))")
     }
 
-    private func assertNear(_ a: HorizontalPoint, _ b: HorizontalPoint, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(a.x, b.x, accuracy: 0.5, file: file, line: line)
-        XCTAssertEqual(a.y, b.y, accuracy: 0.5, file: file, line: line)
+    private func assertNear(_ a: HorizontalPoint, _ b: HorizontalPoint, sourceLocation: SourceLocation = #_sourceLocation) {
+        expectEqual(a.x, b.x, accuracy: 0.5, sourceLocation: sourceLocation)
+        expectEqual(a.y, b.y, accuracy: 0.5, sourceLocation: sourceLocation)
     }
 
     /// Geometry read back from the file matches what the board had.
     private func assertSameGeometry(_ read: HorizontalBoardDecal, _ had: HorizontalBoardDecal,
-                                    file: StaticString = #filePath, line: UInt = #line) {
+                                    sourceLocation: SourceLocation = #_sourceLocation) {
         func lines(_ decal: HorizontalBoardDecal) -> [String] {
             decal.lines.map { "\($0.id) \($0.from.x),\($0.from.y) \($0.to.x),\($0.to.y) \($0.layer ?? 0) \($0.width)" }.sorted()
         }
         func polygons(_ decal: HorizontalBoardDecal) -> [String] {
             decal.polygons.map { "\($0.id) \($0.vertices.map { "\($0.x),\($0.y)" }) \($0.layer ?? 0)" }.sorted()
         }
-        XCTAssertEqual(lines(read), lines(had), file: file, line: line)
-        XCTAssertEqual(polygons(read), polygons(had), file: file, line: line)
+        #expect(lines(read) == lines(had), sourceLocation: sourceLocation)
+        #expect(polygons(read) == polygons(had), sourceLocation: sourceLocation)
     }
 
     private let ref = HorizontalSelectableRef(id: "d1", type: .boardDecal)
@@ -187,74 +193,74 @@ final class BoardDecalInspectorTests: XCTestCase {
 
     // MARK: - What the inspector lists
 
-    func testADecalListsItsPositionAngleFlipAndScale() throws {
+    @Test func testADecalListsItsPositionAngleFlipAndScale() throws {
         try fixture()
         var decal = try placed(at: point(10, 20))
-        decal = try XCTUnwrap(decal.redrawn(angle: quarterTurn, flip: true, scale: 2.5, nInnerLayers: 0, projectPoolURL: projectPoolURL))
+        decal = try #require(decal.redrawn(angle: quarterTurn, flip: true, scale: 2.5, nInnerLayers: 0, projectPoolURL: projectPoolURL))
         let properties = BoardDecalPlacementEdit.properties(of: decal)
-        XCTAssertEqual(properties.map(\.id), ["name", "positionX", "positionY", "angle", "flipped", "scale"])
-        XCTAssertEqual(properties.map(\.label), ["Name", "Position X", "Position Y", "Angle", "Flipped", "Scale"])
-        XCTAssertEqual(properties.map(\.value), [
+        #expect(properties.map(\.id) == ["name", "positionX", "positionY", "angle", "flipped", "scale"])
+        #expect(properties.map(\.label) == ["Name", "Position X", "Position Y", "Angle", "Flipped", "Scale"])
+        #expect(properties.map(\.value) == [
             .readOnly("Test Logo"), .length(10 * mm), .length(20 * mm), .angle(quarterTurn), .bool(true), .scale(2.5),
         ])
-        XCTAssertEqual(properties.map(\.editor), [.readOnly, .length, .length, .angle, .bool, .scale])
+        #expect(properties.map(\.editor) == [.readOnly, .length, .length, .angle, .bool, .scale])
     }
 
     /// A panel's copy of another board's decal is that board's file's.
-    func testAPanelsCopyOfADecalHasItsNameAlone() throws {
+    @Test func testAPanelsCopyOfADecalHasItsNameAlone() throws {
         try fixture()
         var copy = try placed(at: point(10, 20))
         copy.id = "panel-1/d1"
-        XCTAssertEqual(BoardDecalPlacementEdit.properties(of: copy).map(\.id), ["name"])
+        #expect(BoardDecalPlacementEdit.properties(of: copy).map(\.id) == ["name"])
 
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         board.decals = [copy]
         let before = board.decals
-        XCTAssertTrue(BoardDecalPlacementEdit.apply(.scale(2), propertyID: "scale", to: HorizontalSelectableRef(id: copy.id, type: .boardDecal),
+        #expect(BoardDecalPlacementEdit.apply(.scale(2), propertyID: "scale", to: HorizontalSelectableRef(id: copy.id, type: .boardDecal),
                                                     board: &board, poolURL: projectPoolURL))
-        XCTAssertEqual(board.decals, before, "and nothing changes it")
+        #expect(board.decals == before, "and nothing changes it")
     }
 
     // MARK: - Each property, on the board and in the file
 
-    func testPositionMovesTheDecalAndIsWritten() throws {
+    @Test func testPositionMovesTheDecalAndIsWritten() throws {
         var board = try boardWithTheDecalInItsFile()
-        XCTAssertTrue(set("positionX", .length(15 * mm), on: &board))
-        XCTAssertTrue(set("positionY", .length(-5 * mm), on: &board))
-        let decal = try XCTUnwrap(board.decals.first)
-        XCTAssertEqual(decal.position, point(15, -5))
-        XCTAssertEqual(try line("x", of: decal).from, point(15, -5))
-        XCTAssertEqual(try line("x", of: decal).to, point(17, -5), "its geometry with it")
+        #expect(set("positionX", .length(15 * mm), on: &board))
+        #expect(set("positionY", .length(-5 * mm), on: &board))
+        let decal = try #require(board.decals.first)
+        #expect(decal.position == point(15, -5))
+        #expect(try line("x", of: decal).from == point(15, -5))
+        #expect(try line("x", of: decal).to == point(17, -5), "its geometry with it")
 
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        let placement = try XCTUnwrap(try decalEntries()["d1"]?["placement"] as? [String: Any])
-        XCTAssertEqual((placement["shift"] as? [NSNumber])?.map(\.doubleValue), [15 * mm, -5 * mm])
-        assertSameGeometry(try XCTUnwrap(try reloaded().decals.first), decal)
+        let placement = try #require(try decalEntries()["d1"]?["placement"] as? [String: Any])
+        #expect((placement["shift"] as? [NSNumber])?.map(\.doubleValue) == [15 * mm, -5 * mm])
+        assertSameGeometry(try #require(try reloaded().decals.first), decal)
     }
 
-    func testAngleTurnsTheDecalAboutItsOriginAndIsWritten() throws {
+    @Test func testAngleTurnsTheDecalAboutItsOriginAndIsWritten() throws {
         var board = try boardWithTheDecalInItsFile()
         let origin = point(10, 20)
-        XCTAssertTrue(set("angle", .angle(quarterTurn), on: &board))
-        let decal = try XCTUnwrap(board.decals.first)
-        XCTAssertEqual(decal.angle, quarterTurn)
-        XCTAssertEqual(decal.position, origin, "where it was")
-        XCTAssertEqual(try line("x", of: decal).to, origin + point(0, 2), "a quarter turn anticlockwise")
-        XCTAssertEqual(try line("y", of: decal).to, origin + point(-1, 0))
+        #expect(set("angle", .angle(quarterTurn), on: &board))
+        let decal = try #require(board.decals.first)
+        #expect(decal.angle == quarterTurn)
+        #expect(decal.position == origin, "where it was")
+        #expect(try line("x", of: decal).to == origin + point(0, 2), "a quarter turn anticlockwise")
+        #expect(try line("y", of: decal).to == origin + point(-1, 0))
 
         // An angle past a full turn is the angle it comes round to.
-        XCTAssertTrue(set("angle", .angle(65_536 + 8_192), on: &board))
-        XCTAssertEqual(board.decals.first?.angle, 8_192)
-        let eighth = try XCTUnwrap(board.decals.first)
+        #expect(set("angle", .angle(65_536 + 8_192), on: &board))
+        #expect(board.decals.first?.angle == 8_192)
+        let eighth = try #require(board.decals.first)
         assertNear(try line("x", of: eighth).to, origin + point(2.0.squareRoot(), 2.0.squareRoot()))
 
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        let entry = try XCTUnwrap(try decalEntries()["d1"])
-        XCTAssertEqual((entry["placement"] as? [String: Any])?["angle"] as? Int, 8_192)
-        XCTAssertEqual(entry["flip"] as? Bool, false, "the rest as it was")
-        XCTAssertEqual((entry["scale"] as? NSNumber)?.doubleValue, 1)
-        let read = try XCTUnwrap(try reloaded().decals.first)
-        XCTAssertEqual(read.angle, 8_192)
+        let entry = try #require(try decalEntries()["d1"])
+        #expect(((entry["placement"] as? [String: Any])?["angle"] as? Int) == 8_192)
+        #expect((entry["flip"] as? Bool) == false, "the rest as it was")
+        #expect((entry["scale"] as? NSNumber)?.doubleValue == 1)
+        let read = try #require(try reloaded().decals.first)
+        #expect(read.angle == 8_192)
         assertSameGeometry(read, eighth)
     }
 
@@ -262,58 +268,58 @@ final class BoardDecalInspectorTests: XCTestCase {
     /// kept, which Horizon inverts before it draws a flipped decal
     /// (`Canvas::render(const BoardDecal &)`): turned the other way, then
     /// mirrored.
-    func testFlippedPutsTheDecalOnTheOtherSideAndIsWritten() throws {
+    @Test func testFlippedPutsTheDecalOnTheOtherSideAndIsWritten() throws {
         var board = try boardWithTheDecalInItsFile()
         let origin = point(10, 20)
-        XCTAssertTrue(set("angle", .angle(quarterTurn), on: &board))
-        XCTAssertTrue(set("flipped", .bool(true), on: &board))
-        let decal = try XCTUnwrap(board.decals.first)
-        XCTAssertTrue(decal.flip)
-        XCTAssertEqual(decal.angle, quarterTurn, "the angle the file has")
+        #expect(set("angle", .angle(quarterTurn), on: &board))
+        #expect(set("flipped", .bool(true), on: &board))
+        let decal = try #require(board.decals.first)
+        #expect(decal.flip)
+        #expect(decal.angle == quarterTurn, "the angle the file has")
         // The quarter turn is now clockwise, so the line that ran up y runs
         // down it; the mirror then leaves the one along -x where it is.
-        XCTAssertEqual(try line("x", of: decal).to, origin + point(0, -2))
-        XCTAssertEqual(try line("y", of: decal).to, origin + point(-1, 0))
-        XCTAssertEqual(try line("x", of: decal).layer, HorizontalBoardLayers.bottomSilkscreen)
-        XCTAssertEqual(decal.polygons.first?.layer, HorizontalBoardLayers.bottomSilkscreen)
+        #expect(try line("x", of: decal).to == origin + point(0, -2))
+        #expect(try line("y", of: decal).to == origin + point(-1, 0))
+        #expect(try line("x", of: decal).layer == HorizontalBoardLayers.bottomSilkscreen)
+        #expect(decal.polygons.first?.layer == HorizontalBoardLayers.bottomSilkscreen)
 
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        let entry = try XCTUnwrap(try decalEntries()["d1"])
-        XCTAssertEqual(entry["flip"] as? Bool, true)
-        let placement = try XCTUnwrap(entry["placement"] as? [String: Any])
-        XCTAssertEqual(placement["mirror"] as? Bool, true, "the flip is the placement's mirror")
-        XCTAssertEqual(placement["angle"] as? Int, quarterTurn)
-        let read = try XCTUnwrap(try reloaded().decals.first)
-        XCTAssertTrue(read.flip)
+        let entry = try #require(try decalEntries()["d1"])
+        #expect((entry["flip"] as? Bool) == true)
+        let placement = try #require(entry["placement"] as? [String: Any])
+        #expect((placement["mirror"] as? Bool) == true, "the flip is the placement's mirror")
+        #expect((placement["angle"] as? Int) == quarterTurn)
+        let read = try #require(try reloaded().decals.first)
+        #expect(read.flip)
         assertSameGeometry(read, decal)
 
         // And back to the top.
-        XCTAssertTrue(set("flipped", .bool(false), on: &board))
-        XCTAssertEqual(try line("x", of: try XCTUnwrap(board.decals.first)).layer, HorizontalBoardLayers.topSilkscreen)
-        XCTAssertEqual(try line("y", of: try XCTUnwrap(board.decals.first)).to, origin + point(-1, 0))
+        #expect(set("flipped", .bool(false), on: &board))
+        #expect(try line("x", of: try unwrap(board.decals.first)).layer == HorizontalBoardLayers.topSilkscreen)
+        #expect(try line("y", of: try unwrap(board.decals.first)).to == origin + point(-1, 0))
     }
 
-    func testScaleSizesTheDecalAboutItsOriginAndIsWritten() throws {
+    @Test func testScaleSizesTheDecalAboutItsOriginAndIsWritten() throws {
         var board = try boardWithTheDecalInItsFile()
         let origin = point(10, 20)
-        XCTAssertTrue(set("scale", .scale(2.5), on: &board))
-        let decal = try XCTUnwrap(board.decals.first)
-        XCTAssertEqual(decal.scale, 2.5)
-        XCTAssertEqual(decal.position, origin)
-        XCTAssertEqual(try line("x", of: decal).to, origin + point(5, 0), "2 mm at 2.5 times")
-        XCTAssertEqual(try line("x", of: decal).width, 250_000, "its line widths too")
-        XCTAssertEqual(decal.polygons.first?.vertices.first, origin + point(2.5, 2.5))
+        #expect(set("scale", .scale(2.5), on: &board))
+        let decal = try #require(board.decals.first)
+        #expect(decal.scale == 2.5)
+        #expect(decal.position == origin)
+        #expect(try line("x", of: decal).to == origin + point(5, 0), "2 mm at 2.5 times")
+        #expect(try line("x", of: decal).width == 250_000, "its line widths too")
+        #expect(decal.polygons.first?.vertices.first == origin + point(2.5, 2.5))
 
         // No scale at all, or one below nothing, is not a scale.
         for scale in [0, -1, Double.nan, .infinity] {
-            XCTAssertTrue(set("scale", .scale(scale), on: &board))
-            XCTAssertEqual(board.decals.first, decal, "\(scale) leaves it be")
+            #expect(set("scale", .scale(scale), on: &board))
+            #expect(board.decals.first == decal, "\(scale) leaves it be")
         }
 
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        XCTAssertEqual((try decalEntries()["d1"]?["scale"] as? NSNumber)?.doubleValue, 2.5)
-        let read = try XCTUnwrap(try reloaded().decals.first)
-        XCTAssertEqual(read.scale, 2.5)
+        #expect((try decalEntries()["d1"]?["scale"] as? NSNumber)?.doubleValue == 2.5)
+        let read = try #require(try reloaded().decals.first)
+        #expect(read.scale == 2.5)
         assertSameGeometry(read, decal)
     }
 
@@ -321,7 +327,7 @@ final class BoardDecalInspectorTests: XCTestCase {
 
     /// What the board reads as the file has it is left as the file wrote it:
     /// an angle a turn round, and a key the app doesn't know.
-    func testADecalNobodyChangedKeepsItsEntryAsTheFileWroteIt() throws {
+    @Test func testADecalNobodyChangedKeepsItsEntryAsTheFileWroteIt() throws {
         try fixture()
         var json = try boardJSON()
         json["decals"] = [
@@ -334,57 +340,57 @@ final class BoardDecalInspectorTests: XCTestCase {
         ]
         try archive.replaceRegularFileData(relativePath: "board.json", with: try JSONSerialization.data(withJSONObject: json))
         var board = try reloaded()
-        XCTAssertEqual(board.decals.first { $0.id == "d1" }?.angle, quarterTurn, "read as the angle it comes round to")
+        #expect(board.decals.first { $0.id == "d1" }?.angle == quarterTurn, "read as the angle it comes round to")
 
         // The other decal scaled; this one untouched.
-        XCTAssertTrue(BoardDecalPlacementEdit.apply(.scale(3), propertyID: "scale", to: HorizontalSelectableRef(id: "d2", type: .boardDecal),
+        #expect(BoardDecalPlacementEdit.apply(.scale(3), propertyID: "scale", to: HorizontalSelectableRef(id: "d2", type: .boardDecal),
                                                     board: &board, poolURL: projectPoolURL))
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
         let entries = try decalEntries()
-        let untouched = try XCTUnwrap(entries["d1"])
-        XCTAssertEqual((untouched["placement"] as? [String: Any])?["angle"] as? Int, 65_536 + quarterTurn)
-        XCTAssertEqual((untouched["scale"] as? NSNumber)?.doubleValue, 1.5)
-        XCTAssertEqual(untouched["from_a_later_horizon"] as? String, "kept")
-        XCTAssertEqual((entries["d2"]?["scale"] as? NSNumber)?.doubleValue, 3)
+        let untouched = try #require(entries["d1"])
+        #expect(((untouched["placement"] as? [String: Any])?["angle"] as? Int) == 65_536 + quarterTurn)
+        #expect((untouched["scale"] as? NSNumber)?.doubleValue == 1.5)
+        #expect((untouched["from_a_later_horizon"] as? String) == "kept")
+        #expect((entries["d2"]?["scale"] as? NSNumber)?.doubleValue == 3)
     }
 
     /// A decal placed from a pool the project pool lacks, not yet saved: it
     /// is drawn again from the pool it came from, and is still cached from
     /// there with the save.
-    func testADecalNotYetCachedIsDrawnAgainFromThePoolItCameFrom() throws {
+    @Test func testADecalNotYetCachedIsDrawnAgainFromThePoolItCameFrom() throws {
         try fixture(inProjectPool: false)
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         let fresh = try placed(at: point(10, 20))
-        XCTAssertEqual(fresh.cacheSource?.uuid, decalID)
+        #expect(fresh.cacheSource?.uuid == decalID)
         board.decals.append(fresh)
 
-        XCTAssertTrue(set("scale", .scale(2), on: &board))
-        let decal = try XCTUnwrap(board.decals.first)
-        XCTAssertEqual(try line("x", of: decal).to, point(14, 20))
-        XCTAssertEqual(decal.cacheSource?.uuid, decalID, "still to be cached")
+        #expect(set("scale", .scale(2), on: &board))
+        let decal = try #require(board.decals.first)
+        #expect(try line("x", of: decal).to == point(14, 20))
+        #expect(decal.cacheSource?.uuid == decalID, "still to be cached")
 
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        XCTAssertEqual((try decalEntries()["d1"]?["scale"] as? NSNumber)?.doubleValue, 2)
-        XCTAssertNotNil(archive.regularFileData(relativePath: "\(project.poolDirectory ?? "pool")/decals/cache/\(decalID).json"))
+        #expect((try decalEntries()["d1"]?["scale"] as? NSNumber)?.doubleValue == 2)
+        #expect(archive.regularFileData(relativePath: "\(project.poolDirectory ?? "pool")/decals/cache/\(decalID).json") != nil)
     }
 
     /// With its pool item gone, the decal can't be drawn again: it is left
     /// as it was and the canvas is told so. It still moves.
-    func testADecalWhosePoolItemCantBeReadStaysAsItIsButMoves() throws {
+    @Test func testADecalWhosePoolItemCantBeReadStaysAsItIsButMoves() throws {
         try fixture(inProjectPool: false)
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         board.decals.append(try placed(at: point(10, 20)))
-        try FileManager.default.removeItem(at: try XCTUnwrap(basePoolDecalURL))
+        try FileManager.default.removeItem(at: try #require(basePoolDecalURL))
         let before = board.decals
 
-        XCTAssertFalse(set("scale", .scale(2), on: &board))
-        XCTAssertFalse(set("angle", .angle(quarterTurn), on: &board))
-        XCTAssertFalse(set("flipped", .bool(true), on: &board))
-        XCTAssertEqual(board.decals, before)
-        XCTAssertTrue(set("flipped", .bool(false), on: &board), "the side it has already asks nothing of the pool")
+        #expect(!set("scale", .scale(2), on: &board))
+        #expect(!set("angle", .angle(quarterTurn), on: &board))
+        #expect(!set("flipped", .bool(true), on: &board))
+        #expect(board.decals == before)
+        #expect(set("flipped", .bool(false), on: &board), "the side it has already asks nothing of the pool")
 
-        XCTAssertTrue(set("positionX", .length(12 * mm), on: &board))
-        XCTAssertEqual(board.decals.first?.position, point(12, 20))
+        #expect(set("positionX", .length(12 * mm), on: &board))
+        #expect(board.decals.first?.position == point(12, 20))
     }
 
     // MARK: - Through the sidebar
@@ -396,7 +402,7 @@ final class BoardDecalInspectorTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> NSWindow {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -407,10 +413,10 @@ final class BoardDecalInspectorTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         // Every edit in one undo group, as an event would open one.
         state.undo.beginUndoGrouping()
-        addTeardownBlock { @MainActor in state.undo.endUndoGrouping() }
+        teardown.add { state.undo.endUndoGrouping() }
         return window
     }
 
@@ -424,11 +430,11 @@ final class BoardDecalInspectorTests: XCTestCase {
         state.change = HorizontalSelectionPropertyChangeCommand(change: HorizontalSelectionPropertyChange(
             ref: item.ref, type: .boardDecal, propertyID: propertyID, value: value, applyToAll: applyToAll))
         let committed = await settle { state.committed.count > commits }
-        XCTAssertTrue(committed, "\(propertyID) is an edit")
-        return try XCTUnwrap(state.committed.last)
+        #expect(committed, "\(propertyID) is an edit")
+        return try #require(state.committed.last)
     }
 
-    func testTheSidebarsFieldsChangeTheSelectedDecalAndUndoPutsItBack() async throws {
+    @Test(.requiresMetal) func testTheSidebarsFieldsChangeTheSelectedDecalAndUndoPutsItBack() async throws {
         let state = State(try boardWithTheDecalInItsFile(), poolURL: projectPoolURL)
         let window = try await mount(state)
         defer { window.close() }
@@ -436,27 +442,27 @@ final class BoardDecalInspectorTests: XCTestCase {
 
         state.actions?.dispatch(.selectAll)
         let listed = await settle { self.decalItem(state) != nil }
-        XCTAssertTrue(listed, "selected \(state.details.groups.map(\.type))")
-        let item = try XCTUnwrap(decalItem(state))
-        XCTAssertEqual(item.properties.map(\.id), ["name", "positionX", "positionY", "angle", "flipped", "scale"])
-        XCTAssertEqual(item.properties.first { $0.id == "scale" }?.value, .scale(1))
+        #expect(listed, "selected \(state.details.groups.map(\.type))")
+        let item = try #require(decalItem(state))
+        #expect(item.properties.map(\.id) == ["name", "positionX", "positionY", "angle", "flipped", "scale"])
+        #expect(item.properties.first { $0.id == "scale" }?.value == .scale(1))
 
         var board = try await send(state, item, "scale", .scale(2))
-        XCTAssertEqual(try line("x", of: try XCTUnwrap(board.decals.first)).to, origin + point(4, 0))
+        #expect(try line("x", of: try unwrap(board.decals.first)).to == origin + point(4, 0))
         let shown = await settle { self.decalItem(state)?.properties.first { $0.id == "scale" }?.value == .scale(2) }
-        XCTAssertTrue(shown, "the field shows the scale it has now")
+        #expect(shown, "the field shows the scale it has now")
 
         board = try await send(state, item, "angle", .angle(quarterTurn))
-        XCTAssertEqual(try line("x", of: try XCTUnwrap(board.decals.first)).to, origin + point(0, 4))
+        #expect(try line("x", of: try unwrap(board.decals.first)).to == origin + point(0, 4))
         board = try await send(state, item, "flipped", .bool(true))
-        XCTAssertEqual(try line("x", of: try XCTUnwrap(board.decals.first)).layer, HorizontalBoardLayers.bottomSilkscreen)
+        #expect(try line("x", of: try unwrap(board.decals.first)).layer == HorizontalBoardLayers.bottomSilkscreen)
         board = try await send(state, item, "positionX", .length(30 * mm))
-        let decal = try XCTUnwrap(board.decals.first)
-        XCTAssertEqual(decal.position, point(30, 20))
-        XCTAssertEqual(try line("x", of: decal).to, point(30, 16), "flipped, its quarter turn is clockwise")
+        let decal = try #require(board.decals.first)
+        #expect(decal.position == point(30, 20))
+        #expect(try line("x", of: decal).to == point(30, 16), "flipped, its quarter turn is clockwise")
 
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        assertSameGeometry(try XCTUnwrap(try reloaded().decals.first), decal)
+        assertSameGeometry(try #require(try reloaded().decals.first), decal)
 
         // One undo group here, so one undo takes all four back.
         state.undo.endUndoGrouping()
@@ -464,17 +470,17 @@ final class BoardDecalInspectorTests: XCTestCase {
         state.undo.undo()
         state.undo.beginUndoGrouping()
         let undone = await settle { state.committed.count > commits }
-        XCTAssertTrue(undone)
-        let back = try XCTUnwrap(state.committed.last?.decals.first)
-        XCTAssertEqual(back.scale, 1)
-        XCTAssertEqual(back.position, origin)
-        XCTAssertEqual(try line("x", of: back).to, origin + point(2, 0))
+        #expect(undone)
+        let back = try #require(state.committed.last?.decals.first)
+        #expect(back.scale == 1)
+        #expect(back.position == origin)
+        #expect(try line("x", of: back).to == origin + point(2, 0))
     }
 
     /// The row's All: every selected decal takes the value.
-    func testAllSetsEverySelectedDecal() async throws {
+    @Test(.requiresMetal) func testAllSetsEverySelectedDecal() async throws {
         try fixture()
-        var source = try XCTUnwrap(project.board)
+        var source = try #require(project.board)
         source.decals += [try placed(id: "d1", at: point(10, 20)), try placed(id: "d2", at: point(30, 20))]
         let state = State(source, poolURL: projectPoolURL)
         let window = try await mount(state)
@@ -482,10 +488,10 @@ final class BoardDecalInspectorTests: XCTestCase {
 
         state.actions?.dispatch(.selectAll)
         let listed = await settle { state.details.groups.first { $0.type == .boardDecal }?.items.count == 2 }
-        XCTAssertTrue(listed)
-        let board = try await send(state, try XCTUnwrap(decalItem(state)), "scale", .scale(0.5), applyToAll: true)
-        XCTAssertEqual(board.decals.map(\.scale), [0.5, 0.5])
-        XCTAssertEqual(try line("x", of: try XCTUnwrap(board.decals.first { $0.id == "d2" })).to, point(31, 20))
+        #expect(listed)
+        let board = try await send(state, try #require(decalItem(state)), "scale", .scale(0.5), applyToAll: true)
+        #expect(board.decals.map(\.scale) == [0.5, 0.5])
+        #expect(try line("x", of: try unwrap(board.decals.first { $0.id == "d2" })).to == point(31, 20))
     }
 }
 #endif

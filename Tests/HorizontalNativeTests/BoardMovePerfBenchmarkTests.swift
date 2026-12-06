@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Decisive performance benchmark for the "select whole board + arrow nudge =
@@ -8,7 +9,7 @@ import XCTest
 ///
 /// TEMP FILE: this is a benchmark, not a correctness test. Safe to delete after
 /// the numbers are captured.
-final class BoardMovePerfBenchmarkTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardMovePerfBenchmarkTests {
     private func ms(_ block: () -> Void) -> Double {
         let start = CFAbsoluteTimeGetCurrent()
         block()
@@ -18,7 +19,7 @@ final class BoardMovePerfBenchmarkTests: XCTestCase {
     private func loadBoard() throws -> HorizontalBoard {
         let base = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HORIZONTAL_REAL_BOARD_FOLDER"] ?? "/nonexistent")
         guard FileManager.default.fileExists(atPath: base.appendingPathComponent("board.json").path) else {
-            throw XCTSkip("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
+            try Test.cancel("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
         }
         var diagnostics = [HorizontalDiagnostic]()
         return try HorizontalBoard.load(
@@ -100,7 +101,7 @@ final class BoardMovePerfBenchmarkTests: XCTestCase {
         return refs
     }
 
-    func testWholeBoardMovePlanBenchmark() throws {
+    @Test(.requiresRealBoard) func testWholeBoardMovePlanBenchmark() throws {
         let board = try loadBoard()
 
         print("=========== BOARD COUNTS ===========")
@@ -238,6 +239,6 @@ final class BoardMovePerfBenchmarkTests: XCTestCase {
         print("but that requires the View's GPU metadata and is not reachable from this test.")
         print(String(format: "=> First-press plan cost at whole-board scale: ~%.1f ms", tFull))
 
-        XCTAssertFalse(allRefs.isEmpty)
+        #expect(!allRefs.isEmpty)
     }
 }

@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The Gerber set's drill files sort holes by the copper they run through, as
@@ -7,7 +8,7 @@ import XCTest
 /// Each file says which in KiCad's Excellon comments, `; #@! TF.FileFunction`,
 /// its copper numbered as the Gerbers number it. Every hole went in the one
 /// file, the blind and buried vias drilled through the whole board.
-final class HorizontalDrillFileSpanTests: XCTestCase {
+@Suite struct HorizontalDrillFileSpanTests {
     private typealias Fixture = HorizontalGerberExportFixture
 
     private func point(_ x: Double, _ y: Double) -> HorizontalPoint {
@@ -66,19 +67,19 @@ final class HorizontalDrillFileSpanTests: XCTestCase {
         lines(file).contains(String(format: "X%.4fY%.4f", position.x / 1_000_000, position.y / 1_000_000))
     }
 
-    func testBlindAndBuriedViasGoInFilesOfTheirOwn() throws {
+    @Test func testBlindAndBuriedViasGoInFilesOfTheirOwn() throws {
         let vias = vias
         let files = try drillFiles(Fixture.board(vias: vias, holes: holes), mode: .merged)
 
-        XCTAssertEqual(Set(files.keys), [
+        #expect(Set(files.keys) == [
             "fixture Drills.drl",
             "fixture Top-Inner 1 Drills.drl",
             "fixture Inner 1-Inner 2 Drills.drl",
             "fixture Inner 2-Bottom Drills.drl",
         ])
-        let through = try XCTUnwrap(files["fixture Drills.drl"])
+        let through = try #require(files["fixture Drills.drl"])
         for position in [point(1, 1), point(5, 1), point(6, 1)] {
-            XCTAssertTrue(drills(through, at: position), "the through file drills \(position)")
+            #expect(drills(through, at: position), "the through file drills \(position)")
         }
         let spans = [
             ("fixture Top-Inner 1 Drills.drl", vias[1], "Plated,1,2,Blind"),
@@ -86,35 +87,35 @@ final class HorizontalDrillFileSpanTests: XCTestCase {
             ("fixture Inner 2-Bottom Drills.drl", vias[3], "Plated,3,4,Blind"),
         ]
         for (name, via, function) in spans {
-            let file = try XCTUnwrap(files[name])
-            XCTAssertFalse(drills(through, at: via.position), "\(via.id) drilled through the board")
-            XCTAssertTrue(drills(file, at: via.position), name)
-            XCTAssertEqual(lines(file).filter { $0.hasPrefix("X") }.count, 1, "\(name) holds only \(via.id)")
-            XCTAssertEqual(fileFunction(file), function, name)
+            let file = try #require(files[name])
+            #expect(!drills(through, at: via.position), "\(via.id) drilled through the board")
+            #expect(drills(file, at: via.position), Comment(rawValue: name))
+            #expect(lines(file).filter { $0.hasPrefix("X") }.count == 1, "\(name) holds only \(via.id)")
+            #expect(fileFunction(file) == function, Comment(rawValue: name))
         }
     }
 
     /// A merged file holding plated and unplated holes has no function the
     /// spec gives; split, each file has its own. One holding plated holes
     /// alone is plated through.
-    func testThroughFilesStateTheirPlating() throws {
+    @Test func testThroughFilesStateTheirPlating() throws {
         let merged = try drillFiles(Fixture.board(vias: [vias[0]], holes: holes), mode: .merged)
-        XCTAssertNil(fileFunction(try XCTUnwrap(merged["fixture Drills.drl"])))
+        #expect(fileFunction(try unwrap(merged["fixture Drills.drl"])) == nil)
 
         let individual = try drillFiles(Fixture.board(vias: [vias[0]], holes: holes), mode: .individual)
-        XCTAssertEqual(fileFunction(try XCTUnwrap(individual["fixture Drills.drl"])), "Plated,1,4,PTH")
-        XCTAssertEqual(fileFunction(try XCTUnwrap(individual["fixture NPTH Drills.drl"])), "NonPlated,1,4,NPTH")
+        #expect(fileFunction(try unwrap(individual["fixture Drills.drl"])) == "Plated,1,4,PTH")
+        #expect(fileFunction(try unwrap(individual["fixture NPTH Drills.drl"])) == "NonPlated,1,4,NPTH")
 
         let platedOnly = try drillFiles(Fixture.board(vias: [vias[0]], holes: [holes[0]]), mode: .merged)
-        XCTAssertEqual(fileFunction(try XCTUnwrap(platedOnly["fixture Drills.drl"])), "Plated,1,4,PTH")
+        #expect(fileFunction(try unwrap(platedOnly["fixture Drills.drl"])) == "Plated,1,4,PTH")
     }
 
     /// Plated and unplated holes go apart unless asked otherwise, so each
     /// file states its function, as the spec asks; Horizon merges them.
-    func testTheDefaultSplitsPlating() throws {
+    @Test func testTheDefaultSplitsPlating() throws {
         let project = Fixture.project(board: Fixture.board(holes: holes))
         var settings = HorizontalExportSettings(project: project).gerber
-        XCTAssertEqual(settings.drillMode, .individual)
+        #expect(settings.drillMode == .individual)
         settings.prefix = "fixture"
         settings.zipOutput = false
         let directory = FileManager.default.temporaryDirectory
@@ -122,24 +123,24 @@ final class HorizontalDrillFileSpanTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let written = try HorizontalExportBackend.exportGerber(project: project, settings: settings, to: directory)
         let functions = try written.filter { $0.pathExtension == "drl" }.map { try fileFunction(String(contentsOf: $0, encoding: .utf8)) }
-        XCTAssertEqual(Set(functions), ["Plated,1,4,PTH", "NonPlated,1,4,NPTH"])
+        #expect(Set(functions) == ["Plated,1,4,PTH", "NonPlated,1,4,NPTH"])
     }
 
     /// A two-layer board's through holes run from L1 to L2.
-    func testATwoLayerBoardDrillsFromL1ToL2() throws {
+    @Test func testATwoLayerBoardDrillsFromL1ToL2() throws {
         var board = Fixture.board(holes: [holes[0]])
         board.stackupLayers.removeAll { $0.layer != Fixture.top && $0.layer != Fixture.bottom }
         let files = try drillFiles(board, mode: .individual)
-        XCTAssertEqual(fileFunction(try XCTUnwrap(files["fixture Drills.drl"])), "Plated,1,2,PTH")
+        #expect(fileFunction(try unwrap(files["fixture Drills.drl"])) == "Plated,1,2,PTH")
     }
 
     /// The attributes are comments in the header, after M48 and before the
     /// units; drill files are always positive.
-    func testTheAttributesLeadTheHeader() throws {
-        let file = try XCTUnwrap(try drillFiles(Fixture.board(holes: [holes[0]]), mode: .merged)["fixture Drills.drl"])
+    @Test func testTheAttributesLeadTheHeader() throws {
+        let file = try #require(try drillFiles(Fixture.board(holes: [holes[0]]), mode: .merged)["fixture Drills.drl"])
         // A test isn't the app, which alone has a version to name.
         let header = lines(file).filter { !$0.hasPrefix("; #@! TF.GenerationSoftware,") }
-        XCTAssertEqual(Array(header.prefix(5)), [
+        #expect(Array(header.prefix(5)) == [
             "M48",
             "; #@! TF.SameCoordinates",
             "; #@! TF.FileFunction,Plated,1,4,PTH",
@@ -152,10 +153,10 @@ final class HorizontalDrillFileSpanTests: XCTestCase {
     /// first, each with Horizon's name for its file in the PTH file's style.
     /// A suffix someone changed is kept while its span is on the board, and a
     /// span the board no longer has goes.
-    func testTheSettingsNameEachSpansFile() {
+    @Test func testTheSettingsNameEachSpansFile() {
         let board = Fixture.board(vias: vias)
         var settings = HorizontalExportSettings(project: Fixture.project(board: board))
-        XCTAssertEqual(settings.gerber.spanDrills, [
+        #expect(settings.gerber.spanDrills == [
             HorizontalGerberSpanDrillFile(span: HorizontalViaSpan(start: Fixture.top, end: Fixture.inner1), suffix: " Top-Inner 1 Drills.drl"),
             HorizontalGerberSpanDrillFile(span: HorizontalViaSpan(start: Fixture.inner1, end: Fixture.inner2), suffix: " Inner 1-Inner 2 Drills.drl"),
             HorizontalGerberSpanDrillFile(span: HorizontalViaSpan(start: Fixture.inner2, end: Fixture.bottom), suffix: " Inner 2-Bottom Drills.drl"),
@@ -163,7 +164,7 @@ final class HorizontalDrillFileSpanTests: XCTestCase {
 
         settings.gerber.spanDrills[0].suffix = "-blind.txt"
         settings.refreshBoardLayers(from: Fixture.board(vias: [vias[0], vias[1]]))
-        XCTAssertEqual(settings.gerber.spanDrills, [
+        #expect(settings.gerber.spanDrills == [
             HorizontalGerberSpanDrillFile(span: HorizontalViaSpan(start: Fixture.top, end: Fixture.inner1), suffix: "-blind.txt"),
         ])
     }

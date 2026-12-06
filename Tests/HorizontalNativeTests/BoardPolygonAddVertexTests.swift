@@ -1,14 +1,20 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Add Vertex (K) on a board polygon's edge, as Horizon's: each click puts a
 /// vertex where it is and the next follows the cursor, and Return, Esc or a
 /// double-click ends it, keeping what was placed, as one undo step.
 @MainActor
-final class BoardPolygonAddVertexTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardPolygonAddVertexTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -78,7 +84,7 @@ final class BoardPolygonAddVertexTests: XCTestCase {
 
     /// The hexagon's edge 2, v2–v3, selected and K pressed on it.
     private func addingVertices() async throws -> Mounted {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let state = State(board())
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -88,11 +94,11 @@ final class BoardPolygonAddVertexTests: XCTestCase {
         hosted.frame = window.contentLayoutRect
         window.contentView = hosted
         window.orderFront(nil)
-        addTeardownBlock { @MainActor in window.close() }
+        teardown.add { window.close() }
         let up = await settle { state.actions?.visibleWorldBounds?() != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(up)
-        let monitor = try XCTUnwrap(monitor(in: hosted))
-        let visible = try XCTUnwrap(state.actions?.visibleWorldBounds?())
+        #expect(up)
+        let monitor = try #require(monitor(in: hosted))
+        let visible = try #require(state.actions?.visibleWorldBounds?())
         let size = monitor.bounds.size
         let handle = monitor.makeEventHandler()
         let at: (HorizontalPoint) -> CGPoint = { world in
@@ -108,7 +114,7 @@ final class BoardPolygonAddVertexTests: XCTestCase {
             },
             move: { world in
                 let point = at(world)
-                let event = try XCTUnwrap(NSEvent.mouseEvent(
+                let event = try #require(NSEvent.mouseEvent(
                     with: .mouseMoved, location: monitor.convert(NSPoint(x: point.x, y: size.height - point.y), to: nil),
                     modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
                     eventNumber: 0, clickCount: 0, pressure: 0
@@ -116,10 +122,10 @@ final class BoardPolygonAddVertexTests: XCTestCase {
                 _ = handle(event)
             },
             key: { code, characters in
-                let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                     timestamp: 0, windowNumber: window.windowNumber, context: nil,
                     characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-                XCTAssertNil(handle(event), "the canvas takes \(characters)")
+                #expect(handle(event) == nil, "the canvas takes \(characters)")
             }
         )
         let corners = hexagon()
@@ -127,10 +133,10 @@ final class BoardPolygonAddVertexTests: XCTestCase {
         let picked = await settle {
             state.details.groups.filter { $0.type == .polygonEdge }.flatMap(\.items).map(\.ref.vertex) == [2]
         }
-        XCTAssertTrue(picked, "edge 2 selected")
+        #expect(picked, "edge 2 selected")
         try mounted.key(40, "k")
         let adding = await settle { state.actions?.canCancelInteraction == true }
-        XCTAssertTrue(adding, "K starts Add Vertex")
+        #expect(adding, "K starts Add Vertex")
         return mounted
     }
 
@@ -139,15 +145,15 @@ final class BoardPolygonAddVertexTests: XCTestCase {
     }
 
     private func assertNear(_ point: HorizontalPoint?, _ expected: HorizontalPoint, _ message: String,
-                            file: StaticString = #filePath, line: UInt = #line) {
+                            sourceLocation: SourceLocation = #_sourceLocation) {
         guard let point else {
-            return XCTFail("no vertex: \(message)", file: file, line: line)
+            Issue.record("no vertex: \(message)", sourceLocation: sourceLocation); return
         }
-        XCTAssertEqual(point.x, expected.x, accuracy: 0.6 * mm, message, file: file, line: line)
-        XCTAssertEqual(point.y, expected.y, accuracy: 0.6 * mm, message, file: file, line: line)
+        expectEqual(point.x, expected.x, accuracy: 0.6 * mm, Comment(rawValue: message), sourceLocation: sourceLocation)
+        expectEqual(point.y, expected.y, accuracy: 0.6 * mm, Comment(rawValue: message), sourceLocation: sourceLocation)
     }
 
-    func testClicksAddVerticesIntoTheEdgeAndReturnKeepsThem() async throws {
+    @Test(.requiresMetal) func testClicksAddVerticesIntoTheEdgeAndReturnKeepsThem() async throws {
         let canvas = try await addingVertices()
         let corners = hexagon()
         let first = HorizontalPoint(x: 6 * mm, y: 25 * mm)
@@ -156,58 +162,58 @@ final class BoardPolygonAddVertexTests: XCTestCase {
         canvas.click(first, 1)
         try canvas.move(HorizontalPoint(x: 4 * mm, y: 22 * mm))
         canvas.click(second, 1)
-        XCTAssertTrue(canvas.state.committed.isEmpty, "nothing is edited until the tool ends")
+        #expect(canvas.state.committed.isEmpty, "nothing is edited until the tool ends")
         try canvas.key(36, "\r")
 
         let ended = await settle { !canvas.state.committed.isEmpty }
-        XCTAssertTrue(ended, "Return ends it")
+        #expect(ended, "Return ends it")
         let placed = vertices(canvas.state.committed.last)
-        XCTAssertEqual(placed.count, 8, "two vertices into the edge, none at the cursor")
+        #expect(placed.count == 8, "two vertices into the edge, none at the cursor")
         assertNear(placed[safe: 2], corners[2], "v2 as it was")
         assertNear(placed[safe: 3], first, "the first click's vertex after v2")
         assertNear(placed[safe: 4], second, "and the second's after it")
         assertNear(placed[safe: 5], corners[3], "then v3")
-        XCTAssertEqual(canvas.state.committed.count, 1, "one edit")
-        XCTAssertEqual(canvas.state.undo.undoActionName, "Add Vertices")
+        #expect(canvas.state.committed.count == 1, "one edit")
+        #expect(canvas.state.undo.undoActionName == "Add Vertices")
         let selected = await settle {
             canvas.state.details.groups.filter { $0.type == .polygonVertex }.flatMap(\.items).map(\.ref.vertex) == [4]
         }
-        XCTAssertTrue(selected, "the last vertex added is selected")
-        XCTAssertEqual(canvas.state.actions?.canCancelInteraction, false, "and the tool is done")
+        #expect(selected, "the last vertex added is selected")
+        #expect(canvas.state.actions?.canCancelInteraction == false, "and the tool is done")
     }
 
-    func testADoubleClickPlacesItsVertexAndEnds() async throws {
+    @Test(.requiresMetal) func testADoubleClickPlacesItsVertexAndEnds() async throws {
         let canvas = try await addingVertices()
         let point = HorizontalPoint(x: 6 * mm, y: 25 * mm)
         try canvas.move(point)
         canvas.click(point, 1)
         canvas.click(point, 2)
         let ended = await settle { !canvas.state.committed.isEmpty }
-        XCTAssertTrue(ended, "the double-click ends it")
+        #expect(ended, "the double-click ends it")
         let placed = vertices(canvas.state.committed.last)
-        XCTAssertEqual(placed.count, 7, "one vertex: the second click adds none")
+        #expect(placed.count == 7, "one vertex: the second click adds none")
         assertNear(placed[safe: 3], point, "where it was clicked")
-        XCTAssertEqual(canvas.state.undo.undoActionName, "Add Vertex")
+        #expect(canvas.state.undo.undoActionName == "Add Vertex")
     }
 
-    func testEscapeEndsItKeepingWhatWasPlacedAndNothingWhenNothingWas() async throws {
+    @Test(.requiresMetal) func testEscapeEndsItKeepingWhatWasPlacedAndNothingWhenNothingWas() async throws {
         let canvas = try await addingVertices()
         try canvas.move(HorizontalPoint(x: 6 * mm, y: 25 * mm))
         try canvas.key(53, "\u{1b}")
         let done = await settle { canvas.state.actions?.canCancelInteraction == false }
-        XCTAssertTrue(done, "Esc ends the tool")
-        XCTAssertTrue(canvas.state.committed.isEmpty, "with no click, the polygon is as it was")
+        #expect(done, "Esc ends the tool")
+        #expect(canvas.state.committed.isEmpty, "with no click, the polygon is as it was")
 
         try canvas.key(40, "k")
         let again = await settle { canvas.state.actions?.canCancelInteraction == true }
-        XCTAssertTrue(again, "K again, the edge still selected")
+        #expect(again, "K again, the edge still selected")
         let point = HorizontalPoint(x: 6 * mm, y: 25 * mm)
         try canvas.move(point)
         canvas.click(point, 1)
         try canvas.key(53, "\u{1b}")
         let ended = await settle { !canvas.state.committed.isEmpty }
-        XCTAssertTrue(ended, "Esc keeps the vertex placed, as Return does")
-        XCTAssertEqual(vertices(canvas.state.committed.last).count, 7)
+        #expect(ended, "Esc keeps the vertex placed, as Return does")
+        #expect(vertices(canvas.state.committed.last).count == 7)
     }
 }
 

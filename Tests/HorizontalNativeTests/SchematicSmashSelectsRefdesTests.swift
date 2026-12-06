@@ -2,13 +2,13 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// H on a symbol smashed already selects its smashed refdes, as on the
 /// board, where it did nothing, the symbol having nothing left to smash.
 @MainActor
-final class SchematicSmashSelectsRefdesTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct SchematicSmashSelectsRefdesTests {
     @MainActor private final class State {
         let sheet: HorizontalSchematicSheet
         var actions: HorizontalCanvasCommandActions?
@@ -44,7 +44,7 @@ final class SchematicSmashSelectsRefdesTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("smash-refdes-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
         defer { try? FileManager.default.removeItem(at: root) }
-        var sheet = try XCTUnwrap(HorizontalProject.load(from: root).schematic?.sheets.first)
+        var sheet = try #require(HorizontalProject.load(from: root).schematic?.sheets.first)
         sheet.symbols = [HorizontalPlacement(id: "s1", position: .zero, angle: 0, mirrored: false, label: "R1",
                                              componentID: "c1", smashed: true, smashedTextIDs: ["t-rd", "t-val"])]
         if unsmashed {
@@ -82,41 +82,41 @@ final class SchematicSmashSelectsRefdesTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         state.actions?.dispatch(.selectAll)
         let all = await settle { Set(state.details.groups.map(\.type)) == [.schematicSymbol, .text] }
-        XCTAssertTrue(all, "\(state.details.groups.map(\.type))")
+        #expect(all, "\(state.details.groups.map(\.type))")
 
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
-        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
             characters: "h", charactersIgnoringModifiers: "h", isARepeat: false, keyCode: 4))
-        XCTAssertNil(handle(event), "the canvas takes H")
+        #expect(handle(event) == nil, "the canvas takes H")
         return window
     }
 
-    func testHOnASmashedSymbolSelectsItsRefdes() async throws {
+    @Test func testHOnASmashedSymbolSelectsItsRefdes() async throws {
         let state = State(try sheet(unsmashed: false))
         let window = try await pressHOnEverything(state)
         defer { window.close() }
 
         let refdes = await settle { self.selected(state) == ["t-rd"] }
-        XCTAssertTrue(refdes, "the refdes alone, not the symbol or its value: \(selected(state))")
-        XCTAssertEqual(state.edits.count, 0, "nothing changed")
+        #expect(refdes, "the refdes alone, not the symbol or its value: \(selected(state))")
+        #expect(state.edits.count == 0, "nothing changed")
     }
 
     /// Beside a symbol not smashed yet, H smashes that one alone, as before.
-    func testHSmashesOnlyTheSymbolsNotSmashedYet() async throws {
+    @Test func testHSmashesOnlyTheSymbolsNotSmashedYet() async throws {
         let state = State(try sheet(unsmashed: true))
         let window = try await pressHOnEverything(state)
         defer { window.close() }
 
         let edited = await settle { state.edits.count == 1 }
-        XCTAssertTrue(edited)
-        let operations = try XCTUnwrap(state.edits.first)
-        XCTAssertEqual(operations.map { $0.string("op") }, ["smash"])
-        XCTAssertEqual(operations.map { $0.string("symbol_instance") }, ["s2"])
+        #expect(edited)
+        let operations = try #require(state.edits.first)
+        #expect(operations.map { $0.string("op") } == ["smash"])
+        #expect(operations.map { $0.string("symbol_instance") } == ["s2"])
     }
 }
 #endif

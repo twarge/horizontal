@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A request to place a part is taken by one canvas, once. Each schematic
@@ -11,7 +11,13 @@ import XCTest
 /// canvas. The window used to keep the request after its part was placed, so
 /// the next block's sheet shown started the placement over again.
 @MainActor
-final class SchematicPlacementRequestTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class SchematicPlacementRequestTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class Host: ObservableObject {
         @Published var request: HorizontalPartPlacementRequest?
         /// Off, then on again, as when another schematic file is shown: the
@@ -59,7 +65,7 @@ final class SchematicPlacementRequestTests: XCTestCase {
     private func projectWithAPart() throws -> HorizontalProject {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("placement-request-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let pool = root.appendingPathComponent("pool")
         var unit = HorizontalPoolItemFactory.newUnit()
         let pin = HorizontalPoolItemFactory.newUUID()
@@ -78,16 +84,15 @@ final class SchematicPlacementRequestTests: XCTestCase {
         return try HorizontalProject.load(from: root)
     }
 
-    func testAPartPlacedIsNotPlacedAgainByTheNextCanvasMade() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for the canvas") }
+    @Test(.requiresMetal) func testAPartPlacedIsNotPlacedAgainByTheNextCanvasMade() async throws {
         _ = NSApplication.shared
         let project = try projectWithAPart()
-        let part = try XCTUnwrap(project.poolParts.first)
-        let sheet = try XCTUnwrap(project.schematic?.sheets.first)
-        let poolURL = project.baseURL.appendingPathComponent(try XCTUnwrap(project.poolDirectory))
+        let part = try #require(project.poolParts.first)
+        let sheet = try #require(project.schematic?.sheets.first)
+        let poolURL = project.baseURL.appendingPathComponent(try #require(project.poolDirectory))
 
         let host = Host()
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "placement-request-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults(suiteName: "placement-request-\(UUID().uuidString)"))
         let hosted = NSHostingView(rootView: Canvas(host: host, sheet: sheet, poolURL: poolURL)
             .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
@@ -97,46 +102,45 @@ final class SchematicPlacementRequestTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { host.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         // Place from the Parts pane: the part follows the cursor, and the
         // request is the canvas's now, no longer the window's.
         let request = HorizontalPartPlacementRequest(part: part)
         host.request = request
         let placing = await settle { host.actions?.canCommitInteraction == true }
-        XCTAssertTrue(placing, "the part follows the cursor")
-        XCTAssertEqual(host.taken, [request.id])
-        XCTAssertNil(host.request, "the canvas took the request, and the window dropped it")
+        #expect(placing, "the part follows the cursor")
+        #expect(host.taken == [request.id])
+        #expect(host.request == nil, "the canvas took the request, and the window dropped it")
 
         host.actions?.dispatch(.commitInteraction)
         let placed = await settle { host.actions?.canCommitInteraction == false && host.placed.count == 1 }
-        XCTAssertTrue(placed, "a click puts it down")
-        XCTAssertEqual(host.placed.last?.symbols.count, sheet.symbols.count + 1)
+        #expect(placed, "a click puts it down")
+        #expect(host.placed.last?.symbols.count == sheet.symbols.count + 1)
 
         // Another block's sheet: its schematic's canvas is made afresh.
         host.showsCanvas = false
         let gone = await settle { host.actions == nil }
-        XCTAssertTrue(gone)
+        #expect(gone)
         host.showsCanvas = true
         let back = await settle { host.actions != nil }
-        XCTAssertTrue(back)
+        #expect(back)
         try await Task.sleep(for: .milliseconds(400))
-        XCTAssertEqual(host.actions?.canCommitInteraction, false, "nothing starts over on the sheet turned to")
-        XCTAssertEqual(host.taken, [request.id], "the request was taken once")
-        XCTAssertEqual(host.placed.count, 1)
+        #expect(host.actions?.canCommitInteraction == false, "nothing starts over on the sheet turned to")
+        #expect(host.taken == [request.id], "the request was taken once")
+        #expect(host.placed.count == 1)
     }
 
     /// A request the canvas can't start, a locked document's, is taken all the
     /// same: left set, it would start whenever a canvas next came up.
-    func testARequestThatCannotStartIsStillTaken() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for the canvas") }
+    @Test(.requiresMetal) func testARequestThatCannotStartIsStillTaken() async throws {
         _ = NSApplication.shared
         let project = try projectWithAPart()
-        let part = try XCTUnwrap(project.poolParts.first)
-        let sheet = try XCTUnwrap(project.schematic?.sheets.first)
+        let part = try #require(project.poolParts.first)
+        let sheet = try #require(project.schematic?.sheets.first)
 
         let host = Host()
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "placement-request-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults(suiteName: "placement-request-\(UUID().uuidString)"))
         // No pool to draw the part's symbol from: the placement can't start.
         let hosted = NSHostingView(rootView: Canvas(host: host, sheet: sheet,
                                                     poolURL: project.baseURL.appendingPathComponent("no-such-pool"))
@@ -148,14 +152,14 @@ final class SchematicPlacementRequestTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { host.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         let request = HorizontalPartPlacementRequest(part: part)
         host.request = request
         let taken = await settle { host.request == nil }
-        XCTAssertTrue(taken, "the window is told, and drops it")
-        XCTAssertEqual(host.taken, [request.id])
-        XCTAssertEqual(host.actions?.canCommitInteraction, false, "though nothing follows the cursor")
+        #expect(taken, "the window is told, and drops it")
+        #expect(host.taken == [request.id])
+        #expect(host.actions?.canCommitInteraction == false, "though nothing follows the cursor")
     }
 }
 #endif

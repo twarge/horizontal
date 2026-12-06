@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Delete or Backspace on a via's junction: the junction goes, and the via
@@ -13,7 +13,13 @@ import XCTest
 /// via, so the key did nothing to a bare via's junction, and took only the
 /// tracks off one on a run.
 @MainActor
-final class BoardViaJunctionDeleteTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardViaJunctionDeleteTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         /// The selection filter: junctions alone to begin with, so Select
         /// All selects them and leaves the vias and tracks unselected.
@@ -64,11 +70,11 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-via-junction-delete-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
         let boardURL = url.appendingPathComponent("board.json")
-        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: boardURL)) as? [String: Any])
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: boardURL)) as? [String: Any])
         json["planes"] = [String: Any]()
         json["polygons"] = [String: Any]()
         json["junctions"] = junctions.mapValues { ["position": [$0[0] * mm, $0[1] * mm]] }
@@ -83,12 +89,12 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: json).write(to: boardURL)
         project = try HorizontalProject.load(from: url)
         archive = try HorizontalProjectArchive.completeProject(from: url)
-        return try XCTUnwrap(project.board)
+        return try #require(project.board)
     }
 
     private func writtenKeys(_ key: String) throws -> Set<String> {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         return Set((json[key] as? [String: Any] ?? [:]).keys.map { $0.lowercased() })
     }
 
@@ -105,7 +111,7 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
 
     /// The canvas in a window, and a way to press a key in it.
     private func mount(_ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Void) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -116,13 +122,13 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Void = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            XCTAssertNil(handle(event), "the canvas takes the key")
+            #expect(handle(event) == nil, "the canvas takes the key")
         }
         return (window, key)
     }
@@ -135,7 +141,7 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
             state.details.groups.map(\.type) == [.junction]
                 && Set(state.details.groups.flatMap(\.items).map { $0.ref.id.lowercased() }) == ids
         }
-        XCTAssertTrue(selected, "selected \(state.details.groups.map { ($0.type, $0.items.map(\.ref.id)) })")
+        #expect(selected, "selected \(state.details.groups.map { ($0.type, $0.items.map(\.ref.id)) })")
         if !keepingFilter {
             state.selection = HorizontalSelectionToolSettings()
             // The canvas takes the new filter with its next pass.
@@ -149,36 +155,36 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
         try key(code, characters)
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.count == commits + 1 }
-        XCTAssertTrue(committed, "the key deletes something")
-        return try XCTUnwrap(state.committed.last)
+        #expect(committed, "the key deletes something")
+        return try #require(state.committed.last)
     }
 
-    func testBackspaceOnABareViasJunctionDeletesTheJunctionAndItsViaFromTheFile() async throws {
+    @Test(.requiresMetal) func testBackspaceOnABareViasJunctionDeletesTheJunctionAndItsViaFromTheFile() async throws {
         let state = State(try fixture(junctions: ["bare": [5, 5]], vias: ["v-bare": ("bare", false)]))
-        XCTAssertEqual(state.source.vias.map(\.id), ["v-bare"])
+        #expect(state.source.vias.map(\.id) == ["v-bare"])
         let (window, key) = try await mount(state)
         defer { window.close() }
 
         await selectJunctions(state, ["bare"])
         let after = try await press(state, key, code: 51, "\u{7f}")
-        XCTAssertTrue(after.junctions.isEmpty, "the junction is gone")
-        XCTAssertTrue(after.vias.isEmpty, "and the via that stood on it")
-        XCTAssertTrue(after.viaHoles.isEmpty)
+        #expect(after.junctions.isEmpty, "the junction is gone")
+        #expect(after.vias.isEmpty, "and the via that stood on it")
+        #expect(after.viaHoles.isEmpty)
 
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        XCTAssertTrue(try writtenKeys("vias").isEmpty, "the via leaves the file")
-        XCTAssertTrue(try writtenKeys("junctions").isEmpty, "and so does its junction")
-        let reloaded = try XCTUnwrap(try HorizontalProject.loadSnapshot(of: archive).board)
-        XCTAssertTrue(reloaded.vias.isEmpty && reloaded.junctions.isEmpty, "and neither comes back")
+        #expect(try writtenKeys("vias").isEmpty, "the via leaves the file")
+        #expect(try writtenKeys("junctions").isEmpty, "and so does its junction")
+        let reloaded = try #require(try HorizontalProject.loadSnapshot(of: archive).board)
+        #expect(reloaded.vias.isEmpty && reloaded.junctions.isEmpty, "and neither comes back")
 
         // One undo step puts both back.
         state.undo.undo()
         let undone = await settle { state.committed.last?.vias.map(\.id) == ["v-bare"] }
-        XCTAssertTrue(undone)
-        XCTAssertEqual(state.committed.last?.junctions.keys.map { $0.lowercased() }, ["bare"])
+        #expect(undone)
+        #expect(state.committed.last?.junctions.keys.map { $0.lowercased() } == ["bare"])
     }
 
-    func testDeleteOnJunctionsTakesAViaOnARunWithItsTracksAndLeavesALockedViaOnItsJunction() async throws {
+    @Test(.requiresMetal) func testDeleteOnJunctionsTakesAViaOnARunWithItsTracksAndLeavesALockedViaOnItsJunction() async throws {
         let state = State(try fixture(
             junctions: ["j1": [10, 10], "j2": [15, 10], "j3": [20, 10], "held": [30, 10]],
             tracks: ["t1": ["j1", "j2"], "t2": ["j2", "j3"]],
@@ -188,12 +194,12 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
 
         await selectJunctions(state, ["j1", "j2", "j3", "held"])
         let after = try await press(state, key, code: 117, "\u{f728}")
-        XCTAssertTrue(after.tracks.isEmpty, "the tracks that ended on them")
-        XCTAssertEqual(after.vias.map(\.id), ["v-held"], "the via on the run goes with its junction; the locked one stays")
-        XCTAssertEqual(after.junctions.keys.map { $0.lowercased() }, ["held"], "and keeps its junction")
+        #expect(after.tracks.isEmpty, "the tracks that ended on them")
+        #expect(after.vias.map(\.id) == ["v-held"], "the via on the run goes with its junction; the locked one stays")
+        #expect(after.junctions.keys.map { $0.lowercased() } == ["held"], "and keeps its junction")
     }
 
-    func testAViaTheSelectionFilterKeepsOutStaysOnItsJunction() async throws {
+    @Test(.requiresMetal) func testAViaTheSelectionFilterKeepsOutStaysOnItsJunction() async throws {
         let state = State(try fixture(
             junctions: ["j1": [10, 10], "j2": [15, 10], "j3": [20, 10]],
             tracks: ["t1": ["j1", "j2"], "t2": ["j2", "j3"]],
@@ -203,9 +209,9 @@ final class BoardViaJunctionDeleteTests: XCTestCase {
 
         await selectJunctions(state, ["j1", "j2", "j3"], keepingFilter: true)
         let after = try await press(state, key, code: 51, "\u{7f}")
-        XCTAssertTrue(after.tracks.isEmpty, "the tracks went with the junctions they ended on")
-        XCTAssertEqual(after.vias.map(\.id), ["v-run"], "a via no pick could take is not deleted")
-        XCTAssertEqual(after.junctions.keys.map { $0.lowercased() }, ["j2"], "and keeps its junction")
+        #expect(after.tracks.isEmpty, "the tracks went with the junctions they ended on")
+        #expect(after.vias.map(\.id) == ["v-run"], "a via no pick could take is not deleted")
+        #expect(after.junctions.keys.map { $0.lowercased() } == ["j2"], "and keeps its junction")
     }
 }
 #endif

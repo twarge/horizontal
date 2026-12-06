@@ -1,32 +1,38 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
-final class SchematicPlacementTests: XCTestCase {
-    func testMirroredVerticalResistorConnectsAtTheCorrectEnds() throws {
-        // Reduced from the reported document's R1, including its 270m text view.
-        let sheet = try fixture(angle: 49_152, mirrored: true, resistor: true)
-        let upper = try XCTUnwrap(sheet.symbolPins.first { $0.id == "symbol/pin/a" })
-        let lower = try XCTUnwrap(sheet.symbolPins.first { $0.id == "symbol/pin/b" })
-        XCTAssertEqual(upper.from, HorizontalPoint(x: 0, y: 3_750_000))
-        XCTAssertEqual(upper.to, HorizontalPoint(x: 0, y: 2_500_000))
-        XCTAssertEqual(lower.from, HorizontalPoint(x: 0, y: -3_750_000))
-        XCTAssertEqual(lower.to, HorizontalPoint(x: 0, y: -2_500_000))
-        let upperWire = try XCTUnwrap(sheet.netLines.first { $0.id == "upper-wire" })
-        let lowerWire = try XCTUnwrap(sheet.netLines.first { $0.id == "lower-wire" })
-        XCTAssertEqual(upperWire.from, upper.from)
-        XCTAssertEqual(upperWire.to, HorizontalPoint(x: 0, y: 5_000_000))
-        XCTAssertEqual(lowerWire.from, lower.from)
-        XCTAssertEqual(lowerWire.to, HorizontalPoint(x: 0, y: -5_000_000))
-        XCTAssertEqual(upperWire.length, 1_250_000)
-        XCTAssertEqual(lowerWire.length, 1_250_000)
-        XCTAssertEqual(sheet.symbolTexts.first { $0.text == "R1" }?.position,
-                       HorizontalPoint(x: 2_500_000, y: 1_250_000))
-        XCTAssertEqual(sheet.symbolTexts.first { $0.text == "100 kΩ" }?.position,
-                       HorizontalPoint(x: 2_500_000, y: -1_250_000))
+@Suite final class SchematicPlacementTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
     }
 
-    func testPinNamesStayInsideAndNCOutsideAtEveryOrientation() throws {
+    @Test func testMirroredVerticalResistorConnectsAtTheCorrectEnds() throws {
+        // Reduced from the reported document's R1, including its 270m text view.
+        let sheet = try fixture(angle: 49_152, mirrored: true, resistor: true)
+        let upper = try #require(sheet.symbolPins.first { $0.id == "symbol/pin/a" })
+        let lower = try #require(sheet.symbolPins.first { $0.id == "symbol/pin/b" })
+        #expect(upper.from == HorizontalPoint(x: 0, y: 3_750_000))
+        #expect(upper.to == HorizontalPoint(x: 0, y: 2_500_000))
+        #expect(lower.from == HorizontalPoint(x: 0, y: -3_750_000))
+        #expect(lower.to == HorizontalPoint(x: 0, y: -2_500_000))
+        let upperWire = try #require(sheet.netLines.first { $0.id == "upper-wire" })
+        let lowerWire = try #require(sheet.netLines.first { $0.id == "lower-wire" })
+        #expect(upperWire.from == upper.from)
+        #expect(upperWire.to == HorizontalPoint(x: 0, y: 5_000_000))
+        #expect(lowerWire.from == lower.from)
+        #expect(lowerWire.to == HorizontalPoint(x: 0, y: -5_000_000))
+        #expect(upperWire.length == 1_250_000)
+        #expect(lowerWire.length == 1_250_000)
+        #expect(sheet.symbolTexts.first { $0.text == "R1" }?.position
+                == HorizontalPoint(x: 2_500_000, y: 1_250_000))
+        #expect(sheet.symbolTexts.first { $0.text == "100 kΩ" }?.position
+                == HorizontalPoint(x: 2_500_000, y: -1_250_000))
+    }
+
+    @Test func testPinNamesStayInsideAndNCOutsideAtEveryOrientation() throws {
         // The AD5144 potentiometer has left/right pins and a perpendicular wiper.
         // Expected coordinates follow Horizon's rotate-then-mirror file format.
         let expected: [(Int, HorizontalPoint, HorizontalPoint, HorizontalPoint)] = [
@@ -43,32 +49,32 @@ final class SchematicPlacementTests: XCTestCase {
                 }
                 let positions = ["a": mirror(left), "b": mirror(.init(x: -left.x, y: -left.y)), "c": mirror(wiper)]
                 for (id, expectedPosition) in positions {
-                    let pin = try XCTUnwrap(sheet.symbolPins.first { $0.id == "symbol/pin/\(id)" })
-                    let name = try XCTUnwrap(sheet.symbolTexts.first { $0.id == "symbol/pin-name/\(id)" })
-                    let nc = try XCTUnwrap(sheet.symbolTexts.first { $0.id == "symbol/pin-connector-text/\(id)" })
-                    XCTAssertEqual(pin.from, expectedPosition, "\(angle), mirror \(mirrored), pin \(id)")
+                    let pin = try #require(sheet.symbolPins.first { $0.id == "symbol/pin/\(id)" })
+                    let name = try #require(sheet.symbolTexts.first { $0.id == "symbol/pin-name/\(id)" })
+                    let nc = try #require(sheet.symbolTexts.first { $0.id == "symbol/pin-connector-text/\(id)" })
+                    #expect(pin.from == expectedPosition, "\(angle), mirror \(mirrored), pin \(id)")
                     let inward = pin.to - pin.from
                     func alongPin(_ point: HorizontalPoint) -> Double {
                         let offset = point - pin.from
                         return offset.x * inward.x + offset.y * inward.y
                     }
-                    XCTAssertGreaterThan(alongPin(name.position), 0, "Pin name belongs inside the symbol")
-                    XCTAssertLessThan(alongPin(nc.position), 0, "NC belongs outside the symbol")
-                    XCTAssertEqual(name.text, id.uppercased())
-                    XCTAssertEqual(nc.text, "NC")
+                    #expect(alongPin(name.position) > 0, "Pin name belongs inside the symbol")
+                    #expect(alongPin(nc.position) < 0, "NC belongs outside the symbol")
+                    #expect(name.text == id.uppercased())
+                    #expect(nc.text == "NC")
                 }
-                XCTAssertEqual(sheet.symbolLines.first { $0.id == "symbol/line/outline" }?.to, mirror(outline))
-                XCTAssertTrue(try XCTUnwrap(sheet.symbolPolygons.first).vertices.contains(mirror(outline)))
-                XCTAssertEqual(sheet.symbolLines.first { $0.id == "symbol/arc/curve/0" }?.from, mirror(outline))
-                XCTAssertEqual(sheet.symbols.first?.angle, angle, "Keep the stored file angle")
-                XCTAssertEqual(sheet.symbols.first?.mirrored, mirrored)
+                #expect(sheet.symbolLines.first { $0.id == "symbol/line/outline" }?.to == mirror(outline))
+                #expect(try unwrap(sheet.symbolPolygons.first).vertices.contains(mirror(outline)))
+                #expect(sheet.symbolLines.first { $0.id == "symbol/arc/curve/0" }?.from == mirror(outline))
+                #expect(sheet.symbols.first?.angle == angle, "Keep the stored file angle")
+                #expect(sheet.symbols.first?.mirrored == mirrored)
             }
         }
     }
 
     private func fixture(angle: Int, mirrored: Bool, resistor: Bool = false) throws -> HorizontalSchematicSheet {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("schematic-placement-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         func write(_ json: JSONDictionary, _ path: String) throws -> URL {
             let url = root.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -119,7 +125,7 @@ final class SchematicPlacementTests: XCTestCase {
         }
         let schematic = try write(["sheets": ["sheet": sheet]], "schematic.json")
         var diagnostics: [HorizontalDiagnostic] = []
-        return try XCTUnwrap(HorizontalSchematic.load(from: schematic, blockURL: block, poolURL: root.appendingPathComponent("pool"),
+        return try #require(HorizontalSchematic.load(from: schematic, blockURL: block, poolURL: root.appendingPathComponent("pool"),
                                                      diagnostics: &diagnostics).sheets.first)
     }
 }

@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Duplicate on the board canvas puts the copies' ends on junctions
@@ -9,7 +9,7 @@ import XCTest
 /// them at all: before, a duplicated track or via in the open was dropped on
 /// save. `BoardPasteJunctionTests` covers the rule and the file.
 @MainActor
-final class BoardDuplicateJunctionTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardDuplicateJunctionTests {
     @MainActor private final class State: ObservableObject {
         var source: HorizontalBoard
         var committed: [HorizontalBoard] = []
@@ -47,8 +47,7 @@ final class BoardDuplicateJunctionTests: XCTestCase {
         return predicate()
     }
 
-    func testADuplicatedTrackAndViaGoOnJunctionsOfTheirOwn() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testADuplicatedTrackAndViaGoOnJunctionsOfTheirOwn() async throws {
         var board = HorizontalGerberExportFixture.board()
         board.tracks = []
         board.vias = []
@@ -76,25 +75,25 @@ final class BoardDuplicateJunctionTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canDuplicateSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.duplicateSelection)
         state.undo.endUndoGrouping()
         let committed = await settle { state.committed.last?.tracks.count == 2 }
-        XCTAssertTrue(committed)
-        let result = try XCTUnwrap(state.committed.last)
+        #expect(committed)
+        let result = try #require(state.committed.last)
 
-        let copy = try XCTUnwrap(result.tracks.first { !originals.tracks.contains($0.id) })
+        let copy = try #require(result.tracks.first { !originals.tracks.contains($0.id) })
         for (end, id) in [(copy.from, copy.fromJunctionID), (copy.to, copy.toJunctionID)] {
-            let junction = try XCTUnwrap(id, "each end of the copy names a junction")
-            XCTAssertEqual(result.junctions[junction], end, "at the copy's end")
+            let junction = try #require(id, "each end of the copy names a junction")
+            #expect(result.junctions[junction] == end, "at the copy's end")
         }
-        let viaCopy = try XCTUnwrap(result.vias.first { !originals.vias.contains($0.id) })
-        XCTAssertTrue(result.junctions.values.contains(viaCopy.position), "the copied via stands on a junction")
+        let viaCopy = try #require(result.vias.first { !originals.vias.contains($0.id) })
+        #expect(result.junctions.values.contains(viaCopy.position), "the copied via stands on a junction")
     }
 }
 #endif

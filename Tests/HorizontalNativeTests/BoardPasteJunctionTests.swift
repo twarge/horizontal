@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Pasted or duplicated copper and drawing go on junctions, which the writer
@@ -8,7 +8,13 @@ import XCTest
 /// where its original's junctions aren't, and the writer skips a new track,
 /// via, line or arc with an end on no junction or pad, so a paste that landed
 /// in the open was lost on save.
-final class BoardPasteJunctionTests: XCTestCase {
+@Suite final class BoardPasteJunctionTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
@@ -20,11 +26,11 @@ final class BoardPasteJunctionTests: XCTestCase {
     private var archive: HorizontalProjectArchive!
     private var project: HorizontalProject!
 
-    override func setUpWithError() throws {
+    init() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-paste-junctions-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Paste.horizontal")
         try HorizontalProjectArchive.newProject(pool: HorizontalProjectPoolTemplate(defaultViaUUID: HorizontalProjectArchive.horizonPoolCircularVia), blankBoard: true).write(to: url)
         archive = try HorizontalProjectArchive.completeProject(from: url)
@@ -38,7 +44,7 @@ final class BoardPasteJunctionTests: XCTestCase {
         var reloaded = try HorizontalProject.loadSnapshot(of: archive)
         reloaded.rebaseURLs(onto: project)
         project = reloaded
-        return try XCTUnwrap(reloaded.board)
+        return try #require(reloaded.board)
     }
 
     private func track(_ id: String, _ from: HorizontalPoint, _ to: HorizontalPoint, layer: Int) -> HorizontalSegment {
@@ -104,20 +110,20 @@ final class BoardPasteJunctionTests: XCTestCase {
         board.junctions.filter { $0.value == point }.map(\.key).sorted()
     }
 
-    func testATrackWithEndsOnNoJunctionIsNotWritten() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testATrackWithEndsOnNoJunctionIsNotWritten() throws {
+        var board = try #require(project.board)
         board.tracks.append(track("loose", point(0, 0), point(10, 0), layer: top))
         let read = try saved(board)
-        XCTAssertFalse(read.tracks.contains { $0.id == "loose" }, "what a paste without junctions left")
+        #expect(!(read.tracks.contains { $0.id == "loose" }), "what a paste without junctions left")
     }
 
-    func testPastedTracksViasAndLinesAreWrittenAndReadBack() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testPastedTracksViasAndLinesAreWrittenAndReadBack() throws {
+        var board = try #require(project.board)
         let a = point(0, 0), b = point(10, 0), c = point(10, 10)
         route(a, b, layer: top, on: &board)
         route(b, c, layer: top, on: &board)
         let original = BoardTrackRouting.dropVia(via, at: point(20, 0), netID: nil, preferredJunctionID: nil, on: &board)
-        XCTAssertFalse(original.isEmpty)
+        #expect(!original.isEmpty)
         let lineEnds = (point(0, 20), point(10, 20))
         BoardTrackRouting.mergeJunctions(at: lineEnds.0, preferredID: nil, netID: nil, board: &board)
         BoardTrackRouting.mergeJunctions(at: lineEnds.1, preferredID: nil, netID: nil, board: &board)
@@ -130,68 +136,68 @@ final class BoardPasteJunctionTests: XCTestCase {
             tracks: board.tracks.map(\.id), vias: board.vias.map(\.id), lines: ["silk"], by: offset, on: &board)
         let read = try saved(board)
 
-        XCTAssertEqual(Set(read.tracks.map(\.id)).intersection(copies.tracks), copies.tracks, "every pasted track is in the file")
-        XCTAssertEqual(read.vias.count, 2)
-        XCTAssertEqual(Set(read.lines.map(\.id)).intersection(copies.lines), copies.lines)
+        #expect(Set(read.tracks.map(\.id)).intersection(copies.tracks) == copies.tracks, "every pasted track is in the file")
+        #expect(read.vias.count == 2)
+        #expect(Set(read.lines.map(\.id)).intersection(copies.lines) == copies.lines)
         // The copies' shared corner is one junction, both copies on it.
         let corner = b + offset
-        XCTAssertEqual(junctions(at: corner, in: read).count, 1)
+        #expect(junctions(at: corner, in: read).count == 1)
         let onCorner = read.tracks.filter { copies.tracks.contains($0.id) && ($0.from == corner || $0.to == corner) }
-        XCTAssertEqual(onCorner.count, 2)
-        XCTAssertEqual(
-            Set(onCorner.compactMap { $0.from == corner ? $0.fromJunctionID : $0.toJunctionID }).count, 1,
+        #expect(onCorner.count == 2)
+        #expect(
+            Set(onCorner.compactMap { $0.from == corner ? $0.fromJunctionID : $0.toJunctionID }).count == 1,
             "the two copies stay joined")
     }
 
     /// A copy on the bottom whose end lands where only a top track ends gets
     /// a junction of its own there.
-    func testAPastedTrackDoesNotTakeAnotherLayersJunction() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testAPastedTrackDoesNotTakeAnotherLayersJunction() throws {
+        var board = try #require(project.board)
         let landing = point(10, 0)
         route(point(0, 0), landing, layer: top, on: &board)
-        let topJunction = try XCTUnwrap(junctions(at: landing, in: board).first)
+        let topJunction = try #require(junctions(at: landing, in: board).first)
         board.tracks.append(HorizontalSegment(
             id: "bottom", from: point(10, 10), to: point(20, 10), width: 200_000, layer: bottom))
         let copies = paste(tracks: ["bottom"], by: point(-10, -10), on: &board)
 
-        let copy = try XCTUnwrap(board.tracks.first { copies.tracks.contains($0.id) })
-        XCTAssertEqual(copy.to, landing)
-        XCTAssertNotNil(copy.toJunctionID)
-        XCTAssertNotEqual(copy.toJunctionID, topJunction)
-        XCTAssertEqual(junctions(at: landing, in: board).count, 2)
+        let copy = try #require(board.tracks.first { copies.tracks.contains($0.id) })
+        #expect(copy.to == landing)
+        #expect(copy.toJunctionID != nil)
+        #expect(copy.toJunctionID != topJunction)
+        #expect(junctions(at: landing, in: board).count == 2)
     }
 
     /// A copy ending on a pad's centre stays on the pad, with no junction
     /// there.
-    func testAPastedTrackEndingOnAPadCentreStaysOnThePad() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testAPastedTrackEndingOnAPadCentreStaysOnThePad() throws {
+        var board = try #require(project.board)
         let pad = point(30, 0)
         board.packagePadPositions["pkg/pad"] = pad
         board.tracks.append(HorizontalSegment(id: "t", from: point(0, 0), to: point(10, 0), width: 200_000, layer: top))
         let copies = paste(tracks: ["t"], by: point(20, 0), on: &board)
 
-        let copy = try XCTUnwrap(board.tracks.first { copies.tracks.contains($0.id) })
-        XCTAssertNil(copy.toJunctionID)
-        XCTAssertNotNil(copy.fromJunctionID)
-        XCTAssertTrue(junctions(at: pad, in: board).isEmpty)
+        let copy = try #require(board.tracks.first { copies.tracks.contains($0.id) })
+        #expect(copy.toJunctionID == nil)
+        #expect(copy.fromJunctionID != nil)
+        #expect(junctions(at: pad, in: board).isEmpty)
     }
 
     /// A via pasted where a top and a bottom track end joins them, as one
     /// dropped there does.
-    func testAPastedViaJoinsTheJunctionsAtItsPoint() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testAPastedViaJoinsTheJunctionsAtItsPoint() throws {
+        var board = try #require(project.board)
         let shared = point(10, 0)
         route(point(0, 0), shared, layer: top, on: &board)
         route(point(10, 10), shared, layer: bottom, on: &board)
-        XCTAssertEqual(junctions(at: shared, in: board).count, 2)
+        #expect(junctions(at: shared, in: board).count == 2)
         BoardTrackRouting.dropVia(via, at: point(30, 0), netID: nil, preferredJunctionID: nil, on: &board)
-        let viaID = try XCTUnwrap(board.vias.first?.id)
+        let viaID = try #require(board.vias.first?.id)
 
         paste(vias: [viaID], by: point(-20, 0), on: &board)
-        let kept = try XCTUnwrap(junctions(at: shared, in: board).first)
-        XCTAssertEqual(junctions(at: shared, in: board), [kept])
-        XCTAssertEqual(
-            board.tracks.compactMap { $0.from == shared ? $0.fromJunctionID : $0.to == shared ? $0.toJunctionID : nil },
-            [kept, kept])
+        let kept = try #require(junctions(at: shared, in: board).first)
+        #expect(junctions(at: shared, in: board) == [kept])
+        #expect(
+            board.tracks.compactMap { $0.from == shared ? $0.fromJunctionID : $0.to == shared ? $0.toJunctionID : nil }
+            == [kept, kept])
     }
 }

@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The schematic pane keeps the keyboard when it turns to a block's sheet.
@@ -34,11 +34,10 @@ extension SchematicClipboardTests {
         }
     }
 
-    @MainActor func testTheSchematicKeepsTheKeyboardWhenItTurnsToABlocksSheet() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @MainActor @Test(.requiresMetal) func testTheSchematicKeepsTheKeyboardWhenItTurnsToABlocksSheet() async throws {
         _ = NSApplication.shared
         let (fixture, channel) = try channelFixture()
-        let top = try XCTUnwrap(fixture.project.schematics.first { $0.block.isTop })
+        let top = try #require(fixture.project.schematics.first { $0.block.isTop })
         let root = fixture.project.url
 
         // The workspace opens a project with the panes it was left with, and
@@ -96,31 +95,31 @@ extension SchematicClipboardTests {
         // The schematic alone first, so it is the pane with the keyboard;
         // then the board beside it.
         let schematicUp = await settle(timeout: 15) { width(.schematic) > 0 }
-        XCTAssertTrue(schematicUp, "the schematic shows")
-        XCTAssertEqual(spot.panes, [.schematic], "alone, as the project was left")
+        #expect(schematicUp, "the schematic shows")
+        #expect(spot.panes == [.schematic], "alone, as the project was left")
         spot.panes = [.schematic, .board]
         let boardUp = await settle(timeout: 15) { width(.schematic) > 0 && width(.board) > 0 }
-        XCTAssertTrue(boardUp, "and the board beside it")
-        let document = try XCTUnwrap(live())
-        XCTAssertEqual(document.currentSheet(), top.schematic.sheets.first?.id)
+        #expect(boardUp, "and the board beside it")
+        let document = try #require(live())
+        #expect(document.currentSheet() == top.schematic.sheets.first?.id)
         let before = await paneWithTheKeyboard()
-        XCTAssertEqual(before, .schematic, "precondition: the schematic has the keyboard")
+        #expect(before == .schematic, "precondition: the schematic has the keyboard")
 
-        let sheet = try XCTUnwrap(channel.schematic.sheets.first)
+        let sheet = try #require(channel.schematic.sheets.first)
         document.showSheet(channel.block.uuid, sheet.id)
         let turned = await settle { document.currentSheet() == sheet.id }
-        XCTAssertTrue(turned, "the schematic turns to the block's sheet")
+        #expect(turned, "the schematic turns to the block's sheet")
         // The block's canvas goes up a view update or two later.
         try await Task.sleep(for: .milliseconds(600))
         let canvasUp = await settle { width(.schematic) > 0 }
-        XCTAssertTrue(canvasUp, "the block's sheet shows")
+        #expect(canvasUp, "the block's sheet shows")
         let after = await paneWithTheKeyboard()
-        XCTAssertEqual(after, .schematic, "the schematic still has the keyboard on the block's sheet")
+        #expect(after == .schematic, "the schematic still has the keyboard on the block's sheet")
 
         // So ⌘V, sent as a key is, pastes the top sheet's text on the
         // block's, and Return puts it down. A text alone: it joins nothing
         // wherever the pointer happens to have it land.
-        let text = try XCTUnwrap(fixture.sheet.texts.first)
+        let text = try #require(fixture.sheet.texts.first)
         try HorizontalSchematicClipboardEditor.copy(
             [HorizontalSelectableRef(id: text.id, type: .text)], from: fixture.sheet, schematicURL: top.schematic.url,
             anchor: .zero, archive: fixture.archive, project: fixture.project
@@ -129,7 +128,7 @@ extension SchematicClipboardTests {
             (view as? TrackpadCanvasMonitor.MonitorView).map { [$0] } ?? view.subviews.flatMap { monitors(in: $0) }
         }
         func send(_ characters: String, keyCode: UInt16, modifiers: NSEvent.ModifierFlags = []) throws {
-            NSApplication.shared.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+            NSApplication.shared.sendEvent(try #require(NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters,
                 isARepeat: false, keyCode: keyCode
@@ -139,15 +138,15 @@ extension SchematicClipboardTests {
             live()?.currentProject().schematics.first { !$0.block.isTop }?.schematic.sheets.first?.texts.count ?? 0
         }
         let textsBefore = blockTexts()
-        XCTAssertEqual(textsBefore, sheet.texts.count)
+        #expect(textsBefore == sheet.texts.count)
         try send("v", keyCode: 9, modifiers: .command)
         let placing = await settle { monitors(in: hosted).contains { $0.handlesInteractionKeys } }
-        XCTAssertTrue(placing, "what was copied follows the cursor on the block's sheet")
+        #expect(placing, "what was copied follows the cursor on the block's sheet")
         try send("\r", keyCode: 36)
         let pasted = await settle { blockTexts() == textsBefore + 1 }
-        XCTAssertTrue(pasted, "and is the block's once put down")
-        XCTAssertEqual(live()?.currentProject().schematics.first { $0.block.isTop }?.schematic.sheets.first?.texts.count,
-                       fixture.sheet.texts.count, "the top sheet keeps only its own")
+        #expect(pasted, "and is the block's once put down")
+        #expect(live()?.currentProject().schematics.first { $0.block.isTop }?.schematic.sheets.first?.texts.count
+                == fixture.sheet.texts.count, "the top sheet keeps only its own")
     }
 }
 #endif

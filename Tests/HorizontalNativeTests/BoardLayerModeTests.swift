@@ -3,14 +3,14 @@ import AppKit
 import MetalKit
 import SwiftUI
 #endif
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The layer rail's Layer Mode: As is draws what the eyes say, Current only
 /// the working copper and the surface layers of its side, Current and
 /// adjacent the copper next to it in the stackup as well. A mode only hides,
 /// solo outranks it, and with no working layer it reads as As is.
-final class BoardLayerModeTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardLayerModeTests {
     private let top = HorizontalBoardLayers.topCopper
     private let in1 = HorizontalBoardLayers.in1Copper
     private let in2 = HorizontalBoardLayers.in2Copper
@@ -43,91 +43,91 @@ final class BoardLayerModeTests: XCTestCase {
     }
 
     private func assertShown(_ layers: [Int], _ shown: Bool, _ options: BoardDisplayOptions, _ message: String,
-                             file: StaticString = #filePath, line: UInt = #line) {
+                             sourceLocation: SourceLocation = #_sourceLocation) {
         for layer in layers {
-            XCTAssertEqual(options.isLayerVisible(layer), shown,
-                           "\(message): \(HorizontalBoardLayers.name(for: layer))", file: file, line: line)
+            #expect(options.isLayerVisible(layer) == shown,
+                    "\(message): \(HorizontalBoardLayers.name(for: layer))", sourceLocation: sourceLocation)
         }
     }
 
     // MARK: - Visible layer sets
 
-    func testAsIsDrawsWhatTheEyesSay() {
+    @Test func testAsIsDrawsWhatTheEyesSay() {
         var options = options(.asIs, working: in1, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(options, in: fourLayers), fourLayers)
+        #expect(visibleCopper(options, in: fourLayers) == fourLayers)
         assertShown(topSurfaces + bottomSurfaces + unsided, true, options, "as is")
 
         options.setLayerVisibility(in2, isVisible: false)
-        XCTAssertEqual(visibleCopper(options, in: fourLayers), [top, in1, bottom])
+        #expect(visibleCopper(options, in: fourLayers) == [top, in1, bottom])
     }
 
-    func testCurrentOnlyOnAnInnerLayerDrawsItAlone() {
+    @Test func testCurrentOnlyOnAnInnerLayerDrawsItAlone() {
         let options = options(.currentOnly, working: in1, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(options, in: fourLayers), [in1])
+        #expect(visibleCopper(options, in: fourLayers) == [in1])
         assertShown(topSurfaces + bottomSurfaces, false, options, "an inner layer has no surfaces")
         assertShown(unsided, true, options, "the outline and the layers of neither side stay")
     }
 
-    func testCurrentOnlyOnAnOuterLayerKeepsItsSidesSurfaces() {
+    @Test func testCurrentOnlyOnAnOuterLayerKeepsItsSidesSurfaces() {
         let topWorking = options(.currentOnly, working: top, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(topWorking, in: fourLayers), [top])
+        #expect(visibleCopper(topWorking, in: fourLayers) == [top])
         assertShown(topSurfaces, true, topWorking, "the top's surfaces go with the top copper")
         assertShown(bottomSurfaces, false, topWorking, "the bottom's don't")
         assertShown(unsided, true, topWorking, "every mode keeps")
 
         let bottomWorking = options(.currentOnly, working: bottom, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(bottomWorking, in: fourLayers), [bottom])
+        #expect(visibleCopper(bottomWorking, in: fourLayers) == [bottom])
         assertShown(bottomSurfaces, true, bottomWorking, "the bottom's surfaces go with the bottom copper")
         assertShown(topSurfaces, false, bottomWorking, "the top's don't")
     }
 
-    func testCurrentAndAdjacentOnAFourLayerBoardsInnerLayers() {
+    @Test func testCurrentAndAdjacentOnAFourLayerBoardsInnerLayers() {
         let first = options(.currentAndAdjacent, working: in1, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(first, in: fourLayers), [top, in1, in2])
+        #expect(visibleCopper(first, in: fourLayers) == [top, in1, in2])
         assertShown(topSurfaces, true, first, "the top copper is a neighbour, and its surfaces with it")
         assertShown(bottomSurfaces, false, first, "the bottom copper isn't")
 
         let second = options(.currentAndAdjacent, working: in2, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(second, in: fourLayers), [in1, in2, bottom])
+        #expect(visibleCopper(second, in: fourLayers) == [in1, in2, bottom])
         assertShown(bottomSurfaces, true, second, "the bottom copper is a neighbour")
         assertShown(topSurfaces, false, second, "the top copper isn't")
         assertShown(unsided, true, second, "every mode keeps")
     }
 
-    func testCurrentAndAdjacentOnAnOuterLayer() {
+    @Test func testCurrentAndAdjacentOnAnOuterLayer() {
         let options = options(.currentAndAdjacent, working: top, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(options, in: fourLayers), [top, in1])
+        #expect(visibleCopper(options, in: fourLayers) == [top, in1])
         assertShown(topSurfaces, true, options, "the working side")
         assertShown(bottomSurfaces, false, options, "the far side")
     }
 
     /// The neighbours come from the stackup stamped in: on a two-layer board,
     /// or one with none stamped, top and bottom are next to each other.
-    func testCurrentAndAdjacentOnATwoLayerBoard() {
+    @Test func testCurrentAndAdjacentOnATwoLayerBoard() {
         for stack in [[top, bottom], nil] {
             let options = options(.currentAndAdjacent, working: top, stack: stack)
-            XCTAssertEqual(visibleCopper(options, in: [top, bottom]), [top, bottom])
+            #expect(visibleCopper(options, in: [top, bottom]) == [top, bottom])
             assertShown(topSurfaces + bottomSurfaces, true, options, "both sides' copper draws")
         }
     }
 
-    func testCurrentAndAdjacentOnASixLayerBoard() {
+    @Test func testCurrentAndAdjacentOnASixLayerBoard() {
         let six = [top, in1, in2, HorizontalBoardLayers.in3Copper, HorizontalBoardLayers.in4Copper, bottom]
         let options = options(.currentAndAdjacent, working: HorizontalBoardLayers.in3Copper, stack: six)
-        XCTAssertEqual(visibleCopper(options, in: six), [in2, HorizontalBoardLayers.in3Copper, HorizontalBoardLayers.in4Copper])
+        #expect(visibleCopper(options, in: six) == [in2, HorizontalBoardLayers.in3Copper, HorizontalBoardLayers.in4Copper])
         assertShown(topSurfaces + bottomSurfaces, false, options, "neither outer copper is a neighbour")
     }
 
     /// The silkscreen view puts the tools on the side's silkscreen: Current
     /// only draws no copper, Current and adjacent the copper it lies on.
-    func testASurfaceWorkingLayer() {
+    @Test func testASurfaceWorkingLayer() {
         let only = options(.currentOnly, working: HorizontalBoardLayers.topSilkscreen, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(only, in: fourLayers), [])
+        #expect(visibleCopper(only, in: fourLayers) == [])
         assertShown(topSurfaces, true, only, "the working layer's side")
         assertShown(bottomSurfaces, false, only, "the other side")
 
         let adjacent = options(.currentAndAdjacent, working: HorizontalBoardLayers.bottomSilkscreen, stack: fourLayers)
-        XCTAssertEqual(visibleCopper(adjacent, in: fourLayers), [bottom])
+        #expect(visibleCopper(adjacent, in: fourLayers) == [bottom])
         assertShown(bottomSurfaces, true, adjacent, "the working layer's side")
         assertShown(topSurfaces, false, adjacent, "the other side")
     }
@@ -135,46 +135,46 @@ final class BoardLayerModeTests: XCTestCase {
     // MARK: - With the eyes, solo and the working layer
 
     /// A mode never shows what an eye hides, but the working layer always shows.
-    func testAModeOnlyHides() {
+    @Test func testAModeOnlyHides() {
         var options = options(.currentAndAdjacent, working: in1, stack: fourLayers)
         options.setLayerVisibility(in2, isVisible: false)
         options.setLayerVisibility(in1, isVisible: false)
         options.setLayerVisibility(HorizontalBoardLayers.topSilkscreen, isVisible: false)
-        XCTAssertEqual(visibleCopper(options, in: fourLayers), [top, in1])
-        XCTAssertFalse(options.isLayerVisible(HorizontalBoardLayers.topSilkscreen))
-        XCTAssertTrue(options.isLayerVisible(HorizontalBoardLayers.topMask))
+        #expect(visibleCopper(options, in: fourLayers) == [top, in1])
+        #expect(!options.isLayerVisible(HorizontalBoardLayers.topSilkscreen))
+        #expect(options.isLayerVisible(HorizontalBoardLayers.topMask))
 
         options.layerMode = .asIs
-        XCTAssertEqual(visibleCopper(options, in: fourLayers), [top, in1, bottom], "as is, the eyes decide")
+        #expect(visibleCopper(options, in: fourLayers) == [top, in1, bottom], "as is, the eyes decide")
     }
 
-    func testSoloOutranksTheMode() {
+    @Test func testSoloOutranksTheMode() {
         var options = options(.currentOnly, working: top, stack: fourLayers)
         options.soloLayer = bottom
-        XCTAssertEqual(visibleCopper(options, in: fourLayers), [bottom])
+        #expect(visibleCopper(options, in: fourLayers) == [bottom])
         assertShown(topSurfaces + unsided, false, options, "solo shows its layer alone")
     }
 
     /// Options with no working layer stamped — the layer rail's own eyes, the
     /// 3D view — draw as is whatever the mode, so the eyes keep showing the
     /// eyes and the 3D board stays whole.
-    func testNoWorkingLayerReadsAsIs() {
+    @Test func testNoWorkingLayerReadsAsIs() {
         for mode in HorizontalBoardLayerMode.allCases {
             let options = options(mode, working: nil, stack: fourLayers)
-            XCTAssertEqual(visibleCopper(options, in: fourLayers), fourLayers, "\(mode)")
+            #expect(visibleCopper(options, in: fourLayers) == fourLayers, "\(mode)")
             assertShown(topSurfaces + bottomSurfaces + unsided, true, options, "\(mode)")
         }
     }
 
     /// The working layer moves the mode's layers with it.
-    func testChangingTheWorkingLayerMovesTheModesLayers() {
+    @Test func testChangingTheWorkingLayerMovesTheModesLayers() {
         var options = options(.currentOnly, working: top, stack: fourLayers)
         var seen = [[Int]]()
         for layer in fourLayers {
             options.selectedLayer = layer
             seen.append(visibleCopper(options, in: fourLayers))
         }
-        XCTAssertEqual(seen, [[top], [in1], [in2], [bottom]])
+        #expect(seen == [[top], [in1], [in2], [bottom]])
     }
 
     // MARK: - Pads and vias
@@ -183,51 +183,51 @@ final class BoardLayerModeTests: XCTestCase {
     /// working layer still does, and a blind one away from it doesn't. A
     /// through-hole pad has a shape on every copper layer, the working one
     /// among them, and draws there the same way.
-    func testViasSpanningTheWorkingLayerStillDraw() {
+    @Test func testViasSpanningTheWorkingLayerStillDraw() {
         let through = HorizontalMarker(id: "through", position: .zero, size: 600_000, layer: nil, connectedLayers: fourLayers)
         let blind = HorizontalMarker(id: "blind", position: .zero, size: 600_000, layer: nil, connectedLayers: [top, in1])
         let options = options(.currentOnly, working: in2, stack: fourLayers)
-        XCTAssertTrue(options.showsCopper(of: through))
-        XCTAssertFalse(options.showsCopper(of: blind))
-        XCTAssertEqual(through.copperLayers.filter { options.isLayerVisible($0) }, [in2], "its ring draws on the working layer alone")
+        #expect(options.showsCopper(of: through))
+        #expect(!options.showsCopper(of: blind))
+        #expect(through.copperLayers.filter { options.isLayerVisible($0) } == [in2], "its ring draws on the working layer alone")
     }
 
     // MARK: - Saving and the stackup
 
-    func testTheModeIsSavedAsThePickersTag() throws {
+    @Test func testTheModeIsSavedAsThePickersTag() throws {
         var options = BoardDisplayOptions()
         options.layerMode = .currentAndAdjacent
         let data = try JSONEncoder().encode(options)
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(json["layerMode"] as? String, "current_adjacent")
-        XCTAssertEqual(try JSONDecoder().decode(BoardDisplayOptions.self, from: data).layerMode, .currentAndAdjacent)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect((json["layerMode"] as? String) == "current_adjacent")
+        #expect(try JSONDecoder().decode(BoardDisplayOptions.self, from: data).layerMode == .currentAndAdjacent)
 
         for (saved, mode) in [("as_is", HorizontalBoardLayerMode.asIs), ("current_only", .currentOnly),
                               ("current_adjacent", .currentAndAdjacent), ("tinted", .asIs)] {
             let decoded = try JSONDecoder().decode(BoardDisplayOptions.self, from: Data(#"{"layerMode": "\#(saved)"}"#.utf8))
-            XCTAssertEqual(decoded.layerMode, mode, saved)
+            #expect(decoded.layerMode == mode, Comment(rawValue: saved))
         }
-        XCTAssertEqual(try JSONDecoder().decode(BoardDisplayOptions.self, from: Data("{}".utf8)).layerMode, .asIs)
+        #expect(try JSONDecoder().decode(BoardDisplayOptions.self, from: Data("{}".utf8)).layerMode == .asIs)
     }
 
     /// The picker is the board's 2D rail's alone: the pool editors' rails and
     /// both 3D panes' leave it out.
-    func testOnlyTheBoardsTwoDRailOffersTheLayerMode() {
+    @Test func testOnlyTheBoardsTwoDRailOffersTheLayerMode() {
         func controls(threeD: Bool, layers: [Int]?) -> BoardLayerControls {
             BoardLayerControls(board: nil, displayOptions: .constant(BoardDisplayOptions()), selectedLayer: .constant(top),
                                includesThreeDControls: threeD, layers: layers, showsBoardObjectToggles: layers == nil)
         }
-        XCTAssertTrue(controls(threeD: false, layers: nil).showsLayerMode, "the board")
-        XCTAssertFalse(controls(threeD: true, layers: nil).showsLayerMode, "the board's 3D pane")
+        #expect(controls(threeD: false, layers: nil).showsLayerMode, "the board")
+        #expect(!controls(threeD: true, layers: nil).showsLayerMode, "the board's 3D pane")
         for profile in [HorizontalBoardModeProfile.package, .padstack, .decal] {
-            XCTAssertFalse(controls(threeD: false, layers: profile.layers).showsLayerMode, "\(profile.mode)")
-            XCTAssertFalse(controls(threeD: true, layers: profile.layers).showsLayerMode, "\(profile.mode) in 3D")
+            #expect(!controls(threeD: false, layers: profile.layers).showsLayerMode, "\(profile.mode)")
+            #expect(!controls(threeD: true, layers: profile.layers).showsLayerMode, "\(profile.mode) in 3D")
         }
     }
 
-    func testTheCopperStackComesFromTheStackup() {
-        XCTAssertEqual(layerModeBoard(stackup: [bottom, in2, top, in1]).copperStack, fourLayers)
-        XCTAssertEqual(layerModeBoard(stackup: []).copperStack, [top, bottom], "no stackup reads as two layers")
+    @Test func testTheCopperStackComesFromTheStackup() {
+        #expect(layerModeBoard(stackup: [bottom, in2, top, in1]).copperStack == fourLayers)
+        #expect(layerModeBoard(stackup: []).copperStack == [top, bottom], "no stackup reads as two layers")
     }
 }
 
@@ -263,7 +263,7 @@ private func layerModeBoard(stackup: [Int], tracks: [Int] = []) -> HorizontalBoa
 /// working layer changes: the copper layer groups its Metal layer composites
 /// follow at once, and the composites are drawn again rather than reused.
 @MainActor
-final class BoardLayerModeRedrawTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardLayerModeRedrawTests {
     @MainActor private final class State: ObservableObject {
         @Published var options: BoardDisplayOptions
         let board: HorizontalBoard
@@ -329,8 +329,7 @@ final class BoardLayerModeRedrawTests: XCTestCase {
         return fourLayers.filter { groups.contains(BoardLayerStyle.compositeGroup(for: $0)) }
     }
 
-    func testTheMountedBoardDrawsWhatTheModeKeepsAsItChanges() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheMountedBoardDrawsWhatTheModeKeepsAsItChanges() async throws {
         _ = NSApplication.shared
         let board = layerModeBoard(stackup: fourLayers, tracks: fourLayers)
         var options = BoardDisplayOptions()
@@ -349,7 +348,7 @@ final class BoardLayerModeRedrawTests: XCTestCase {
         defer { window.close() }
 
         let drawn = await settle { self.compositedCopper(in: hosted) == self.fourLayers }
-        XCTAssertTrue(drawn, "as is, every copper layer draws: \(compositedCopper(in: hosted))")
+        #expect(drawn, "as is, every copper layer draws: \(compositedCopper(in: hosted))")
 
         let steps: [(String, (inout BoardDisplayOptions) -> Void, [Int])] = [
             ("current only on top", { $0.layerMode = .currentOnly }, [HorizontalBoardLayers.topCopper]),
@@ -364,9 +363,9 @@ final class BoardLayerModeRedrawTests: XCTestCase {
             let renders = boardLayer(in: hosted)?.compositeTextureRenders ?? 0
             change(&state.options)
             let followed = await settle { self.compositedCopper(in: hosted) == expected }
-            XCTAssertTrue(followed, "\(name): composites \(compositedCopper(in: hosted)), expected \(expected)")
+            #expect(followed, "\(name): composites \(compositedCopper(in: hosted)), expected \(expected)")
             let redrawn = await compositesRedrawn(in: hosted, since: renders)
-            XCTAssertTrue(redrawn, "\(name): the composites are drawn again, not reused")
+            #expect(redrawn, "\(name): the composites are drawn again, not reused")
         }
     }
 }

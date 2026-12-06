@@ -1,12 +1,12 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Horizon's place-net-label tool, as `HorizontalSchematicNetLabelTool` and
 /// the wiring upkeep after it put a label down: on a wire, a junction, an
 /// unconnected pin or nothing; and a placed label reaching the file.
-final class SchematicNetLabelToolTests: XCTestCase {
+@Suite struct SchematicNetLabelToolTests {
     private let grid = 1_250_000.0
     private let tolerance = 50_000.0
 
@@ -64,70 +64,70 @@ final class SchematicNetLabelToolTests: XCTestCase {
         { $0.netLabels.first { $0.id == "label" } }
     }
 
-    func testALabelOnAWireSplitsItThereAndTakesItsNet() throws {
+    @Test func testALabelOnAWireSplitsItThereAndTakesItsNet() throws {
         var sheet = sheet()
         addWire("w", from: ("j0", point(0, 0)), to: ("j10", point(10, 0)), net: "a", to: &sheet)
 
-        XCTAssertNil(drop(at: point(4, 0), on: &sheet))
+        #expect(drop(at: point(4, 0), on: &sheet) == nil)
 
-        let placed = try XCTUnwrap(label(sheet))
-        XCTAssertEqual(placed.netID, "a")
-        XCTAssertEqual(placed.text, "A")
-        XCTAssertEqual(placed.position, point(4, 0))
-        XCTAssertEqual(sheet.netLines.count, 2, "split at the label")
-        XCTAssertEqual(Set(sheet.netLines.flatMap { [$0.from, $0.to] }), [point(0, 0), point(4, 0), point(10, 0)])
-        let junction = try XCTUnwrap(placed.junctionID)
-        XCTAssertEqual(sheet.junctionNetIDs[junction], "a")
-        XCTAssertTrue(sheet.netLines.allSatisfy { $0.netID == "a" })
+        let placed = try #require(label(sheet))
+        #expect(placed.netID == "a")
+        #expect(placed.text == "A")
+        #expect(placed.position == point(4, 0))
+        #expect(sheet.netLines.count == 2, "split at the label")
+        #expect(Set(sheet.netLines.flatMap { [$0.from, $0.to] }) == [point(0, 0), point(4, 0), point(10, 0)])
+        let junction = try #require(placed.junctionID)
+        #expect(sheet.junctionNetIDs[junction] == "a")
+        #expect(sheet.netLines.allSatisfy { $0.netID == "a" })
     }
 
-    func testALabelNearAJunctionStandsOnIt() throws {
+    @Test func testALabelNearAJunctionStandsOnIt() throws {
         var sheet = sheet()
         addWire("w", from: ("j0", point(0, 0)), to: ("j10", point(10, 0)), net: "a", to: &sheet)
 
-        XCTAssertNil(drop(at: point(10, 0) + HorizontalPoint(x: 0, y: 20_000), on: &sheet))
+        #expect(drop(at: point(10, 0) + HorizontalPoint(x: 0, y: 20_000), on: &sheet) == nil)
 
-        let placed = try XCTUnwrap(label(sheet))
-        XCTAssertEqual(placed.position, point(10, 0))
-        XCTAssertEqual(placed.netID, "a")
-        XCTAssertEqual(sheet.junctions.values.filter { $0 == point(10, 0) }.count, 1, "one junction there, the label's")
-        let junction = try XCTUnwrap(placed.junctionID)
-        XCTAssertEqual(sheet.junctions[junction], point(10, 0))
-        XCTAssertTrue(sheet.netLines.contains { $0.schematicTo == .junction(junction) || $0.schematicFrom == .junction(junction) },
-                      "the wire ends on the label's junction")
+        let placed = try #require(label(sheet))
+        #expect(placed.position == point(10, 0))
+        #expect(placed.netID == "a")
+        #expect(sheet.junctions.values.filter { $0 == point(10, 0) }.count == 1, "one junction there, the label's")
+        let junction = try #require(placed.junctionID)
+        #expect(sheet.junctions[junction] == point(10, 0))
+        #expect(sheet.netLines.contains { $0.schematicTo == .junction(junction) || $0.schematicFrom == .junction(junction) },
+                "the wire ends on the label's junction")
     }
 
-    func testALabelOnAFreePinIsWiredOutFromItOnANewNet() throws {
+    @Test func testALabelOnAFreePinIsWiredOutFromItOnANewNet() throws {
         var sheet = sheet()
         addSymbol(pinAt: point(5, 0), connection: nil, to: &sheet)
 
-        XCTAssertNil(drop(at: point(5, 0), orientation: "right", on: &sheet))
+        #expect(drop(at: point(5, 0), orientation: "right", on: &sheet) == nil)
 
-        let placed = try XCTUnwrap(label(sheet))
-        XCTAssertEqual(placed.position, point(6, 0), "1.25 mm out the way it reads")
-        let netID = try XCTUnwrap(placed.netID)
-        XCTAssertNotEqual(netID, "a")
-        XCTAssertEqual(sheet.netDetails[netID]?.name, "", "a new net with no name")
-        XCTAssertEqual(placed.text, "? plz fix")
-        XCTAssertEqual(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID, netID)
-        let wire = try XCTUnwrap(sheet.netLines.first)
-        XCTAssertEqual(sheet.netLines.count, 1)
-        XCTAssertEqual(wire.schematicFrom, .pin("sym/p"))
-        XCTAssertEqual(wire.to, point(6, 0))
-        XCTAssertEqual(wire.netID, netID)
+        let placed = try #require(label(sheet))
+        #expect(placed.position == point(6, 0), "1.25 mm out the way it reads")
+        let netID = try #require(placed.netID)
+        #expect(netID != "a")
+        #expect(sheet.netDetails[netID]?.name == "", "a new net with no name")
+        #expect(placed.text == "? plz fix")
+        #expect(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID == netID)
+        let wire = try #require(sheet.netLines.first)
+        #expect(sheet.netLines.count == 1)
+        #expect(wire.schematicFrom == .pin("sym/p"))
+        #expect(wire.to == point(6, 0))
+        #expect(wire.netID == netID)
 
         // Reading left, it stands to the pin's left.
         var left = self.sheet()
         addSymbol(pinAt: point(5, 0), connection: nil, to: &left)
         drop(at: point(5, 0), orientation: "left", on: &left)
-        XCTAssertEqual(label(left)?.position, point(4, 0))
+        #expect(label(left)?.position == point(4, 0))
     }
 
-    func testAConnectedPinABusJunctionAndABusLineAreRefused() {
+    @Test func testAConnectedPinABusJunctionAndABusLineAreRefused() {
         var connected = sheet()
         addSymbol(pinAt: point(5, 0), connection: .connected("a"), to: &connected)
-        XCTAssertNotNil(drop(at: point(5, 0), on: &connected))
-        XCTAssertTrue(connected.netLines.isEmpty)
+        #expect(drop(at: point(5, 0), on: &connected) != nil)
+        #expect(connected.netLines.isEmpty)
 
         var bus = sheet()
         bus.junctions["bj"] = point(0, 0)
@@ -136,54 +136,54 @@ final class SchematicNetLabelToolTests: XCTestCase {
         bus.warningContext.junctionBusIDs["bk"] = "data"
         bus.netLines = [HorizontalSegment(id: "busline", from: point(0, 0), to: point(10, 0), width: 0, layer: nil,
                                           schematicFrom: .junction("bj"), schematicTo: .junction("bk"))]
-        XCTAssertNotNil(drop(at: point(0, 0), on: &bus), "a bus's junction")
+        #expect(drop(at: point(0, 0), on: &bus) != nil, "a bus's junction")
         var busLine = bus
         busLine.netLabels.removeAll()
-        XCTAssertNotNil(drop(at: point(5, 0), on: &busLine), "a bus line")
-        XCTAssertEqual(busLine.netLines.count, 1, "not split")
+        #expect(drop(at: point(5, 0), on: &busLine) != nil, "a bus line")
+        #expect(busLine.netLines.count == 1, "not split")
     }
 
-    func testALabelInEmptySpaceStaysWhereItIsOnNoNet() throws {
+    @Test func testALabelInEmptySpaceStaysWhereItIsOnNoNet() throws {
         var sheet = sheet()
-        XCTAssertNil(drop(at: point(3, 3), on: &sheet))
-        let placed = try XCTUnwrap(label(sheet))
-        XCTAssertNil(placed.netID)
-        XCTAssertEqual(placed.position, point(3, 3))
-        XCTAssertEqual(placed.junctionID.flatMap { sheet.junctions[$0] }, point(3, 3), "it stands on a junction for a wire to reach")
+        #expect(drop(at: point(3, 3), on: &sheet) == nil)
+        let placed = try #require(label(sheet))
+        #expect(placed.netID == nil)
+        #expect(placed.position == point(3, 3))
+        #expect(placed.junctionID.flatMap { sheet.junctions[$0] } == point(3, 3), "it stands on a junction for a wire to reach")
     }
 
-    func testTheLabelInHandReadsTheNetUnderTheCursor() {
+    @Test func testTheLabelInHandReadsTheNetUnderTheCursor() {
         var sheet = sheet()
         addWire("w", from: ("j0", point(0, 0)), to: ("j10", point(10, 0)), net: "a", to: &sheet)
         sheet.addNetLabelInHand(labelID: "label", junctionID: "hand", at: point(3, 3), orientation: "right")
-        XCTAssertEqual(label(sheet)?.text, "? plz fix")
+        #expect(label(sheet)?.text == "? plz fix")
         sheet.moveNetLabelInHand(labelID: "label", junctionID: "hand", to: point(4, 0), tolerance: tolerance)
-        XCTAssertEqual(label(sheet)?.text, "A")
-        XCTAssertNil(label(sheet)?.netID, "only shown: nothing is on the net until the click")
-        XCTAssertEqual(sheet.junctions["hand"], point(4, 0))
+        #expect(label(sheet)?.text == "A")
+        #expect(label(sheet)?.netID == nil, "only shown: nothing is on the net until the click")
+        #expect(sheet.junctions["hand"] == point(4, 0))
     }
 
-    func testTheRipperInHandIsDrawnAsAPlacedOne() {
+    @Test func testTheRipperInHandIsDrawnAsAPlacedOne() {
         var sheet = sheet()
         sheet.setBusRipperInHand(id: "rip", memberName: "D0", at: point(0, 0), orientation: "up")
         sheet.setBusRipperInHand(id: "rip", memberName: "D0", at: point(2, 0), orientation: "left")
-        XCTAssertEqual(sheet.busRipperLines.count, 1, "moved, not added")
-        XCTAssertEqual(sheet.busRipperLines.first?.from, point(2, 0))
-        XCTAssertEqual(sheet.busRipperLines.first?.to, point(1, 1), "left: up and to the left, as Horizon's connector")
-        XCTAssertEqual(sheet.busRipperTexts.map(\.text), ["D0"])
+        #expect(sheet.busRipperLines.count == 1, "moved, not added")
+        #expect(sheet.busRipperLines.first?.from == point(2, 0))
+        #expect(sheet.busRipperLines.first?.to == point(1, 1), "left: up and to the left, as Horizon's connector")
+        #expect(sheet.busRipperTexts.map(\.text) == ["D0"])
     }
 
     // MARK: - Writing
 
-    func testAPlacedLabelReachesTheFileWithItsJunction() throws {
+    @Test func testAPlacedLabelReachesTheFileWithItsJunction() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-net-label-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         let packageURL = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: packageURL)
         let project = try HorizontalProject.load(from: packageURL)
-        var sheet = try XCTUnwrap(project.schematic?.sheets.first)
+        var sheet = try #require(project.schematic?.sheets.first)
         sheet.netDetails["net-a"] = HorizontalNetDetails(id: "net-a", name: "SDA",
                                                          netClassID: sheet.netClasses.first?.id,
                                                          netClassName: sheet.netClasses.first?.name)
@@ -198,24 +198,24 @@ final class SchematicNetLabelToolTests: XCTestCase {
                                                   schematicURL: packageURL.appendingPathComponent("top_schematic.json"),
                                                   in: project, to: &archive)
 
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "top_schematic.json"))
-        let schematic = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let sheetJSON = try XCTUnwrap((schematic["sheets"] as? [String: Any])?[sheet.id] as? [String: Any])
-        let labels = try XCTUnwrap(sheetJSON["net_labels"] as? [String: Any])
-        XCTAssertNil(labels["stray"])
-        let written = try XCTUnwrap(labels["label-1"] as? [String: Any], "a placed label is a new entry")
-        XCTAssertEqual(written["junction"] as? String, "junction-1")
-        XCTAssertEqual(written["orientation"] as? String, "left")
-        XCTAssertEqual(written["last_net"] as? String, "net-a")
-        XCTAssertEqual(written["offsheet_refs"] as? Bool, true)
-        XCTAssertEqual(written["show_port"] as? Bool, false)
-        XCTAssertEqual((written["size"] as? NSNumber)?.doubleValue, HorizontalSchematicSheet.netLabelDefaultSize)
+        let data = try #require(archive.regularFileData(relativePath: "top_schematic.json"))
+        let schematic = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let sheetJSON = try #require((schematic["sheets"] as? [String: Any])?[sheet.id] as? [String: Any])
+        let labels = try #require(sheetJSON["net_labels"] as? [String: Any])
+        #expect(labels["stray"] == nil)
+        let written = try #require(labels["label-1"] as? [String: Any], "a placed label is a new entry")
+        #expect((written["junction"] as? String) == "junction-1")
+        #expect((written["orientation"] as? String) == "left")
+        #expect((written["last_net"] as? String) == "net-a")
+        #expect((written["offsheet_refs"] as? Bool) == true)
+        #expect((written["show_port"] as? Bool) == false)
+        #expect((written["size"] as? NSNumber)?.doubleValue == HorizontalSchematicSheet.netLabelDefaultSize)
 
         try archive.write(to: packageURL)
-        let reloaded = try XCTUnwrap(try HorizontalProject.load(from: packageURL).schematic?.sheets.first)
-        let label = try XCTUnwrap(reloaded.netLabels.first { $0.id == "label-1" })
-        XCTAssertEqual(label.text, "SDA")
-        XCTAssertEqual(label.position, point(4, 2))
-        XCTAssertEqual(label.orientation, "left")
+        let reloaded = try #require(try HorizontalProject.load(from: packageURL).schematic?.sheets.first)
+        let label = try #require(reloaded.netLabels.first { $0.id == "label-1" })
+        #expect(label.text == "SDA")
+        #expect(label.position == point(4, 2))
+        #expect(label.orientation == "left")
     }
 }

@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Deleting a plane, with Delete Plane Definition in its polygon's Plane
@@ -14,7 +14,13 @@ import XCTest
 /// The polygon under it stays, a polygon again: the board keeps a plane's
 /// polygon in the plane, as it loads it, so it has to be given back.
 @MainActor
-final class BoardDeletePlaneTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) final class BoardDeletePlaneTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     @MainActor private final class State: ObservableObject {
         @Published var change: HorizontalSelectionPropertyChangeCommand?
         var source: HorizontalBoard
@@ -61,13 +67,13 @@ final class BoardDeletePlaneTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-delete-plane-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject(blankBoard: true).write(to: url)
         project = try HorizontalProject.load(from: url)
         archive = try HorizontalProjectArchive.completeProject(from: url)
 
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         board.netDetails["gnd"] = HorizontalNetDetails(id: "gnd", name: "GND")
         let polygon = HorizontalPolygon(id: "pour", vertices: [
             HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: 20 * mm, y: 0),
@@ -76,15 +82,15 @@ final class BoardDeletePlaneTests: XCTestCase {
         let plane = HorizontalPlane(polygon: polygon, draft: HorizontalPlaneEditorDraft(netID: "gnd"))
         board.planes.append(plane)
         try HorizontalProjectJSONApplicator.apply(board: board, in: project, to: &archive)
-        XCTAssertEqual(try writtenKeys("planes"), [plane.id])
-        XCTAssertTrue(try writtenKeys("polygons").contains("pour"))
+        #expect(try writtenKeys("planes") == [plane.id])
+        #expect(try writtenKeys("polygons").contains("pour"))
         return (board, plane.id)
     }
 
     /// The ids of the board file's `planes` or `polygons` map.
     private func writtenKeys(_ key: String) throws -> Set<String> {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let data = try #require(archive.regularFileData(relativePath: "board.json"))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         return Set((json[key] as? [String: Any] ?? [:]).keys.map { $0.lowercased() })
     }
 
@@ -95,7 +101,7 @@ final class BoardDeletePlaneTests: XCTestCase {
     }
 
     private func mount(_ state: State) async throws -> NSWindow {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: Canvas(state: state)
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -106,7 +112,7 @@ final class BoardDeletePlaneTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         return window
     }
 
@@ -117,15 +123,15 @@ final class BoardDeletePlaneTests: XCTestCase {
             ref: ref, type: ref.type, propertyID: "deletePlaneDefinition", value: .bool(true), applyToAll: false))
         let deleted = await settle { state.planeEdits.count == 1 }
         state.undo.endUndoGrouping()
-        XCTAssertTrue(deleted)
-        let edit = try XCTUnwrap(state.planeEdits.first)
-        XCTAssertEqual(edit.actionName, "Delete Plane")
-        XCTAssertTrue(edit.board.planes.isEmpty)
-        XCTAssertEqual(edit.board.polygons.map(\.id), ["pour"], "the polygon stays, a polygon again")
+        #expect(deleted)
+        let edit = try #require(state.planeEdits.first)
+        #expect(edit.actionName == "Delete Plane")
+        #expect(edit.board.planes.isEmpty)
+        #expect(edit.board.polygons.map(\.id) == ["pour"], "the polygon stays, a polygon again")
         return edit.board
     }
 
-    func testDeletePlaneDefinitionOnItsPolygonTakesThePlaneOutOfTheFile() async throws {
+    @Test(.requiresMetal) func testDeletePlaneDefinitionOnItsPolygonTakesThePlaneOutOfTheFile() async throws {
         let (board, planeID) = try fixture()
         let state = State(board)
         let window = try await mount(state)
@@ -136,16 +142,16 @@ final class BoardDeletePlaneTests: XCTestCase {
         let selected = await settle {
             state.details.groups.map(\.type) == [.polygonEdge] && state.details.groups.first?.items.first?.ref.vertex == 1
         }
-        XCTAssertTrue(selected, "the polygon's edge stays selected: \(state.details.groups.map(\.type))")
+        #expect(selected, "the polygon's edge stays selected: \(state.details.groups.map(\.type))")
         let usage = state.details.groups.first?.items.first?.properties.first { $0.id == "usage" }
-        XCTAssertEqual(usage?.value, .readOnly("Polygon"))
+        #expect(usage?.value == .readOnly("Polygon"))
 
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        XCTAssertFalse(try writtenKeys("planes").contains(planeID), "the plane is gone from the file")
-        XCTAssertTrue(try writtenKeys("polygons").contains("pour"), "and its polygon is not")
+        #expect(try !writtenKeys("planes").contains(planeID), "the plane is gone from the file")
+        #expect(try writtenKeys("polygons").contains("pour"), "and its polygon is not")
     }
 
-    func testDeletePlaneDefinitionOnThePlaneTakesItOutOfTheFile() async throws {
+    @Test(.requiresMetal) func testDeletePlaneDefinitionOnThePlaneTakesItOutOfTheFile() async throws {
         let (board, planeID) = try fixture()
         let state = State(board)
         let window = try await mount(state)
@@ -154,8 +160,8 @@ final class BoardDeletePlaneTests: XCTestCase {
         let after = try await deleteThePlane(state, on: HorizontalSelectableRef(
             id: planeID, type: .plane, layer: HorizontalBoardLayers.topCopper))
         try HorizontalProjectJSONApplicator.apply(board: after, in: project, to: &archive)
-        XCTAssertFalse(try writtenKeys("planes").contains(planeID))
-        XCTAssertTrue(try writtenKeys("polygons").contains("pour"))
+        #expect(try !writtenKeys("planes").contains(planeID))
+        #expect(try writtenKeys("polygons").contains("pour"))
     }
 }
 #endif

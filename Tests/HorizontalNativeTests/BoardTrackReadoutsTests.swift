@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The board inspector's readouts for selected tracks, as a mounted board
@@ -9,7 +9,7 @@ import XCTest
 /// parallel tracks), the Measure buttons that fill the Length Tuning window,
 /// and the Differential pair row on a paired net, whose edits go to the project edit.
 @MainActor
-final class BoardTrackReadoutsTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct BoardTrackReadoutsTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         @Published var command: HorizontalSelectionPropertyChangeCommand?
@@ -78,8 +78,7 @@ final class BoardTrackReadoutsTests: XCTestCase {
         return predicate()
     }
 
-    func testSelectedTracksShowHorizonsHUDAndMeasure() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testSelectedTracksShowHorizonsHUDAndMeasure() async throws {
         _ = NSApplication.shared
         let state = State(board())
         let hosted = NSHostingView(rootView: Pane(state: state)
@@ -93,56 +92,56 @@ final class BoardTrackReadoutsTests: XCTestCase {
         defer { window.close() }
 
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         state.actions?.dispatch(.selectAll)
         func tracks() -> HorizontalSelectionDetailGroup? { state.details.groups.first { $0.type == .track } }
         let selected = await settle { tracks()?.items.count == 2 }
-        XCTAssertTrue(selected, "\(state.details.groups.map(\.title))")
-        let group = try XCTUnwrap(tracks())
+        #expect(selected, "\(state.details.groups.map(\.title))")
+        let group = try #require(tracks())
         let rows = Dictionary(uniqueKeysWithValues: group.summary.map { ($0.label, $0.value) })
-        XCTAssertEqual(rows["Total length"], "20.000 mm")
-        XCTAssertEqual(rows["Spacing"], "0.300 mm")
-        XCTAssertEqual(rows["Gap"], "0.150 mm")
-        XCTAssertEqual(rows["Nets"], "2")
-        XCTAssertEqual(group.actions.map(\.title), ["Measure", "Measure All"])
+        #expect(rows["Total length"] == "20.000 mm")
+        #expect(rows["Spacing"] == "0.300 mm")
+        #expect(rows["Gap"] == "0.150 mm")
+        #expect(rows["Nets"] == "2")
+        #expect(group.actions.map(\.title) == ["Measure", "Measure All"])
 
         // A paired track's own Differential pair row, editable through the host.
-        let primary = try XCTUnwrap(group.items.first { $0.ref.id == "t-p" })
-        let row = try XCTUnwrap(primary.properties.first { $0.id == HorizontalDiffpairProperty.id })
-        XCTAssertEqual(row.value, .choice(txn))
-        XCTAssertTrue(row.isEditable)
+        let primary = try #require(group.items.first { $0.ref.id == "t-p" })
+        let row = try #require(primary.properties.first { $0.id == HorizontalDiffpairProperty.id })
+        #expect(row.value == .choice(txn))
+        #expect(row.isEditable)
 
         // Measure All: the selected tracks to the window, every track of their nets.
         state.command = HorizontalSelectionPropertyChangeCommand(change: HorizontalSelectionPropertyChange(
             ref: primary.ref, type: .track, propertyID: HorizontalTrackSelectionSummary.measureAllActionID,
             value: .bool(true), applyToAll: true))
         let measuredAll = await settle { !state.measured.isEmpty }
-        XCTAssertTrue(measuredAll)
-        XCTAssertEqual(state.measured.first?.tracks, ["t-p", "t-n"])
-        XCTAssertEqual(state.measured.first?.allTracks, true)
+        #expect(measuredAll)
+        #expect(state.measured.first?.tracks == ["t-p", "t-n"])
+        #expect(state.measured.first?.allTracks == true)
 
         // Choosing None clears the pair, as one project edit.
         state.command = HorizontalSelectionPropertyChangeCommand(change: HorizontalSelectionPropertyChange(
             ref: primary.ref, type: .track, propertyID: HorizontalDiffpairProperty.id,
             value: .choice(HorizontalDiffpairProperty.noneID), applyToAll: false))
         let edited = await settle { !state.edits.isEmpty }
-        XCTAssertTrue(edited)
-        XCTAssertEqual(state.edits.first?.actionName, "Clear Differential Pair")
-        XCTAssertEqual(state.edits.first?.ops.first?.string("op"), "clear_diffpair")
-        XCTAssertEqual(state.edits.first?.ops.first?.string("net"), tx)
-        XCTAssertEqual(state.board.tracks.count, 2, "the board itself is left to the project edit's reload")
+        #expect(edited)
+        #expect(state.edits.first?.actionName == "Clear Differential Pair")
+        #expect(state.edits.first?.ops.first?.string("op") == "clear_diffpair")
+        #expect(state.edits.first?.ops.first?.string("net") == tx)
+        #expect(state.board.tracks.count == 2, "the board itself is left to the project edit's reload")
     }
 
-    func testTheTuningWindowShowsItsList() throws {
+    @Test func testTheTuningWindowShowsItsList() throws {
         let model = HorizontalLengthTuningModel()
         model.update(board: board())
         model.add(trackIDs: ["t-p", "t-n"], allTracks: false)
         let controller = HorizontalLengthTuningWindowController()
         controller.show(projectName: "Readouts", model: model)
         defer { controller.close() }
-        XCTAssertTrue(controller.isVisible)
-        XCTAssertEqual(model.measurements.count, 2)
-        XCTAssertEqual(model.measurements.map(\.length), [10 * mm, 10 * mm])
+        #expect(controller.isVisible)
+        #expect(model.measurements.count == 2)
+        #expect(model.measurements.map(\.length) == [10 * mm, 10 * mm])
     }
 }
 #endif

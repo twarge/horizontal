@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A move that takes one of the moving junctions to where another moving
@@ -11,7 +11,7 @@ import XCTest
 /// the top pins in the preview, and a commit there would have joined P12V
 /// to GND.
 @MainActor
-final class SchematicMoveOntoItselfTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct SchematicMoveOntoItselfTests {
     @MainActor private final class State {
         var source: HorizontalSchematicSheet
         var committed: HorizontalSchematicSheet?
@@ -77,7 +77,7 @@ final class SchematicMoveOntoItselfTests: XCTestCase {
 
     private func committedMove(by delta: HorizontalPoint, of sheet: HorizontalSchematicSheet? = nil,
                                symbolOnly: Bool = false) async throws -> HorizontalSchematicSheet {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for the canvas") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required for the canvas") }
         _ = NSApplication.shared
         let state = State(sheet ?? fixture())
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -94,14 +94,14 @@ final class SchematicMoveOntoItselfTests: XCTestCase {
             return predicate()
         }
         let mounted = await settle { state.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         if symbolOnly {
             state.actions?.selectComponents?(["component"])
         } else {
             state.actions?.dispatch(.selectAll)
         }
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
         // A grid step at a time, as the arrow keys move it, through the step
         // that puts one junction where the other started.
         let count = Int((abs(delta.y) / 1_250_000).rounded())
@@ -112,40 +112,40 @@ final class SchematicMoveOntoItselfTests: XCTestCase {
         }
         state.actions?.dispatch(.commitInteraction)
         let committed = await settle { state.committed != nil }
-        XCTAssertTrue(committed, "the move commits without asking which net to keep")
-        return try XCTUnwrap(state.committed)
+        #expect(committed, "the move commits without asking which net to keep")
+        return try #require(state.committed)
     }
 
     private func assertMovedApart(_ sheet: HorizontalSchematicSheet, by delta: HorizontalPoint,
                                   from original: HorizontalSchematicSheet? = nil,
-                                  file: StaticString = #filePath, line: UInt = #line) {
+                                  sourceLocation: SourceLocation = #_sourceLocation) {
         let original = original ?? fixture()
-        XCTAssertEqual(Set(sheet.junctions.keys), ["p", "g"], "neither junction swallowed the other", file: file, line: line)
+        #expect(Set(sheet.junctions.keys) == ["p", "g"], "neither junction swallowed the other", sourceLocation: sourceLocation)
         for id in ["p", "g"] {
-            XCTAssertEqual(sheet.junctions[id], original.junctions[id].map { $0 + delta }, id, file: file, line: line)
+            #expect(sheet.junctions[id] == original.junctions[id].map { $0 + delta }, Comment(rawValue: id), sourceLocation: sourceLocation)
         }
-        XCTAssertEqual(sheet.junctionNetIDs["p"], "p", file: file, line: line)
-        XCTAssertEqual(sheet.junctionNetIDs["g"], "g", file: file, line: line)
+        #expect(sheet.junctionNetIDs["p"] == "p", sourceLocation: sourceLocation)
+        #expect(sheet.junctionNetIDs["g"] == "g", sourceLocation: sourceLocation)
         for wire in original.netLines {
             let moved = sheet.netLines.first { $0.id == wire.id }
-            XCTAssertEqual(moved?.from, wire.from + delta, wire.id, file: file, line: line)
-            XCTAssertEqual(moved?.to, wire.to + delta, wire.id, file: file, line: line)
+            #expect(moved?.from == wire.from + delta, Comment(rawValue: wire.id), sourceLocation: sourceLocation)
+            #expect(moved?.to == wire.to + delta, Comment(rawValue: wire.id), sourceLocation: sourceLocation)
         }
     }
 
-    func testMovingDownOntoTheLowerJunctionKeepsBothJunctions() async throws {
+    @Test(.requiresMetal) func testMovingDownOntoTheLowerJunctionKeepsBothJunctions() async throws {
         let delta = HorizontalPoint(x: 0, y: -15_000_000)
         assertMovedApart(try await committedMove(by: delta), by: delta)
     }
 
-    func testMovingUpOntoTheUpperJunctionKeepsBothJunctions() async throws {
+    @Test(.requiresMetal) func testMovingUpOntoTheUpperJunctionKeepsBothJunctions() async throws {
         let delta = HorizontalPoint(x: 0, y: 15_000_000)
         assertMovedApart(try await committedMove(by: delta), by: delta)
     }
 
     /// Moved alone, the symbol takes the junctions on its pins through its
     /// connection plan, whose merges wait for the move to finish as well.
-    func testASymbolMovedAloneOntoItsOwnPinsKeepsItsNetsApart() async throws {
+    @Test(.requiresMetal) func testASymbolMovedAloneOntoItsOwnPinsKeepsItsNetsApart() async throws {
         let original = junctionsOnPins()
         for delta in [HorizontalPoint(x: 0, y: -10_000_000), HorizontalPoint(x: 0, y: 10_000_000)] {
             let moved = try await committedMove(by: delta, of: original, symbolOnly: true)
@@ -154,13 +154,13 @@ final class SchematicMoveOntoItselfTests: XCTestCase {
             // the nets stay two.
             for wire in original.netLines {
                 let line = moved.netLines.first { $0.id == wire.id }
-                XCTAssertEqual(line?.from, wire.from + delta, "\(wire.id) \(delta)")
-                XCTAssertEqual(line?.to, wire.to, "\(wire.id) \(delta)")
-                XCTAssertEqual(line?.netID, wire.netID, "\(wire.id) \(delta)")
+                #expect(line?.from == wire.from + delta, "\(wire.id) \(delta)")
+                #expect(line?.to == wire.to, "\(wire.id) \(delta)")
+                #expect(line?.netID == wire.netID, "\(wire.id) \(delta)")
             }
-            XCTAssertEqual(moved.junctionNetIDs["p-end"], "p", "\(delta)")
-            XCTAssertEqual(moved.junctionNetIDs["g-end"], "g", "\(delta)")
-            XCTAssertEqual(Set(moved.netDetails.keys), ["p", "g"], "\(delta)")
+            #expect(moved.junctionNetIDs["p-end"] == "p", "\(delta)")
+            #expect(moved.junctionNetIDs["g-end"] == "g", "\(delta)")
+            #expect(Set(moved.netDetails.keys) == ["p", "g"], "\(delta)")
         }
     }
 }

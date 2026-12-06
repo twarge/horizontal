@@ -1,12 +1,12 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A package's Omit Silkscreen and Omit Outline hold in the 3D view and the
 /// exports as on the board canvas: the loader keeps the omitted artwork so
 /// the canvas can toggle the flags live, and the 3D scene and the Gerbers
 /// drew every package's silkscreen whatever its flags said.
-final class HorizontalPackageOmissionsTests: XCTestCase {
+@Suite struct HorizontalPackageOmissionsTests {
     private typealias Fixture = HorizontalGerberExportFixture
     private let mm = 1_000_000.0
     private let silk = HorizontalBoardLayers.topSilkscreen
@@ -55,29 +55,29 @@ final class HorizontalPackageOmissionsTests: XCTestCase {
         return board
     }
 
-    func testTheBoardLosesWhatThePackagesOmit() {
+    @Test func testTheBoardLosesWhatThePackagesOmit() {
         let full = board()
         let made = full.omittingPackageArtwork()
         func ids<T>(_ items: [T], _ id: (T) -> String) -> Set<String> { Set(items.map(id)) }
 
-        XCTAssertEqual(ids(made.packageLines, \.id), ids(full.packageLines, \.id).subtracting(["pa/line/silk"]),
-                       "pa's silkscreen line goes; outline lines stay, as Horizon's omit_outline takes only polygons")
-        XCTAssertEqual(ids(made.packageArcs, \.id), ["pb/arc/silk", "pc/arc/silk"])
-        XCTAssertEqual(ids(made.packagePolygons, \.id), ids(full.packagePolygons, \.id).subtracting(["pa/polygon/silk", "pb/polygon/outline"]))
-        XCTAssertEqual(ids(made.packageTexts, \.id), ["pa/text/smashed", "pb/text/rd", "pc/text/rd"],
-                       "the text smashed out of pa is the board's")
-        XCTAssertEqual(made.lines, full.lines, "the board's own silkscreen stays")
-        XCTAssertEqual(made.packages, full.packages)
+        #expect(ids(made.packageLines, \.id) == ids(full.packageLines, \.id).subtracting(["pa/line/silk"]),
+                "pa's silkscreen line goes; outline lines stay, as Horizon's omit_outline takes only polygons")
+        #expect(ids(made.packageArcs, \.id) == ["pb/arc/silk", "pc/arc/silk"])
+        #expect(ids(made.packagePolygons, \.id) == ids(full.packagePolygons, \.id).subtracting(["pa/polygon/silk", "pb/polygon/outline"]))
+        #expect(ids(made.packageTexts, \.id) == ["pa/text/smashed", "pb/text/rd", "pc/text/rd"],
+                "the text smashed out of pa is the board's")
+        #expect(made.lines == full.lines, "the board's own silkscreen stays")
+        #expect(made.packages == full.packages)
 
         let plain = board(omitting: false)
         let kept = plain.omittingPackageArtwork()
-        XCTAssertEqual(kept.packageLines, plain.packageLines, "nothing omitted, nothing taken")
-        XCTAssertEqual(kept.packageArcs, plain.packageArcs)
-        XCTAssertEqual(kept.packagePolygons, plain.packagePolygons)
-        XCTAssertEqual(kept.packageTexts, plain.packageTexts)
+        #expect(kept.packageLines == plain.packageLines, "nothing omitted, nothing taken")
+        #expect(kept.packageArcs == plain.packageArcs)
+        #expect(kept.packagePolygons == plain.packagePolygons)
+        #expect(kept.packageTexts == plain.packageTexts)
     }
 
-    func testThe3DSilkscreenLeavesOutAnOmittedPackagesOwn() {
+    @Test func testThe3DSilkscreenLeavesOutAnOmittedPackagesOwn() {
         func silkOnly(_ board: HorizontalBoard, package: String) -> HorizontalBoard {
             var board = board
             func kept(_ id: String, _ layer: Int?) -> Bool { layer == silk && id.hasPrefix("\(package)/") }
@@ -89,29 +89,29 @@ final class HorizontalPackageOmissionsTests: XCTestCase {
             return board
         }
         let shown = silkOnly(board(omitting: false), package: "pa")
-        XCTAssertGreaterThan(BoardSceneFactory.silkscreenGeometryCount(for: shown), 0, "pa's silkscreen is drawn")
+        #expect(BoardSceneFactory.silkscreenGeometryCount(for: shown) > 0, "pa's silkscreen is drawn")
         let omitted = silkOnly(board(), package: "pa")
-        XCTAssertEqual(BoardSceneFactory.silkscreenGeometryCount(for: omitted), 0, "pa omits it")
+        #expect(BoardSceneFactory.silkscreenGeometryCount(for: omitted) == 0, "pa omits it")
 
         var smashed = omitted
         smashed.packageTexts = board().packageTexts.filter(\.fromSmash)
-        XCTAssertGreaterThan(BoardSceneFactory.silkscreenGeometryCount(for: smashed), 0, "the text smashed out of pa is drawn")
+        #expect(BoardSceneFactory.silkscreenGeometryCount(for: smashed) > 0, "the text smashed out of pa is drawn")
     }
 
     /// The top silkscreen Gerber has no line of pa's and the outline Gerber
     /// none of pb's outline polygon; pc's, and the board's own, are there.
-    func testTheGerbersLeaveOutWhatThePackagesOmit() throws {
+    @Test func testTheGerbersLeaveOutWhatThePackagesOmit() throws {
         let gerbers = try Fixture.exportGerbers(board: board())
-        let silkscreen = try XCTUnwrap(gerbers[silk])
-        XCTAssertFalse(silkscreen.contains(Fixture.coordinate(point(0, 2))), "pa's silkscreen line")
-        XCTAssertFalse(silkscreen.contains(Fixture.coordinate(point(0, 0))), "pa's silkscreen polygon")
-        XCTAssertTrue(silkscreen.contains(Fixture.coordinate(point(10, 2))), "pb's silkscreen line")
-        XCTAssertTrue(silkscreen.contains(Fixture.coordinate(point(20, 2))), "pc's silkscreen line")
-        XCTAssertTrue(silkscreen.contains(Fixture.coordinate(point(30, 2))), "the board's own")
+        let silkscreen = try #require(gerbers[silk])
+        #expect(!silkscreen.contains(Fixture.coordinate(point(0, 2))), "pa's silkscreen line")
+        #expect(!silkscreen.contains(Fixture.coordinate(point(0, 0))), "pa's silkscreen polygon")
+        #expect(silkscreen.contains(Fixture.coordinate(point(10, 2))), "pb's silkscreen line")
+        #expect(silkscreen.contains(Fixture.coordinate(point(20, 2))), "pc's silkscreen line")
+        #expect(silkscreen.contains(Fixture.coordinate(point(30, 2))), "the board's own")
 
-        let outlines = try XCTUnwrap(gerbers[outline])
-        XCTAssertTrue(outlines.contains(Fixture.coordinate(point(4, 0))), "pa's outline polygon")
-        XCTAssertFalse(outlines.contains(Fixture.coordinate(point(14, 0))), "pb omits its outline")
-        XCTAssertTrue(outlines.contains(Fixture.coordinate(point(24, 0))), "pc's outline polygon")
+        let outlines = try #require(gerbers[outline])
+        #expect(outlines.contains(Fixture.coordinate(point(4, 0))), "pa's outline polygon")
+        #expect(!outlines.contains(Fixture.coordinate(point(14, 0))), "pb omits its outline")
+        #expect(outlines.contains(Fixture.coordinate(point(24, 0))), "pc's outline polygon")
     }
 }

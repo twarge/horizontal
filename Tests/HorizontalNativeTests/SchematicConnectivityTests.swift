@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Horizon's wiring upkeep after an edit, as `HorizontalSchematicConnectivity`
 /// applies it: wires of one net laid over each other heal, a wire ending on
 /// another's side makes a T, a junction put on a pin connects it, and nets
 /// that touch merge by Horizon's rules.
-final class SchematicConnectivityTests: XCTestCase {
+@Suite struct SchematicConnectivityTests {
     private let grid = 1_250_000.0
 
     private func point(_ x: Double, _ y: Double) -> HorizontalPoint { .init(x: x * grid, y: y * grid) }
@@ -52,7 +53,7 @@ final class SchematicConnectivityTests: XCTestCase {
 
     // MARK: - Healing
 
-    func testWiresOfOneNetLaidOverEachOtherHealIntoOne() {
+    @Test func testWiresOfOneNetLaidOverEachOtherHealIntoOne() {
         var sheet = sheet()
         addJunction("a0", point(0, 0), net: "a", to: &sheet)
         addJunction("a10", point(10, 0), net: "a", to: &sheet)
@@ -65,11 +66,11 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.healNetLines()
 
-        XCTAssertEqual(spans(sheet), ["0,0-15,0"])
-        XCTAssertEqual(Set(sheet.junctions.keys), ["a0", "b15"])
+        #expect(spans(sheet) == ["0,0-15,0"])
+        #expect(Set(sheet.junctions.keys) == ["a0", "b15"])
     }
 
-    func testAWireInsideAnotherOfItsNetDisappearsIntoIt() {
+    @Test func testAWireInsideAnotherOfItsNetDisappearsIntoIt() {
         var sheet = sheet()
         for (id, x) in [("j0", 0.0), ("j3", 3.0), ("j6", 6.0), ("j10", 10.0)] {
             addJunction(id, point(x, 0), net: "a", to: &sheet)
@@ -81,12 +82,12 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.healNetLines()
 
-        XCTAssertEqual(spans(sheet), ["0,0-10,0"])
-        XCTAssertEqual(sheet.netLines.map(\.id), ["long"])
-        XCTAssertEqual(Set(sheet.junctions.keys), ["j0", "j10"])
+        #expect(spans(sheet) == ["0,0-10,0"])
+        #expect(sheet.netLines.map(\.id) == ["long"])
+        #expect(Set(sheet.junctions.keys) == ["j0", "j10"])
     }
 
-    func testAWireEndingOnAnotherOfItsNetMakesAT() {
+    @Test func testAWireEndingOnAnotherOfItsNetMakesAT() {
         var sheet = sheet()
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
         addJunction("j10", point(10, 0), net: "a", to: &sheet)
@@ -99,12 +100,12 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.healNetLines()
 
-        XCTAssertEqual(spans(sheet), ["0,0-4,0", "10,0-4,0", "4,0-4,5"])
+        #expect(spans(sheet) == ["0,0-4,0", "10,0-4,0", "4,0-4,5"])
         let atFoot = sheet.netLines.filter { [$0.schematicFrom, $0.schematicTo].contains(.junction("foot")) }
-        XCTAssertEqual(atFoot.count, 3, "three wires meet at the foot, which draws a dot")
+        #expect(atFoot.count == 3, "three wires meet at the foot, which draws a dot")
     }
 
-    func testWiresOfDifferentNetsAreLeftAlone() {
+    @Test func testWiresOfDifferentNetsAreLeftAlone() {
         var sheet = sheet()
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
         addJunction("j10", point(10, 0), net: "a", to: &sheet)
@@ -118,11 +119,11 @@ final class SchematicConnectivityTests: XCTestCase {
             wire("over", "b6", point(6, 0), "b8", point(8, 0), net: "b"),
         ]
 
-        XCTAssertTrue(sheet.healNetLines().isEmpty)
-        XCTAssertEqual(sheet.netLines.map(\.id), ["run", "stem", "over"])
+        #expect(sheet.healNetLines().isEmpty)
+        #expect(sheet.netLines.map(\.id) == ["run", "stem", "over"])
     }
 
-    func testAPinOfTheNetPartwayAlongAWireSplitsItAtThePin() {
+    @Test func testAPinOfTheNetPartwayAlongAWireSplitsItAtThePin() {
         var sheet = sheet()
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
         addJunction("j10", point(10, 0), net: "a", to: &sheet)
@@ -131,11 +132,11 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.healNetLines()
 
-        XCTAssertEqual(spans(sheet), ["0,0-5,0", "10,0-5,0"])
-        XCTAssertEqual(sheet.netLines.filter { [$0.schematicFrom, $0.schematicTo].contains(.pin("sym/p")) }.count, 2)
+        #expect(spans(sheet) == ["0,0-5,0", "10,0-5,0"])
+        #expect(sheet.netLines.filter { [$0.schematicFrom, $0.schematicTo].contains(.pin("sym/p")) }.count == 2)
     }
 
-    func testALabelHeldJunctionKeepsTheSplit() {
+    @Test func testALabelHeldJunctionKeepsTheSplit() {
         var sheet = sheet()
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
         addJunction("j10", point(10, 0), net: "a", to: &sheet)
@@ -146,13 +147,13 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.healNetLines()
 
-        XCTAssertEqual(spans(sheet), ["0,0-5,0", "10,0-5,0"])
-        XCTAssertNotNil(sheet.junctions["label"])
+        #expect(spans(sheet) == ["0,0-5,0", "10,0-5,0"])
+        #expect(sheet.junctions["label"] != nil)
     }
 
     // MARK: - Connecting what an edit put down
 
-    func testAJunctionMovedOntoAFreePinConnectsItToTheWiresNet() {
+    @Test func testAJunctionMovedOntoAFreePinConnectsItToTheWiresNet() {
         var sheet = sheet()
         addSymbol(pinAt: point(5, 0), connection: nil, to: &sheet)
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
@@ -161,18 +162,18 @@ final class SchematicConnectivityTests: XCTestCase {
         let touched: Set<String> = [HorizontalCanvasModeSupport.pointKey(point(5, 0))]
 
         sheet.connectCoincident(at: touched)
-        XCTAssertTrue(sheet.netConflicts(touching: touched).isEmpty)
+        #expect(sheet.netConflicts(touching: touched).isEmpty)
         sheet.spreadNets(touching: touched)
 
-        XCTAssertNil(sheet.junctions["end"], "the pin takes the junction's wire")
-        XCTAssertEqual(sheet.netLines.first?.schematicTo, .pin("sym/p"))
-        XCTAssertEqual(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID, "a")
-        XCTAssertEqual(sheet.symbolPins.first { $0.id == "sym/pin/p" }?.netID, "a")
-        XCTAssertTrue(sheet.symbolPins.filter { $0.id.hasPrefix("sym/pin-connector/p") }.isEmpty,
-                      "a connected pin draws no open box")
+        #expect(sheet.junctions["end"] == nil, "the pin takes the junction's wire")
+        #expect(sheet.netLines.first?.schematicTo == .pin("sym/p"))
+        #expect(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID == "a")
+        #expect(sheet.symbolPins.first { $0.id == "sym/pin/p" }?.netID == "a")
+        #expect(sheet.symbolPins.filter { $0.id.hasPrefix("sym/pin-connector/p") }.isEmpty,
+                "a connected pin draws no open box")
     }
 
-    func testAWireWithNoNetReachingAFreePinGivesBothANewNet() {
+    @Test func testAWireWithNoNetReachingAFreePinGivesBothANewNet() {
         var sheet = sheet()
         addSymbol(pinAt: point(5, 0), connection: nil, to: &sheet)
         addJunction("j0", point(0, 0), net: nil, to: &sheet)
@@ -182,14 +183,14 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.spreadNets(touching: touched)
 
-        let netID = try? XCTUnwrap(sheet.netLines.first?.netID)
-        XCTAssertNotNil(netID)
-        XCTAssertEqual(sheet.netDetails[netID ?? ""]?.name, "")
-        XCTAssertEqual(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID, netID)
-        XCTAssertEqual(sheet.junctionNetIDs["j0"], netID)
+        let netID = try? #require(sheet.netLines.first?.netID)
+        #expect(netID != nil)
+        #expect(sheet.netDetails[netID ?? ""]?.name == "")
+        #expect(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID == netID)
+        #expect(sheet.junctionNetIDs["j0"] == netID)
     }
 
-    func testANoConnectPinIsNotConnected() {
+    @Test func testANoConnectPinIsNotConnected() {
         var sheet = sheet()
         addSymbol(pinAt: point(5, 0), connection: .notConnected, to: &sheet)
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
@@ -200,11 +201,11 @@ final class SchematicConnectivityTests: XCTestCase {
         sheet.connectCoincident(at: touched)
         sheet.spreadNets(touching: touched)
 
-        XCTAssertNotNil(sheet.junctions["end"])
-        XCTAssertNil(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID)
+        #expect(sheet.junctions["end"] != nil)
+        #expect(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID == nil)
     }
 
-    func testJunctionsOfTwoNetsOnOnePointAreAConflict() {
+    @Test func testJunctionsOfTwoNetsOnOnePointAreAConflict() {
         var sheet = sheet()
         addJunction("a0", point(0, 0), net: "a", to: &sheet)
         addJunction("a5", point(5, 0), net: "a", to: &sheet)
@@ -218,14 +219,14 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.connectCoincident(at: touched)
 
-        XCTAssertEqual(sheet.junctions.count, 3)
-        XCTAssertEqual(sheet.netConflicts(touching: touched), [["a", "b"]])
-        XCTAssertTrue(sheet.netConflicts(touching: [HorizontalCanvasModeSupport.pointKey(point(40, 40))]).isEmpty)
+        #expect(sheet.junctions.count == 3)
+        #expect(sheet.netConflicts(touching: touched) == [["a", "b"]])
+        #expect(sheet.netConflicts(touching: [HorizontalCanvasModeSupport.pointKey(point(40, 40))]).isEmpty)
     }
 
     // MARK: - Add Vertex (K)
 
-    func testAVertexAddedOffTheWireLeavesACorner() throws {
+    @Test func testAVertexAddedOffTheWireLeavesACorner() throws {
         var sheet = sheet()
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
         addJunction("j10", point(10, 0), net: "a", to: &sheet)
@@ -234,12 +235,12 @@ final class SchematicConnectivityTests: XCTestCase {
         let corner = HorizontalSchematicWireTool.splitWire(at: 0, point: point(4, 3), in: &sheet)
         sheet.healNetLines()
 
-        XCTAssertEqual(spans(sheet), ["0,0-4,3", "10,0-4,3"])
-        XCTAssertEqual(sheet.junctionNetIDs[corner], "a")
-        XCTAssertEqual(sheet.netLines.first { $0.id == "run" }?.schematicTo, .junction(corner))
+        #expect(spans(sheet) == ["0,0-4,3", "10,0-4,3"])
+        #expect(sheet.junctionNetIDs[corner] == "a")
+        #expect(sheet.netLines.first { $0.id == "run" }?.schematicTo == .junction(corner))
     }
 
-    func testAVertexPutDownInLineWithTheWireGoesAgain() {
+    @Test func testAVertexPutDownInLineWithTheWireGoesAgain() {
         var sheet = sheet()
         addJunction("j0", point(0, 0), net: "a", to: &sheet)
         addJunction("j10", point(10, 0), net: "a", to: &sheet)
@@ -248,8 +249,8 @@ final class SchematicConnectivityTests: XCTestCase {
         let corner = HorizontalSchematicWireTool.splitWire(at: 0, point: point(4, 0), in: &sheet)
         sheet.healNetLines()
 
-        XCTAssertEqual(spans(sheet), ["0,0-10,0"])
-        XCTAssertNil(sheet.junctions[corner])
+        #expect(spans(sheet) == ["0,0-10,0"])
+        #expect(sheet.junctions[corner] == nil)
     }
 
     // MARK: - Deleting a wire whose junction went
@@ -264,28 +265,28 @@ final class SchematicConnectivityTests: XCTestCase {
         return sheet
     }
 
-    func testAPinStillWiredThroughAStaleJunctionEndRaisesNoWarning() {
+    @Test func testAPinStillWiredThroughAStaleJunctionEndRaisesNoWarning() {
         let sheet = wireToAPinThatTookItsJunction()
         let messages = HorizontalSchematicWarnings.evaluate(sheet).flatMap(\.messages)
-        XCTAssertFalse(messages.contains { $0.hasPrefix("Pin connected to net") }, "\(messages)")
+        #expect(!(messages.contains { $0.hasPrefix("Pin connected to net") }), "\(messages)")
     }
 
-    func testDeletingTheWireTakesThePinOffTheNet() {
+    @Test func testDeletingTheWireTakesThePinOffTheNet() {
         var sheet = wireToAPinThatTookItsJunction()
         let before = sheet.netLines
         sheet.netLines.removeAll()
         sheet.disconnectPinsLeftWithoutWires(netLinesBefore: before)
 
-        XCTAssertNil(sheet.componentInfo["comp"]?.connections["gate/p"])
-        XCTAssertEqual(sheet.removedConnections, ["comp": ["gate/p"]])
-        XCTAssertNil(sheet.symbolPins.first { $0.id == "sym/pin/p" }?.netID)
+        #expect(sheet.componentInfo["comp"]?.connections["gate/p"] == nil)
+        #expect(sheet.removedConnections == ["comp": ["gate/p"]])
+        #expect(sheet.symbolPins.first { $0.id == "sym/pin/p" }?.netID == nil)
         let messages = HorizontalSchematicWarnings.evaluate(sheet).flatMap(\.messages)
-        XCTAssertFalse(messages.contains { $0.hasPrefix("Pin connected to net") }, "\(messages)")
+        #expect(!(messages.contains { $0.hasPrefix("Pin connected to net") }), "\(messages)")
     }
 
     // MARK: - Merging nets
 
-    func testMergeVerdictsFollowHorizon() {
+    @Test func testMergeVerdictsFollowHorizon() {
         var sheet = sheet()
         sheet.netDetails["gnd"] = HorizontalNetDetails(id: "gnd", name: "GND", isPower: true)
         sheet.netDetails["vcc"] = HorizontalNetDetails(id: "vcc", name: "VCC", isPower: true)
@@ -294,19 +295,19 @@ final class SchematicConnectivityTests: XCTestCase {
         sheet.busDetails = [HorizontalBusDetails(id: "bus", name: "D", members: [.init(id: "m", name: "D0", netID: "d0")])]
         sheet.netDetails["d0"] = HorizontalNetDetails(id: "d0", name: "D0")
 
-        XCTAssertEqual(sheet.netMergeVerdict("gnd", into: "u"), .merge(from: "u", into: "gnd"))
-        XCTAssertEqual(sheet.netMergeVerdict("gnd", into: "vcc"), .refuse("Can't merge power nets"))
-        XCTAssertEqual(sheet.netMergeVerdict("port", into: "a"), .merge(from: "a", into: "port"))
-        XCTAssertEqual(sheet.netMergeVerdict("a", into: "b"), .ask("a", "b"))
-        XCTAssertEqual(sheet.netMergeVerdict("a", into: "u"), .merge(from: "u", into: "a"))
-        XCTAssertEqual(sheet.netMergeVerdict("u", into: "a"), .merge(from: "u", into: "a"))
-        XCTAssertEqual(sheet.netMergeVerdict("d0", into: "a"), .merge(from: "a", into: "d0"))
-        XCTAssertEqual(sheet.netMergeVerdict("d0", into: "gnd"), .refuse("Can't merge a power net and a bussed net"))
-        XCTAssertEqual(sheet.netMergeVerdict("u", into: "n", preferring: ["n"]), .merge(from: "n", into: "u"),
-                       "a net the edit made gives way to one that exists")
+        #expect(sheet.netMergeVerdict("gnd", into: "u") == .merge(from: "u", into: "gnd"))
+        #expect(sheet.netMergeVerdict("gnd", into: "vcc") == .refuse("Can't merge power nets"))
+        #expect(sheet.netMergeVerdict("port", into: "a") == .merge(from: "a", into: "port"))
+        #expect(sheet.netMergeVerdict("a", into: "b") == .ask("a", "b"))
+        #expect(sheet.netMergeVerdict("a", into: "u") == .merge(from: "u", into: "a"))
+        #expect(sheet.netMergeVerdict("u", into: "a") == .merge(from: "u", into: "a"))
+        #expect(sheet.netMergeVerdict("d0", into: "a") == .merge(from: "a", into: "d0"))
+        #expect(sheet.netMergeVerdict("d0", into: "gnd") == .refuse("Can't merge a power net and a bussed net"))
+        #expect(sheet.netMergeVerdict("u", into: "n", preferring: ["n"]) == .merge(from: "n", into: "u"),
+                "a net the edit made gives way to one that exists")
     }
 
-    func testMergingANetMovesEverythingOnItAndRemovesIt() {
+    @Test func testMergingANetMovesEverythingOnItAndRemovesIt() {
         var sheet = sheet()
         addSymbol(pinAt: point(5, 0), connection: .connected("b"), to: &sheet)
         addJunction("j", point(0, 0), net: "b", to: &sheet)
@@ -316,19 +317,19 @@ final class SchematicConnectivityTests: XCTestCase {
 
         sheet.mergeNet("b", into: "a")
 
-        XCTAssertEqual(sheet.netLines.first?.netID, "a")
-        XCTAssertEqual(sheet.junctionNetIDs["j"], "a")
-        XCTAssertEqual(sheet.netLabels.first?.netID, "a")
-        XCTAssertEqual(sheet.netLabels.first?.text, "A")
-        XCTAssertEqual(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID, "a")
-        XCTAssertEqual(sheet.symbolPins.first?.netID, "a")
-        XCTAssertNil(sheet.netDetails["b"])
-        XCTAssertEqual(sheet.removedNetIDs, ["b"])
+        #expect(sheet.netLines.first?.netID == "a")
+        #expect(sheet.junctionNetIDs["j"] == "a")
+        #expect(sheet.netLabels.first?.netID == "a")
+        #expect(sheet.netLabels.first?.text == "A")
+        #expect(sheet.componentInfo["comp"]?.connections["gate/p"]?.netID == "a")
+        #expect(sheet.symbolPins.first?.netID == "a")
+        #expect(sheet.netDetails["b"] == nil)
+        #expect(sheet.removedNetIDs == ["b"])
     }
 
     // MARK: - What an edit touched
 
-    func testTouchedPointsAreWhereTheWiringChanged() {
+    @Test func testTouchedPointsAreWhereTheWiringChanged() {
         var original = sheet()
         addJunction("j0", point(0, 0), net: "a", to: &original)
         addJunction("j1", point(4, 0), net: "a", to: &original)
@@ -340,23 +341,23 @@ final class SchematicConnectivityTests: XCTestCase {
 
         let touched = edited.touchedPointKeys(since: original)
 
-        XCTAssertEqual(touched, [HorizontalCanvasModeSupport.pointKey(point(0, 0)), HorizontalCanvasModeSupport.pointKey(point(4, 3))])
+        #expect(touched == [HorizontalCanvasModeSupport.pointKey(point(0, 0)), HorizontalCanvasModeSupport.pointKey(point(4, 3))])
     }
 
     // MARK: - Posture
 
     /// `/`, as in Horizon's net and track tools: the wire goes the other way
     /// round its corner.
-    func testThePostureKeyTurnsTheWireTheOtherWayRoundTheCorner() {
+    @Test func testThePostureKeyTurnsTheWireTheOtherWayRoundTheCorner() {
         var session = HorizontalSchematicWireTool.Session(sheet: sheet())
-        XCTAssertEqual(session.bend, .xy)
+        #expect(session.bend == .xy)
         let xy = HorizontalSchematicWireTool.path(from: point(0, 0), to: point(4, 3), bend: session.bend)
         session.flipBend()
-        XCTAssertEqual(session.bend, .yx)
+        #expect(session.bend == .yx)
         let yx = HorizontalSchematicWireTool.path(from: point(0, 0), to: point(4, 3), bend: session.bend)
-        XCTAssertNotEqual(xy, yx)
+        #expect(xy != yx)
         session.flipBend()
-        XCTAssertEqual(session.bend, .xy)
+        #expect(session.bend == .xy)
     }
 }
 

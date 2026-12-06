@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A blank board with R1 at (10, 10) mm and R2 at (40, 10) mm, two-pin
@@ -48,7 +48,7 @@ final class PinnedViaFixture {
         unit.pins = [pin1: HorizontalUnitPin(id: pin1, primaryName: "1"), pin2: HorizontalUnitPin(id: pin2, primaryName: "2")]
         var entity = HorizontalPoolItemFactory.newEntity(for: unit)
         entity.prefix = "R"
-        let gate = try XCTUnwrap(entity.gates.keys.first)
+        let gate = try #require(entity.gates.keys.first)
         var padstack = HorizontalPoolItemFactory.newPadstack(type: .top)
         let shape = HorizontalPoolItemFactory.newUUID()
         padstack.shapes = [shape: HorizontalPadstackShape(id: shape, form: .rectangle, params: [800_000, 900_000])]
@@ -105,7 +105,7 @@ final class PinnedViaFixture {
     func repin(viaAt x: Double, _ y: Double, to net: String) throws {
         var board = try board
         let point = HorizontalPoint(x: x * 1_000_000, y: y * 1_000_000)
-        let index = try XCTUnwrap(board.vias.firstIndex { $0.position == point }, "no via at (\(x), \(y))")
+        let index = try #require(board.vias.firstIndex { $0.position == point }, "no via at (\(x), \(y))")
         board.vias[index].netSetID = try self.net(net)
         try commit(board)
     }
@@ -118,17 +118,17 @@ final class PinnedViaFixture {
     // MARK: - Reading
 
     var board: HorizontalBoard {
-        get throws { try XCTUnwrap(project.board) }
+        get throws { try #require(project.board) }
     }
 
     func net(_ name: String) throws -> String {
-        try XCTUnwrap(project.board?.netDetails.values.first { $0.name == name }?.id).lowercased()
+        try #require(project.board?.netDetails.values.first { $0.name == name }?.id).lowercased()
     }
 
     func boardFile() throws -> JSONDictionary {
-        let name = try XCTUnwrap(project.boardFilename)
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: name))
-        return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let name = try #require(project.boardFilename)
+        let data = try #require(archive.regularFileData(relativePath: name))
+        return try #require(try JSONSerialization.jsonObject(with: data) as? JSONDictionary)
     }
 
     func viaEntries() throws -> [String: JSONDictionary] {
