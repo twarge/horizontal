@@ -13966,7 +13966,8 @@ extension SchematicCanvasView {
     /// A second sheet after a first: SwiftUI needs the one on screen dismissed
     /// before the next presents, which is the wait the power-net prompt uses.
     private func promptAfterAnother(_ request: HorizontalCanvasPromptRequest) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
             promptRequest = request
         }
     }
@@ -14052,7 +14053,8 @@ extension SchematicCanvasView {
     #if !os(macOS)
     /// Two sheets in a row: the net's name, then its symbol style.
     private func promptForNewPowerNet() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
             promptRequest = HorizontalCanvasPromptRequest(
                 title: "New Power Net",
                 confirmTitle: "Next",
@@ -14060,7 +14062,8 @@ extension SchematicCanvasView {
                     guard let name = entered?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
                         return
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
                         promptRequest = HorizontalCanvasPromptRequest(
                             title: "Symbol Style",
                             confirmTitle: "Create",

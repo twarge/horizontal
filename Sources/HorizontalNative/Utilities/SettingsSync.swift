@@ -186,11 +186,10 @@ final class SettingsSync {
     private func schedulePush() {
         guard !isApplying, !pushScheduled else { return }
         pushScheduled = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pushDelay) { [weak self] in
-            MainActor.assumeIsolated {
-                self?.pushScheduled = false
-                self?.push()
-            }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.pushDelay))
+            self?.pushScheduled = false
+            self?.push()
         }
     }
 

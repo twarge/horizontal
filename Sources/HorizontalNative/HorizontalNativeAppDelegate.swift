@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 @MainActor
 final class HorizontalNativeAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
             guard !Self.hasVisibleDocumentWindow else {
                 // Opened with a document, the launch still offers the pools.
                 if HorizontalDefaultPool.takeLaunchOffer() {

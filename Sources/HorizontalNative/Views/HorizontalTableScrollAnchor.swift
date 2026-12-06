@@ -100,7 +100,10 @@ private final class HorizontalTableScrollCoordinator {
     /// ends the tries.
     private func attempt(_ request: HorizontalTableScrollRequest, anchor: NSView, generation: Int, remaining: Int) {
         let delay = remaining == HorizontalTableScrollTiming.attempts ? 0 : HorizontalTableScrollTiming.interval
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak anchor] in
+        Task { @MainActor [weak self, weak anchor] in
+            if delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+            }
             guard let self, let anchor, generation == self.generation else {
                 return
             }
@@ -219,7 +222,10 @@ private final class HorizontalTableScrollCoordinator {
 
     private func attempt(_ request: HorizontalTableScrollRequest, anchor: UIView, generation: Int, remaining: Int) {
         let delay = remaining == HorizontalTableScrollTiming.attempts ? 0 : HorizontalTableScrollTiming.interval
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak anchor] in
+        Task { @MainActor [weak self, weak anchor] in
+            if delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+            }
             guard let self, let anchor, generation == self.generation else {
                 return
             }
