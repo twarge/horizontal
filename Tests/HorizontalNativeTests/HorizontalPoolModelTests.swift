@@ -5,7 +5,7 @@ import Testing
 
 /// The pool item models: parse → `json()` reproduces the source, unknown keys
 /// survive, and the conditional keys follow Horizon's own serializers.
-@Suite struct HorizontalPoolModelTests {
+@Suite(.serialized(on: .poolRegistry)) struct HorizontalPoolModelTests {
     // MARK: - Unit
 
     @Test func testUnitRoundTripsModernAlternateNamesAndUnknownKeys() throws {

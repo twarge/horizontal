@@ -6,7 +6,7 @@ import Testing
 /// checkout near the project fills in padstacks the project pool lacks, and
 /// picking one copies it verbatim into `padstacks/cache/` so the project
 /// stays self-contained (openable in Horizon, resolvable by this parser).
-@Suite final class HorizontalPoolPadstacksTests {
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalPoolPadstacksTests {
     private let teardown = Teardown()
 
     deinit {

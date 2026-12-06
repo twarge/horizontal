@@ -21,7 +21,8 @@ struct SharedResource: Sendable, Hashable, Comparable, CustomStringConvertible {
     /// controller, and what the canvases count as they move packages.
     static let appKit = SharedResource(rank: 0, description: "AppKit")
     /// `HorizontalPoolRegistryStore.defaults`, `HORIZONTAL_POOLS`, the pool
-    /// library's caches and the notices it posts.
+    /// library's caches and the notices it posts; taken too by a test that
+    /// checks which base pools, or which of their items, a project sees.
     static let poolRegistry = SharedResource(rank: 1, description: "pool registry")
     /// Keys tests set in `UserDefaults.standard`, read-only operation first.
     static let standardDefaults = SharedResource(rank: 2, description: "standard defaults")

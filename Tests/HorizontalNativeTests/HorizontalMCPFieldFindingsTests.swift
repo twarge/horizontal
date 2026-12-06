@@ -6,7 +6,7 @@ import Testing
 /// What editing a real board over MCP turned up: pins named with slashes,
 /// wires that could not be removed, junctions with no net, sheets that would
 /// not go, and replies too large to read. Each test is one of those.
-@Suite final class HorizontalMCPFieldFindingsTests {
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalMCPFieldFindingsTests {
     private struct Part {
         var items: [JSONDictionary]
         var part: String
