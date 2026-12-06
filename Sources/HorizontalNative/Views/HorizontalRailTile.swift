@@ -48,33 +48,15 @@ extension EnvironmentValues {
     }
 }
 
-/// The rail's colours, for a dark canvas and for a light one: tiles a step
-/// off the canvas, with ink of the opposite tone, and the two swapped for
-/// a tile that is on.
+/// The colours of a rail's names, for a dark canvas and for a light one.
+/// The tiles themselves are glass (`HorizontalRailTile`).
 struct HorizontalRailColors {
     var isOnLight: Bool
 
-    /// What is written or drawn on a tile, a plate or the canvas itself.
+    /// What is written on a plate or on the canvas itself.
     var ink: Color { isOnLight ? Color(white: 0.1) : .white }
     /// The tone behind the ink, for the edge that keeps a name readable.
     var ground: Color { isOnLight ? .white : .black }
-
-    func tile(isOn: Bool, isHovered: Bool) -> Color {
-        if isOn {
-            return ink
-        }
-        if isOnLight {
-            return Color(white: isHovered ? 0.76 : 0.85)
-        }
-        return Color(white: isHovered ? 0.3 : 0.2)
-    }
-
-    func symbol(isOn: Bool, isDestructive: Bool) -> Color {
-        if isOn {
-            return isOnLight ? .white : .black
-        }
-        return isDestructive ? .red : ink
-    }
 
     /// Behind the name of the button under the pointer.
     var plate: Color { Color(white: isOnLight ? 0.82 : 0.24) }
@@ -82,48 +64,50 @@ struct HorizontalRailColors {
     var chip: Color { Color(white: isOnLight ? 0.78 : 0.28) }
 }
 
-/// A rail button's tile: dark with a white symbol on a dark canvas, light
-/// with a dark one on a light canvas; the two swapped for the tool in hand
-/// or a switch that is on, a red symbol for what destroys, dimmed when
-/// disabled, a corner mark on what opens a list.
+/// A rail button's tile: a pane of Liquid Glass, as the toolbar's buttons
+/// are, that follows the window's light or dark appearance and takes the
+/// pointer and a press as they do; tinted with the accent colour, a white
+/// symbol on it, for the tool in hand or a switch that is on; a red symbol
+/// for what destroys, dimmed when disabled, a corner mark on what opens a
+/// list.
 struct HorizontalRailTile<Label: View>: View {
     var isPressed = false
     @ViewBuilder var label: Label
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.horizonRailTileState) private var state
-    @Environment(\.horizonRailNamesOnLight) private var isOnLight
-    @State private var isHovered = false
+
+    private var symbol: Color {
+        if state.isOn { return .white }
+        return state.isDestructive ? .red : .primary
+    }
+
+    private var glass: Glass {
+        state.isOn ? .regular.tint(.accentColor).interactive() : .regular.interactive()
+    }
 
     var body: some View {
-        let colors = HorizontalRailColors(isOnLight: isOnLight)
-        let symbol = colors.symbol(isOn: state.isOn, isDestructive: state.isDestructive)
+        let shape = RoundedRectangle(cornerRadius: HorizontalRailMetrics.cornerRadius, style: .continuous)
         return label
             .font(.system(size: HorizontalRailMetrics.symbolSize, weight: .medium))
             .foregroundStyle(symbol)
-            // An icon that draws itself in the primary colour follows the
-            // tile, whatever the window's theme. On the label only: a
-            // popover hung on the button keeps the window's.
-            .environment(\.colorScheme, state.isOn == isOnLight ? .dark : .light)
+            // An icon that draws itself in the primary colour is white on
+            // the accent tint. On the label only: a popover hung on the
+            // button keeps the window's appearance.
+            .transformEnvironment(\.colorScheme) { if state.isOn { $0 = .dark } }
             .frame(width: HorizontalRailMetrics.tileWidth, height: HorizontalRailMetrics.tileHeight)
-            .background(
-                colors.tile(isOn: state.isOn, isHovered: isHovered && isEnabled),
-                in: RoundedRectangle(cornerRadius: HorizontalRailMetrics.cornerRadius, style: .continuous)
-            )
             .overlay(alignment: .bottomTrailing) {
                 if state.opensMenu {
                     Image(systemName: "arrowtriangle.right.fill")
                         .font(.system(size: 4))
                         .rotationEffect(.degrees(45))
-                        .foregroundStyle(colors.symbol(isOn: state.isOn, isDestructive: false).opacity(0.7))
+                        .foregroundStyle(state.isOn ? Color.white.opacity(0.7) : Color.secondary)
                         .padding(3)
                 }
             }
+            .contentShape(shape)
+            .glassEffect(glass, in: shape)
             .opacity(isEnabled ? (isPressed ? 0.78 : 1) : 0.38)
-            .contentShape(Rectangle())
-            #if os(macOS)
-            .onHover { isHovered = $0 }
-            #endif
     }
 }
 
