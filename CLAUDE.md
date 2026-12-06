@@ -9,7 +9,7 @@ plane clipping (Clipper, earcut); a Python package and MCP server in `python/`.
 `make help` lists every target. The ones that matter:
 
 - `make` builds the app through `xcodebuild`; `make test` runs the package's
-  three XCTest bundles through `swift test`; `make lint` takes seconds.
+  three test targets through `swift test`; `make lint` takes seconds.
 - `make native python-test` builds the release dylib and CLI and runs the
   Python tests against them.
 - Everything links OpenCascade, built once by `make deps` (tens of minutes;
@@ -20,7 +20,16 @@ plane clipping (Clipper, earcut); a Python package and MCP server in `python/`.
 Tests that need something a machine may lack skip themselves: a Metal device,
 or a path in `HORIZONTAL_REAL_BOARD_FOLDER`, `HORIZONTAL_GOLDEN_BOARD`,
 `HORIZON_POOL`, `HORIZONTAL_POOLS`; `HORIZONTAL_NETWORK_TESTS` and
-`HORIZONTAL_SPEECH_TESTS` turn on the ones that reach outside.
+`HORIZONTAL_SPEECH_TESTS` turn on the ones that reach outside. Each says so
+with a trait (`EnvironmentTraits.swift`, `.requiresMetal`), so it is reported
+as skipped before it starts.
+
+Tests are in Swift Testing and run in parallel. A suite that touches what
+the whole process shares (AppKit windows and events, the pool registry and
+`HORIZONTAL_POOLS`, `UserDefaults.standard`) takes `.serialized(on:)` with
+that resource (`SharedResources.swift`); `.serialized` alone orders only one
+suite's tests. Two suites that click AppKit controls through the event queue
+stay in XCTest: an event posted there ends the run loop Swift Testing runs on.
 
 ## Layout
 

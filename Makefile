@@ -85,7 +85,8 @@ run: build
 		echo "==> Launching $$app"; \
 		open "$$app"
 
-# The test suite lives in the Swift package (three XCTest bundles), and Xcode does
+# The test suite lives in the Swift package (three test targets, in Swift
+# Testing but for two AppKit suites still in XCTest), and Xcode does
 # not currently surface those targets to the Horizontal scheme — its <Testables>
 # list is empty, so Cmd-U runs nothing. Until they are added there (Edit Scheme ▸
 # Test ▸ +, which makes Xcode write the correct target references), this runs

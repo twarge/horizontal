@@ -89,13 +89,19 @@ jobs:
       # The suite lives in the Swift package; the Horizontal scheme has no
       # testables yet, so this stays on SwiftPM's runner (see the Makefile).
       # The Metal-backed tests skip themselves on a machine with no Metal
-      # device, so a green run can be one that drew nothing. The summary line
-      # goes on the run's page, where a jump in the skipped count shows.
+      # device, so a green run can be one that drew nothing. The summary lines
+      # go on the run's page, where a jump in the skipped count shows: one
+      # per Swift Testing target, the count of Swift Testing's skips, and the
+      # XCTest total for the suites still in XCTest.
       - name: Test
         shell: bash
         run: |
           make test 2>&1 | tee test.log
-          grep -E 'Executed [0-9]+ tests?, with' test.log | tail -1 >> "$GITHUB_STEP_SUMMARY" || true
+          {
+            grep -E 'Test run with [0-9]+ tests?' test.log | sed 's/^[^T]*//'
+            echo "Swift Testing skipped $(grep -cE 'Test [^ ]+\(.*\) skipped' test.log) tests"
+            grep -E 'Executed [0-9]+ tests?, with' test.log | tail -1 | sed 's/^[[:space:]]*/XCTest: /'
+          } >> "$GITHUB_STEP_SUMMARY" || true
 
       # The Python package and MCP server, against the release dylib and CLI
       # this checkout builds: the bindings break when a dispatch method or a
