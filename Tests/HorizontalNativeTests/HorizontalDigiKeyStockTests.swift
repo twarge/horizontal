@@ -298,6 +298,12 @@ import Testing
         monitor.lookUp([opAmp, missing])
         #expect(server.requests.count == asked, "fresh answers are not asked for again")
         monitor.lookUp([opAmp], force: true)
+        // Waits for the request itself, not only for `checking` to empty: the
+        // first lookup's task, if it ends after this one starts, takes the
+        // part out of `checking` while the forced request is still out.
+        for _ in 0..<500 where server.requests.count == asked {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         try await waitUntilIdle(monitor)
         #expect(server.requests.count == asked + 1, "unless forced")
 
