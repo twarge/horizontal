@@ -24,6 +24,7 @@ struct HorizontalPadstackPickerSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            #if os(macOS)
             HStack {
                 Text("Padstack")
                     .font(.headline)
@@ -34,6 +35,7 @@ struct HorizontalPadstackPickerSheet: View {
             }
             .padding(12)
             Divider()
+            #endif
             Table(filtered, selection: $selectedID) {
                 TableColumn("Name") { choice in
                     HStack {
@@ -65,23 +67,37 @@ struct HorizontalPadstackPickerSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                #if os(macOS)
                 Button("Cancel", role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Place") {
-                    if let selectedID {
-                        onPick(selectedID)
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(selectedID == nil)
+                Button("Place", action: place)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(selectedID == nil)
+                #endif
             }
             .padding(12)
         }
+        #if os(macOS)
         .frame(minWidth: 480, minHeight: 380)
+        #else
+        .searchable(text: $searchText)
+        .horizontalSheetChrome(
+            "Padstack",
+            layout: .list,
+            cancel: .init("Cancel", action: onCancel),
+            confirm: .init("Place", isDisabled: selectedID == nil, action: place)
+        )
+        #endif
         .onAppear {
             if selectedID == nil {
                 selectedID = choices.first?.id
             }
+        }
+    }
+
+    private func place() {
+        if let selectedID {
+            onPick(selectedID)
         }
     }
 }

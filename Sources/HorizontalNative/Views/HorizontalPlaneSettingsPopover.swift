@@ -51,8 +51,10 @@ struct HorizontalPlaneSettingsPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            #if os(macOS)
             Text(title)
                 .font(.headline)
+            #endif
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow {
                     Text("Net")
@@ -78,16 +80,23 @@ struct HorizontalPlaneSettingsPopover: View {
                 }
                 GridRow {
                     Text("Fill order")
+                    #if os(macOS)
                     HStack(spacing: 6) {
-                        TextField("0", value: $draft.priority, format: .number)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 60)
-                        Stepper("", value: $draft.priority, in: 0...100)
-                            .labelsHidden()
+                        fillOrderField
                         Text("lower pours first")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    #else
+                    // Under the field: beside it, the phone's width wraps
+                    // the note and stretches the row.
+                    VStack(alignment: .leading, spacing: 2) {
+                        fillOrderField
+                        Text("lower pours first")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    #endif
                 }
                 GridRow {
                     Text("Settings from")
@@ -203,6 +212,7 @@ struct HorizontalPlaneSettingsPopover: View {
             .disabled(draft.fromRules)
             .opacity(draft.fromRules ? 0.55 : 1)
 
+            #if os(macOS)
             HStack {
                 if canDelete, let onDelete {
                     Button("Delete Plane", role: .destructive, action: onDelete)
@@ -216,9 +226,32 @@ struct HorizontalPlaneSettingsPopover: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(draft.netID == nil)
             }
+            #else
+            if canDelete, let onDelete {
+                HorizontalSheetButtons(secondary: [.init("Delete Plane", role: .destructive, action: onDelete)])
+            }
+            #endif
         }
+        #if os(macOS)
         .padding(14)
         .frame(width: 400)
+        #else
+        .horizontalSheetChrome(
+            title,
+            cancel: .init("Cancel", action: onCancel),
+            confirm: .init(confirmTitle, isDisabled: draft.netID == nil) { onConfirm(draft) }
+        )
+        #endif
+    }
+
+    private var fillOrderField: some View {
+        HStack(spacing: 6) {
+            TextField("0", value: $draft.priority, format: .number)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 60)
+            Stepper("", value: $draft.priority, in: 0...100)
+                .labelsHidden()
+        }
     }
 
     private var netSelection: Binding<String> {

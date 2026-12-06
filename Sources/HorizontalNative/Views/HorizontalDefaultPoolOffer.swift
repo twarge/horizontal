@@ -186,6 +186,7 @@ struct HorizontalDefaultPoolOfferView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            #if os(macOS)
             HStack(spacing: 12) {
                 Image(systemName: "books.vertical.fill")
                     .font(.system(size: 30))
@@ -193,10 +194,16 @@ struct HorizontalDefaultPoolOfferView: View {
                 Text("Horizon's Default Pool")
                     .font(.title2.weight(.semibold))
             }
+            #endif
             content
+            buttons
         }
+        #if os(macOS)
         .padding(22)
         .frame(width: 440)
+        #else
+        .horizontalSheetChrome("Horizon's Default Pool", cancel: actions.cancel, confirm: actions.done)
+        #endif
         .alert("Not a Pool", isPresented: Binding(
             get: { clone.notAPool != nil },
             set: { if !$0 { clone.notAPool = nil } }
@@ -225,14 +232,6 @@ struct HorizontalDefaultPoolOfferView: View {
                     set: { dontAskAgain = $0; HorizontalDefaultPool.dontAsk = $0 }
                 ))
             }
-            HStack {
-                Spacer()
-                Button("Not Now", action: close)
-                    .keyboardShortcut(.cancelAction)
-                Button("Choose Existing Pool…", action: chooseExistingPool)
-                Button("Clone…", action: chooseFolder)
-                    .keyboardShortcut(.defaultAction)
-            }
         case .cloning(let progress):
             Text(Self.describe(progress))
                 .monospacedDigit()
@@ -242,33 +241,69 @@ struct HorizontalDefaultPoolOfferView: View {
                 ProgressView()
                     .progressViewStyle(.linear)
             }
-            HStack {
-                Spacer()
-                Button("Cancel") { clone.cancel() }
-                    .keyboardShortcut(.cancelAction)
-            }
         case .finished(let url):
             Text("Added the pool to your pools, from \(url.path).")
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Spacer()
-                Button("Done", action: close)
-                    .keyboardShortcut(.defaultAction)
-            }
         case .failed(let message):
             Text("The clone didn't finish: \(message)")
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Spacer()
-                Button("Close", action: close)
+        }
+    }
+
+    /// What each step offers: one way out, the step's own actions (the first
+    /// the main one), and Done once there is nothing left to do.
+    private struct Actions {
+        var cancel: HorizontalSheetAction?
+        var primary: HorizontalSheetAction?
+        var secondary: HorizontalSheetAction?
+        var done: HorizontalSheetAction?
+    }
+
+    private var actions: Actions {
+        switch clone.state {
+        case .offer:
+            Actions(cancel: .init("Not Now", action: close),
+                    primary: .init("Clone…", action: chooseFolder),
+                    secondary: .init("Choose Existing Pool…", action: chooseExistingPool))
+        case .cloning:
+            Actions(cancel: .init("Cancel") { clone.cancel() })
+        case .finished:
+            Actions(done: .init("Done", action: close))
+        case .failed:
+            Actions(cancel: .init("Close", action: close),
+                    primary: .init("Try Again…") {
+                        clone.reset()
+                        chooseFolder()
+                    })
+        }
+    }
+
+    /// The Mac's row along the bottom, Return on the main action and Escape
+    /// on the way out; on iOS the way out and Done are in the navigation bar
+    /// and the rest are full-width buttons under the text.
+    @ViewBuilder
+    private var buttons: some View {
+        let actions = actions
+        #if os(macOS)
+        HStack {
+            Spacer()
+            if let cancel = actions.cancel {
+                Button(cancel.title, action: cancel.action)
                     .keyboardShortcut(.cancelAction)
-                Button("Try Again…") {
-                    clone.reset()
-                    chooseFolder()
-                }
-                .keyboardShortcut(.defaultAction)
+            }
+            if let secondary = actions.secondary {
+                Button(secondary.title, action: secondary.action)
+            }
+            if let primary = actions.primary ?? actions.done {
+                Button(primary.title, action: primary.action)
+                    .keyboardShortcut(.defaultAction)
             }
         }
+        #else
+        if actions.primary != nil || actions.secondary != nil {
+            HorizontalSheetButtons(primary: actions.primary, secondary: actions.secondary.map { [$0] } ?? [])
+        }
+        #endif
     }
 
     static func describe(_ progress: HorizontalGitClone.Progress) -> String {

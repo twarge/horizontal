@@ -19,6 +19,7 @@ struct HorizontalCustomValueSheet: View {
     var onCommit: (String?) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var text = ""
     @State private var selection: TextSelection?
     @FocusState private var editorFocused: Bool
@@ -34,50 +35,28 @@ struct HorizontalCustomValueSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
+                #if os(macOS)
                 Text("Edit Custom Value").font(.headline)
+                #endif
                 Text(subtitle)
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             Divider()
-            HStack(alignment: .top, spacing: 0) {
-                insertColumn
-                    .frame(width: 210)
-                Divider()
-                column("Edit") {
-                    TextEditor(text: $text, selection: $selection)
-                        .font(.body.monospaced())
-                        .focused($editorFocused)
-                        .scrollContentBackground(.hidden)
-                        .padding(6)
-                        .disabled(isReadOnly)
-                }
-                .frame(minWidth: 220, maxWidth: .infinity)
-                Divider()
-                column("Preview") {
-                    ScrollView {
-                        Text(preview.isEmpty ? " " : preview)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                            .padding(10)
-                    }
-                }
-                .frame(minWidth: 180, maxWidth: .infinity)
-            }
-            .frame(maxHeight: .infinity)
+            columns
+                .frame(maxHeight: .infinity)
             Divider()
             HStack {
                 Text("Leave it empty to draw the value again.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                #if os(macOS)
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("OK") {
-                    onCommit(HorizontalSymbolCustomValue.committedValue(edited: text, stored: target.customValue))
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(isReadOnly)
+                Button("OK", action: commit)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isReadOnly)
+                #endif
             }
             .padding(16)
         }
@@ -86,10 +65,72 @@ struct HorizontalCustomValueSheet: View {
         #else
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #endif
+        .horizontalSheetChrome(
+            "Edit Custom Value",
+            layout: .fullList,
+            cancel: .init("Cancel") { dismiss() },
+            confirm: .init("Done", isDisabled: isReadOnly, action: commit)
+        )
         .onAppear {
             text = HorizontalSymbolCustomValue.editorText(target.customValue)
             selection = TextSelection(insertionPoint: text.endIndex)
             editorFocused = true
+        }
+    }
+
+    private func commit() {
+        onCommit(HorizontalSymbolCustomValue.committedValue(edited: text, stored: target.customValue))
+        dismiss()
+    }
+
+    /// Insert, Edit and Preview side by side, as Horizon's dialog has them;
+    /// on a phone, too narrow for three columns, the text and what it draws
+    /// come first and the rows to insert below.
+    @ViewBuilder
+    private var columns: some View {
+        if horizontalSizeClass == .compact {
+            VStack(spacing: 0) {
+                editColumn
+                    .frame(height: 140)
+                Divider()
+                previewColumn
+                    .frame(height: 96)
+                Divider()
+                insertColumn
+            }
+        } else {
+            HStack(alignment: .top, spacing: 0) {
+                insertColumn
+                    .frame(width: 210)
+                Divider()
+                editColumn
+                    .frame(minWidth: 220, maxWidth: .infinity)
+                Divider()
+                previewColumn
+                    .frame(minWidth: 180, maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var editColumn: some View {
+        column("Edit") {
+            TextEditor(text: $text, selection: $selection)
+                .font(.body.monospaced())
+                .focused($editorFocused)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .disabled(isReadOnly)
+        }
+    }
+
+    private var previewColumn: some View {
+        column("Preview") {
+            ScrollView {
+                Text(preview.isEmpty ? " " : preview)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(10)
+            }
         }
     }
 

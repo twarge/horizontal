@@ -61,7 +61,9 @@ struct HorizontalLengthTuningView: View {
             Divider()
             rowsList
         }
+        #if os(macOS)
         .frame(minWidth: 420, minHeight: 280)
+        #endif
         .toolbar {
             if let onDone {
                 ToolbarItem(placement: .confirmationAction) {
@@ -96,7 +98,12 @@ struct HorizontalLengthTuningView: View {
         }
         .textFieldStyle(.roundedBorder)
         .monospacedDigit()
+        #if os(macOS)
         .padding(8)
+        #else
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        #endif
     }
 
     private var velocityPercent: Binding<Double> {

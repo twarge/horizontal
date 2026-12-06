@@ -40,6 +40,7 @@ struct HorizontalPoolItemPickerSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            #if os(macOS)
             HStack {
                 Text(title)
                     .font(.headline)
@@ -50,6 +51,7 @@ struct HorizontalPoolItemPickerSheet: View {
             }
             .padding(12)
             Divider()
+            #endif
             Table(items, selection: $selectedItemID) {
                 TableColumn("Name") { item in
                     Text(item.name).lineLimit(1)
@@ -81,19 +83,33 @@ struct HorizontalPoolItemPickerSheet: View {
                     .foregroundStyle(.secondary)
                     .font(.caption)
                 Spacer()
+                #if os(macOS)
                 Button("Cancel", role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Choose") {
-                    if let selectedItem {
-                        onPick(selectedItem)
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(selectedItem == nil)
+                Button("Choose", action: choose)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(selectedItem == nil)
+                #endif
             }
             .padding(12)
         }
+        #if os(macOS)
         .frame(minWidth: 560, minHeight: showsPreview ? 640 : 420)
+        #else
+        .searchable(text: $searchText)
+        .horizontalSheetChrome(
+            title,
+            layout: showsPreview ? .fullList : .list,
+            cancel: .init("Cancel", action: onCancel),
+            confirm: .init("Choose", isDisabled: selectedItem == nil, action: choose)
+        )
+        #endif
+    }
+
+    private func choose() {
+        if let selectedItem {
+            onPick(selectedItem)
+        }
     }
 }
 
