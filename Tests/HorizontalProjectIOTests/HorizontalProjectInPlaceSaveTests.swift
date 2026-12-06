@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 
 /// Saving a project opened from a bare Horizon `.hprj`.
 ///
@@ -10,7 +10,13 @@ import XCTest
 /// original `.hprj` URL replaced the user's project FILE with a FOLDER of the
 /// same name — Horizon's format is a JSON file with siblings beside it, never a
 /// bundle. These tests pin the file-shaped save path.
-final class HorizontalProjectInPlaceSaveTests: XCTestCase {
+@Suite final class HorizontalProjectInPlaceSaveTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     // MARK: - Fixture
 
     /// A minimal but realistic project: `.hprj` + blocks/schematic/board/pool.
@@ -60,34 +66,34 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
 
     // MARK: - The regression
 
-    func testProjectFileWrapperIsAFileNotADirectory() throws {
+    @Test func testProjectFileWrapperIsAFileNotADirectory() throws {
         let (_, projectFile) = try makeProject()
         let archive = try HorizontalProjectArchive.completeProject(from: projectFile)
 
         // The gathered archive IS a directory — that's what feeds the .horizontal
         // package — which is exactly why the file-shaped path has to exist.
-        XCTAssertTrue(archive.directoryCount > 0)
+        #expect(archive.directoryCount > 0)
 
         let wrapper = try archive.projectFileWrapper()
 
-        XCTAssertTrue(wrapper.isRegularFile, "a .hprj must be saved as a FILE, never a folder")
-        XCTAssertFalse(wrapper.isDirectory)
-        XCTAssertEqual(wrapper.preferredFilename, "Round Trip.hprj")
+        #expect(wrapper.isRegularFile, "a .hprj must be saved as a FILE, never a folder")
+        #expect(!wrapper.isDirectory)
+        #expect(wrapper.preferredFilename == "Round Trip.hprj")
     }
 
-    func testProjectFileWrapperCarriesTheProjectJSON() throws {
+    @Test func testProjectFileWrapperCarriesTheProjectJSON() throws {
         let (_, projectFile) = try makeProject()
         let archive = try HorizontalProjectArchive.completeProject(from: projectFile)
 
         let wrapper = try archive.projectFileWrapper()
-        let contents = try XCTUnwrap(wrapper.regularFileContents)
+        let contents = try #require(wrapper.regularFileContents)
 
-        XCTAssertEqual(contents, try Data(contentsOf: projectFile))
+        #expect(try contents == Data(contentsOf: projectFile))
     }
 
     // MARK: - In-place writeback
 
-    func testEditedSiblingIsWrittenBackToItsOriginalLocation() throws {
+    @Test func testEditedSiblingIsWrittenBackToItsOriginalLocation() throws {
         let (root, projectFile) = try makeProject()
         var archive = try HorizontalProjectArchive.completeProject(from: projectFile)
 
@@ -96,15 +102,15 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
 
         let written = try archive.writeInPlace()
 
-        XCTAssertTrue(written.contains("board.json"))
-        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("board.json")), editedBoard)
+        #expect(written.contains("board.json"))
+        #expect(try Data(contentsOf: root.appendingPathComponent("board.json")) == editedBoard)
         // The project stays a folder of loose files — no bundle, nothing moved.
         var isDirectory = ObjCBool(false)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: projectFile.path, isDirectory: &isDirectory))
-        XCTAssertFalse(isDirectory.boolValue, ".hprj must remain a regular file")
+        #expect(FileManager.default.fileExists(atPath: projectFile.path, isDirectory: &isDirectory))
+        #expect(!isDirectory.boolValue, ".hprj must remain a regular file")
     }
 
-    func testUnchangedFilesAreNotRewritten() throws {
+    @Test func testUnchangedFilesAreNotRewritten() throws {
         let (root, projectFile) = try makeProject()
         var archive = try HorizontalProjectArchive.completeProject(from: projectFile)
         try archive.replaceRegularFileData(relativePath: "board.json", with: Data("{\"edited\":true}".utf8))
@@ -113,14 +119,14 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
 
         // Only the edited file is touched: a one-board edit must not rewrite (and
         // re-timestamp) the whole pool.
-        XCTAssertEqual(written, ["board.json"])
-        XCTAssertEqual(
-            try Data(contentsOf: root.appendingPathComponent("pool/packages/pkg.json")),
-            Data("{\"name\":\"Package\"}".utf8)
+        #expect(written == ["board.json"])
+        #expect(
+            try Data(contentsOf: root.appendingPathComponent("pool/packages/pkg.json"))
+            == Data("{\"name\":\"Package\"}".utf8)
         )
     }
 
-    func testProjectFileWrapperSkipsTheProjectFileItselfWhenWritingSiblings() throws {
+    @Test func testProjectFileWrapperSkipsTheProjectFileItselfWhenWritingSiblings() throws {
         // The document writer places the returned wrapper AT the project URL, so
         // writeInPlace must not also write it (double write, and it would defeat
         // the writer's atomic replace).
@@ -134,9 +140,9 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
         _ = try archive.projectFileWrapper()
 
         // Untouched on disk: only the returned wrapper carries the new bytes.
-        XCTAssertEqual(
-            try Data(contentsOf: projectFile),
-            Data("""
+        #expect(
+            try Data(contentsOf: projectFile)
+            == Data("""
             {
               "uuid": "project",
               "name": "Round Trip",
@@ -149,7 +155,7 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
         )
     }
 
-    func testWriteInPlaceCreatesMissingIntermediateDirectories() throws {
+    @Test func testWriteInPlaceCreatesMissingIntermediateDirectories() throws {
         let (root, projectFile) = try makeProject()
         var archive = try HorizontalProjectArchive.completeProject(from: projectFile)
         try FileManager.default.removeItem(at: root.appendingPathComponent("pool"))
@@ -160,15 +166,15 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
 
         try archive.writeInPlace()
 
-        XCTAssertEqual(
-            try Data(contentsOf: root.appendingPathComponent("pool/packages/pkg.json")),
-            Data("{\"name\":\"Restored\"}".utf8)
+        #expect(
+            try Data(contentsOf: root.appendingPathComponent("pool/packages/pkg.json"))
+            == Data("{\"name\":\"Restored\"}".utf8)
         )
     }
 
     // MARK: - Guards
 
-    func testDirectoryArchiveWithoutAManifestRefusesToSaveAsAFile() throws {
+    @Test func testDirectoryArchiveWithoutAManifestRefusesToSaveAsAFile() throws {
         // A .horizontal package snapshot has no manifest, so there are no original
         // locations to write back to. It must fail loudly rather than silently
         // dropping the siblings.
@@ -177,14 +183,14 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
         try write("{}", to: packageRoot.appendingPathComponent("Sample.hprj"))
 
         let archive = try HorizontalProjectArchive.snapshot(from: packageRoot)
-        XCTAssertNil(archive.manifest)
+        #expect(archive.manifest == nil)
 
-        XCTAssertThrowsError(try archive.projectFileWrapper()) { error in
-            XCTAssertEqual(error as? HorizontalProjectArchiveError, .missingManifest)
+        if let error = #expect(throws: (any Error).self, performing: { try archive.projectFileWrapper() }) {
+            #expect((error as? HorizontalProjectArchiveError) == .missingManifest)
         }
     }
 
-    func testSingleFileArchiveSavesAsAFileUnchanged() throws {
+    @Test func testSingleFileArchiveSavesAsAFileUnchanged() throws {
         // Opened read-only (or built from raw data): never expanded, so it should
         // pass straight through as a regular file.
         let archive = HorizontalProjectArchive(
@@ -194,8 +200,8 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
 
         let wrapper = try archive.projectFileWrapper()
 
-        XCTAssertTrue(wrapper.isRegularFile)
-        XCTAssertEqual(wrapper.regularFileContents, Data("{\"uuid\":\"project\"}".utf8))
+        #expect(wrapper.isRegularFile)
+        #expect(wrapper.regularFileContents == Data("{\"uuid\":\"project\"}".utf8))
     }
 
     // MARK: - Helpers
@@ -204,7 +210,7 @@ final class HorizontalProjectInPlaceSaveTests: XCTestCase {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        addTeardownBlock {
+        teardown.add {
             try? FileManager.default.removeItem(at: url)
         }
         return url

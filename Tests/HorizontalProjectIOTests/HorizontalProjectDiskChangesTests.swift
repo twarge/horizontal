@@ -1,45 +1,51 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 
 /// Telling a change something else made to an open project's files — a git
 /// checkout, a pull — from the document's own autosaves (item 121).
-final class HorizontalProjectDiskChangesTests: XCTestCase {
-    func testAnAutosaveOfTheDocumentIsInStep() throws {
+@Suite final class HorizontalProjectDiskChangesTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
+    @Test func testAnAutosaveOfTheDocumentIsInStep() throws {
         let project = try makeProject()
         var document = try HorizontalProjectArchive.completeProject(from: project.file)
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
 
         try document.replaceRegularFileData(relativePath: "board.json", with: Data("{\"name\":\"Edited\"}".utf8))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)),
-                       .documentAhead, "before the autosave, the files are as they were and the document is ahead")
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document))
+                == .documentAhead, "before the autosave, the files are as they were and the document is ahead")
 
         detector.recordWrite(.init(archive: document))
         _ = try document.projectFileWrapper()
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .inStep)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .inStep)
     }
 
-    func testACheckoutUnderTheDocumentIsAChangeOnDisk() throws {
+    @Test func testACheckoutUnderTheDocumentIsAChangeOnDisk() throws {
         let project = try makeProject()
         let document = try HorizontalProjectArchive.completeProject(from: project.file)
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
 
         try write("{\"name\":\"From another branch\"}", to: project.root.appendingPathComponent("board.json"))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .changedOnDisk)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .changedOnDisk)
     }
 
-    func testAPartAddedByAPullIsAChangeOnDisk() throws {
+    @Test func testAPartAddedByAPullIsAChangeOnDisk() throws {
         let project = try makeProject()
         let document = try HorizontalProjectArchive.completeProject(from: project.file)
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
 
         try write("{\"name\":\"New\"}", to: project.root.appendingPathComponent("pool/parts/new.json"))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .changedOnDisk)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .changedOnDisk)
     }
 
     /// An autosave of edit A lands, then edit B arrives before the check: the
     /// files hold A, which is neither the document (B) nor the baseline.
-    func testAnAutosaveOvertakenByANewerEditIsTheDocumentsOwn() throws {
+    @Test func testAnAutosaveOvertakenByANewerEditIsTheDocumentsOwn() throws {
         let project = try makeProject()
         var document = try HorizontalProjectArchive.completeProject(from: project.file)
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
@@ -49,10 +55,10 @@ final class HorizontalProjectDiskChangesTests: XCTestCase {
         _ = try document.projectFileWrapper()
         try document.replaceRegularFileData(relativePath: "board.json", with: Data("{\"name\":\"B\"}".utf8))
 
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .documentAhead)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .documentAhead)
         // A change after that is still seen.
         try write("{\"name\":\"Pulled\"}", to: project.root.appendingPathComponent("top_block.json"))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .changedOnDisk)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .changedOnDisk)
     }
 
     /// Replace in the Pools pane: the part is cached into the project pool,
@@ -61,7 +67,7 @@ final class HorizontalProjectDiskChangesTests: XCTestCase {
     /// the document nor the baseline as a whole, and the user was asked
     /// whether to reload (131). File by file, each holds a version the
     /// document knows.
-    func testAPartTheAppCachesBeforeTheAutosaveIsTheDocumentsOwn() throws {
+    @Test func testAPartTheAppCachesBeforeTheAutosaveIsTheDocumentsOwn() throws {
         let project = try makeProject()
         var document = try HorizontalProjectArchive.completeProject(from: project.file)
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
@@ -72,20 +78,20 @@ final class HorizontalProjectDiskChangesTests: XCTestCase {
         try document.replaceRegularFileData(relativePath: "pool/parts/cached.json", with: Data(part.utf8))
         try document.replaceRegularFileData(relativePath: "pool/.horizontal/pool-cache.json", with: Data(manifest.utf8))
         try document.replaceRegularFileData(relativePath: "top_block.json", with: Data("{\"name\":\"Uses the part\"}".utf8))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)),
-                       .documentAhead, "the cached part is the document's, and its edit is still to be written")
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document))
+                == .documentAhead, "the cached part is the document's, and its edit is still to be written")
 
         // The autosave catches the files up.
         detector.recordWrite(.init(archive: document))
         _ = try document.projectFileWrapper()
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .inStep)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .inStep)
 
         // A cached file changed from outside is still a change.
         try write("{\"name\":\"Pulled over it\"}", to: project.root.appendingPathComponent("pool/parts/cached.json"))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .changedOnDisk)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .changedOnDisk)
     }
 
-    func testFinderAndGitDroppingsAreNotChanges() throws {
+    @Test func testFinderAndGitDroppingsAreNotChanges() throws {
         let project = try makeProject()
         let document = try HorizontalProjectArchive.completeProject(from: project.file)
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
@@ -93,53 +99,53 @@ final class HorizontalProjectDiskChangesTests: XCTestCase {
         try write("x", to: project.root.appendingPathComponent("pool/.DS_Store"))
         try write("x", to: project.root.appendingPathComponent("pool/pool.db"))
         try write("x", to: project.root.appendingPathComponent("pool/parts/._new.json"))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)), .inStep)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: .init(archive: document)) == .inStep)
 
         for path in [".git/index", "pool/.DS_Store", "pool/pool.db-journal", "board.json.sb-1a2b-Xy",
                      ".horizontal-transactions/abc/journal.json", "top_block.json.bak"] {
-            XCTAssertTrue(HorizontalProjectFingerprint.ignores(path), path)
+            #expect(HorizontalProjectFingerprint.ignores(path), Comment(rawValue: path))
         }
         for path in ["board.json", "pool/.horizontal/pool-cache.json", ".gitignore", "pool/parts/x.json"] {
-            XCTAssertFalse(HorizontalProjectFingerprint.ignores(path), path)
+            #expect(!HorizontalProjectFingerprint.ignores(path), Comment(rawValue: path))
         }
     }
 
     /// The user chose to keep their version over a change on disk: that same
     /// state is not reported again, a later change is.
-    func testAcceptedChangesAreNotReportedAgain() throws {
+    @Test func testAcceptedChangesAreNotReportedAgain() throws {
         let project = try makeProject()
         let document = try HorizontalProjectArchive.completeProject(from: project.file)
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
 
         try write("{\"name\":\"Theirs\"}", to: project.root.appendingPathComponent("board.json"))
         let theirs = try fingerprint(of: project.file)
-        XCTAssertEqual(detector.classify(disk: theirs, document: .init(archive: document)), .changedOnDisk)
+        #expect(detector.classify(disk: theirs, document: .init(archive: document)) == .changedOnDisk)
         detector.accept(theirs)
-        XCTAssertEqual(detector.classify(disk: theirs, document: .init(archive: document)), .documentAhead)
+        #expect(detector.classify(disk: theirs, document: .init(archive: document)) == .documentAhead)
     }
 
     /// A document opened read-only holds no complete copy to compare with; the
     /// baseline alone tells a change.
-    func testWithoutADocumentCopyTheBaselineDecides() throws {
+    @Test func testWithoutADocumentCopyTheBaselineDecides() throws {
         let project = try makeProject()
         var detector = HorizontalProjectChangeDetector(baseline: try fingerprint(of: project.file))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: nil), .inStep)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: nil) == .inStep)
         try write("{\"name\":\"Changed\"}", to: project.root.appendingPathComponent("board.json"))
-        XCTAssertEqual(detector.classify(disk: try fingerprint(of: project.file), document: nil), .changedOnDisk)
+        #expect(detector.classify(disk: try fingerprint(of: project.file), document: nil) == .changedOnDisk)
     }
 
-    func testOnlyPathsTheProjectReadsAreTracked() throws {
+    @Test func testOnlyPathsTheProjectReadsAreTracked() throws {
         let project = try makeProject()
         let archive = try HorizontalProjectArchive.completeProject(from: project.file)
-        XCTAssertTrue(archive.tracks(relativePath: "board.json"))
-        XCTAssertTrue(archive.tracks(relativePath: "pool/parts/new.json"), "a new file in the pool is part of the project")
-        XCTAssertTrue(archive.tracks(relativePath: ""), "the folder itself: rescan")
-        XCTAssertFalse(archive.tracks(relativePath: "Fabrication/board.gbr"), "exports beside the project are not")
-        XCTAssertFalse(archive.tracks(relativePath: "README.md"))
-        XCTAssertFalse(archive.tracks(relativePath: ".git/index"))
+        #expect(archive.tracks(relativePath: "board.json"))
+        #expect(archive.tracks(relativePath: "pool/parts/new.json"), "a new file in the pool is part of the project")
+        #expect(archive.tracks(relativePath: ""), "the folder itself: rescan")
+        #expect(!archive.tracks(relativePath: "Fabrication/board.gbr"), "exports beside the project are not")
+        #expect(!archive.tracks(relativePath: "README.md"))
+        #expect(!archive.tracks(relativePath: ".git/index"))
 
         let package = HorizontalProjectArchive(root: .directory(["project.hprj": .regularFile(Data())]))
-        XCTAssertTrue(package.tracks(relativePath: "anything/inside.json"), "everything in a package is the project")
+        #expect(package.tracks(relativePath: "anything/inside.json"), "everything in a package is the project")
     }
 
     // MARK: - Fixture
@@ -170,7 +176,7 @@ final class HorizontalProjectDiskChangesTests: XCTestCase {
     private func temporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("horizontal-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        teardown.add { try? FileManager.default.removeItem(at: url) }
         return url
     }
 

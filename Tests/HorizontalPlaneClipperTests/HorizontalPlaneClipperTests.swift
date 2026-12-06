@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalPlaneClipper
 
 /// Drives the C plane-fill ABI with deterministic geometry to validate the
 /// ported pour engine (HorizontalClipperBuildPlaneFillEx) independently of the
 /// full board model. All coordinates are in nanometers (1mm = 1_000_000).
-final class HorizontalPlaneClipperTests: XCTestCase {
+@Suite struct HorizontalPlaneClipperTests {
     private let mm = 1_000_000.0
 
     // MARK: - Helpers
@@ -144,31 +145,31 @@ final class HorizontalPlaneClipperTests: XCTestCase {
 
     // MARK: - Tests
 
-    func testEmptyPlaneStillFills() {
+    @Test func testEmptyPlaneStillFills() {
         // A bare 50mm square with min_width should pour as one solid fragment.
         let frags = pour(subject: square(centerX: 0, centerY: 0, half: 25 * mm), minWidth: 200_000)
-        XCTAssertEqual(frags.count, 1, "bare plane should be one fragment")
-        XCTAssertEqual(frags.first?.count, 1, "no cutouts -> single outer ring, no holes")
+        #expect(frags.count == 1, "bare plane should be one fragment")
+        #expect(frags.first?.count == 1, "no cutouts -> single outer ring, no holes")
         // Area is roughly (50mm - min_width)^2; shrink then re-expand nets ~original.
         let outerArea = area(frags.first?.first ?? [])
-        XCTAssertGreaterThan(outerArea, 40 * mm * 40 * mm, "fill should cover most of the square")
+        #expect(outerArea > 40 * mm * 40 * mm, "fill should cover most of the square")
     }
 
-    func testForeignCutoutPunchesHole() {
+    @Test func testForeignCutoutPunchesHole() {
         // A foreign pad in the middle should punch a hole (fragment with 2 rings).
         let cutout = square(centerX: 0, centerY: 0, half: 2 * mm)
         let frags = pour(
             subject: square(centerX: 0, centerY: 0, half: 25 * mm),
             minWidth: 200_000,
             cutouts: [(cutout, 350_000 + 100_000, 0, 2_000)])
-        XCTAssertEqual(frags.count, 1)
-        XCTAssertEqual(frags.first?.count, 2, "outer ring + one hole around the cutout")
+        #expect(frags.count == 1)
+        #expect(frags.first?.count == 2, "outer ring + one hole around the cutout")
         // Hole should be larger than the bare 2mm pad due to clearance + min_width.
         let holeArea = area(frags.first?.last ?? [])
-        XCTAssertGreaterThan(holeArea, area(cutout), "hole is expanded by clearance")
+        #expect(holeArea > area(cutout), "hole is expanded by clearance")
     }
 
-    func testBoardOutlineContractsFill() {
+    @Test func testBoardOutlineContractsFill() {
         // Outline smaller than the plane should clip the fill inside it.
         let outline = square(centerX: 0, centerY: 0, half: 10 * mm)
         let frags = pour(
@@ -176,28 +177,28 @@ final class HorizontalPlaneClipperTests: XCTestCase {
             minWidth: 200_000,
             boardOutline: [outline],
             boardOutlineContract: 125_000 + 100_000)
-        XCTAssertGreaterThanOrEqual(frags.count, 1)
-        guard let bb = bbox(frags) else { return XCTFail("no geometry") }
+        #expect(frags.count >= 1)
+        guard let bb = bbox(frags) else { Issue.record("no geometry"); return }
         // Fill must sit strictly inside the 10mm outline (contracted).
-        XCTAssertLessThan(bb.maxX, 10 * mm, "fill clipped inside contracted outline")
-        XCTAssertGreaterThan(bb.minX, -10 * mm)
+        #expect(bb.maxX < 10 * mm, "fill clipped inside contracted outline")
+        #expect(bb.minX > -10 * mm)
     }
 
-    func testThermalPadProducesAntipadAndSpokes() {
+    @Test func testThermalPadProducesAntipadAndSpokes() {
         // Same-net thermal pad: antipad cut + spokes connecting back.
         let pad = square(centerX: 0, centerY: 0, half: 1 * mm)
         let frags = pour(
             subject: square(centerX: 0, centerY: 0, half: 25 * mm),
             minWidth: 200_000,
             thermalPads: [(pad, 300_000, 400_000, 4, 1, 0, 0)])
-        XCTAssertGreaterThanOrEqual(frags.count, 1)
+        #expect(frags.count >= 1)
         // The antipad gap should create a hole ring around the pad (spokes bridge it,
         // but with 4 spokes the antipad remains a ring with the pad island inside).
         let totalRings = frags.reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(totalRings, 1, "thermal relief should introduce extra rings (antipad)")
+        #expect(totalRings > 1, "thermal relief should introduce extra rings (antipad)")
     }
 
-    func testSpokesJoinThePourWhereTheyReachIt() {
+    @Test func testSpokesJoinThePourWhereTheyReachIt() {
         // Each spoke is tested against the plane cut down to the spoke's own
         // box, so this pours a round plane, whose eroded outline has thousands
         // of vertices that wind round every pad without coming near most, over
@@ -255,13 +256,13 @@ final class HorizontalPlaneClipperTests: XCTestCase {
         for center in centers {
             let label = "pad at (\(center.x / mm), \(center.y / mm)) mm"
             // The spokes cross at the pad's centre, so it is copper when they join.
-            XCTAssertEqual(copper(center.x, center.y), center.joined, label)
+            #expect(copper(center.x, center.y) == center.joined, Comment(rawValue: label))
             // Off the spokes, inside the gap, there is none either way.
-            XCTAssertFalse(copper(center.x + 0.65 * mm, center.y + 0.65 * mm), "\(label): gap")
+            #expect(!copper(center.x + 0.65 * mm, center.y + 0.65 * mm), "\(label): gap")
         }
     }
 
-    func testHatchIsSparserThanSolid() {
+    @Test func testHatchIsSparserThanSolid() {
         // A hatch fill covers much less copper than a solid fill of the same
         // outline (thin bars + a perimeter border, mostly empty between).
         let outline = square(centerX: 0, centerY: 0, half: 25 * mm)
@@ -284,12 +285,12 @@ final class HorizontalPlaneClipperTests: XCTestCase {
 
         let solidArea = coveredArea(solid)
         let hatchArea = coveredArea(hatch)
-        XCTAssertGreaterThan(solidArea, 0)
-        XCTAssertGreaterThan(hatchArea, 0, "hatch should still cover some copper")
-        XCTAssertLessThan(hatchArea, solidArea * 0.6, "hatch should be substantially sparser than solid")
+        #expect(solidArea > 0)
+        #expect(hatchArea > 0, "hatch should still cover some copper")
+        #expect(hatchArea < solidArea * 0.6, "hatch should be substantially sparser than solid")
         // The hatch fragment(s) should carry many interior holes (the grid gaps).
         let totalRings = hatch.reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(totalRings, 5, "hatch grid should create many interior holes")
+        #expect(totalRings > 5, "hatch grid should create many interior holes")
     }
 
     // MARK: - Offset polygon (parameter-program expand-polygon)
@@ -303,29 +304,29 @@ final class HorizontalPlaneClipperTests: XCTestCase {
         return (0..<Int(result.count)).map { p[$0] }
     }
 
-    func testOffsetPolygonExpands() {
+    @Test func testOffsetPolygonExpands() {
         let sq = square(centerX: 0, centerY: 0, half: 5 * mm) // 10mm square, area 100mm^2
         let expanded = offsetPolygon(sq, delta: 1 * mm)
-        XCTAssertGreaterThanOrEqual(expanded.count, 4)
+        #expect(expanded.count >= 4)
         // Miter-expanding a 10mm square by 1mm -> 12mm square, area 144mm^2.
-        XCTAssertEqual(area(expanded), 144 * mm * mm, accuracy: 2 * mm * mm)
+        expectEqual(area(expanded), 144 * mm * mm, accuracy: 2 * mm * mm)
     }
 
-    func testOffsetPolygonContracts() {
+    @Test func testOffsetPolygonContracts() {
         let sq = square(centerX: 0, centerY: 0, half: 5 * mm)
         let contracted = offsetPolygon(sq, delta: -1 * mm)
-        XCTAssertGreaterThanOrEqual(contracted.count, 4)
-        XCTAssertEqual(area(contracted), 64 * mm * mm, accuracy: 2 * mm * mm) // 8mm square
+        #expect(contracted.count >= 4)
+        expectEqual(area(contracted), 64 * mm * mm, accuracy: 2 * mm * mm) // 8mm square
     }
 
-    func testOffsetPolygonCollapseReturnsEmpty() {
+    @Test func testOffsetPolygonCollapseReturnsEmpty() {
         // Contracting a 2mm square by 5mm collapses it -> no result.
         let sq = square(centerX: 0, centerY: 0, half: 1 * mm)
-        XCTAssertTrue(offsetPolygon(sq, delta: -5 * mm).isEmpty)
+        #expect(offsetPolygon(sq, delta: -5 * mm).isEmpty)
     }
 
-    func testDegenerateSubjectReturnsEmpty() {
+    @Test func testDegenerateSubjectReturnsEmpty() {
         let frags = pour(subject: [HorizontalClipperPoint(x: 0, y: 0), HorizontalClipperPoint(x: 1, y: 1)], minWidth: 0)
-        XCTAssertTrue(frags.isEmpty, "fewer than 3 points -> no fill")
+        #expect(frags.isEmpty, "fewer than 3 points -> no fill")
     }
 }

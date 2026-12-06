@@ -1,6 +1,9 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
+
+private let stockPool = URL(fileURLWithPath: NSHomeDirectory() + "/Repositories/horizon-pool", isDirectory: true)
+private let haveStockPool = FileManager.default.fileExists(atPath: stockPool.appendingPathComponent("pool.json").path)
 
 /// Load → write → compare over the whole stock pool, one kind at a time.
 ///
@@ -13,23 +16,23 @@ import XCTest
 /// regression (which drops that count to zero) can't hide behind the rest.
 ///
 /// Skipped when the checkout is absent, like the other stock-pool tests.
-final class HorizontalPoolCorpusRoundTripTests: XCTestCase {
-    private static let poolURL = URL(fileURLWithPath: NSHomeDirectory() + "/Repositories/horizon-pool", isDirectory: true)
+@Suite(.enabled(if: haveStockPool, "stock horizon-pool checkout not available"))
+struct HorizontalPoolCorpusRoundTripTests {
+    private static let poolURL = stockPool
 
-    func testUnitsRoundTrip() throws { try roundTrip(kind: "units") }
-    func testSymbolsRoundTrip() throws { try roundTrip(kind: "symbols") }
-    func testEntitiesRoundTrip() throws { try roundTrip(kind: "entities") }
-    func testPadstacksRoundTrip() throws { try roundTrip(kind: "padstacks") }
-    func testPackagesRoundTrip() throws { try roundTrip(kind: "packages") }
-    func testPartsRoundTrip() throws { try roundTrip(kind: "parts") }
-    func testFramesRoundTrip() throws { try roundTrip(kind: "frames") }
-    func testDecalsRoundTrip() throws { try roundTrip(kind: "decals") }
+    @Test func testUnitsRoundTrip() throws { try roundTrip(kind: "units") }
+    @Test func testSymbolsRoundTrip() throws { try roundTrip(kind: "symbols") }
+    @Test func testEntitiesRoundTrip() throws { try roundTrip(kind: "entities") }
+    @Test func testPadstacksRoundTrip() throws { try roundTrip(kind: "padstacks") }
+    @Test func testPackagesRoundTrip() throws { try roundTrip(kind: "packages") }
+    @Test func testPartsRoundTrip() throws { try roundTrip(kind: "parts") }
+    @Test func testFramesRoundTrip() throws { try roundTrip(kind: "frames") }
+    @Test func testDecalsRoundTrip() throws { try roundTrip(kind: "decals") }
 
     private func roundTrip(kind: String) throws {
         let directory = Self.poolURL.appendingPathComponent(kind, isDirectory: true)
-        guard FileManager.default.fileExists(atPath: Self.poolURL.appendingPathComponent("pool.json").path),
-              FileManager.default.fileExists(atPath: directory.path) else {
-            throw XCTSkip("stock horizon-pool checkout not available")
+        guard FileManager.default.fileExists(atPath: directory.path) else {
+            try Test.cancel("the horizon-pool checkout has no \(kind)")
         }
 
         var byteEqual = 0
@@ -78,10 +81,10 @@ final class HorizontalPoolCorpusRoundTripTests: XCTestCase {
             }
         }
 
-        XCTAssertGreaterThan(total, 0, "\(kind) has no files")
-        XCTAssertEqual(failures, [], "\(kind): \(failures.count) of \(total) files lost content on rewrite")
-        XCTAssertGreaterThan(
-            byteEqual * 2, total,
+        #expect(total > 0, "\(kind) has no files")
+        #expect(failures == [], "\(kind): \(failures.count) of \(total) files lost content on rewrite")
+        #expect(
+            byteEqual * 2 > total,
             "\(kind): only \(byteEqual) of \(total) files came back byte-identical; the writer's format drifted"
         )
         print("[corpus] \(kind): \(total) files, \(byteEqual) byte-equal, \(nonCanonical) recognisably non-canonical, \(unexplained.count) other formatting differences")
