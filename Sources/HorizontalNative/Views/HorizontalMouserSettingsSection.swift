@@ -9,7 +9,7 @@ import SwiftUI
 /// the app asks Mouser nothing and shows no column and no menu items; the
 /// key stays, for turning it back on.
 struct HorizontalMouserSettingsSection: View {
-    @ObservedObject var monitor: HorizontalMouserStockMonitor = .shared
+    @Bindable var monitor: HorizontalMouserStockMonitor = .shared
     @State private var apiKey = ""
     @State private var error: String?
 

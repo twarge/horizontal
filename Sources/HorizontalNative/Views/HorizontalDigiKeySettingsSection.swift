@@ -8,7 +8,7 @@ import SwiftUI
 /// for the MPN. Off, the app asks DigiKey nothing and shows no column and no
 /// menu items; the credentials stay, for turning it back on.
 struct HorizontalDigiKeySettingsSection: View {
-    @ObservedObject var monitor: HorizontalDigiKeyStockMonitor = .shared
+    @Bindable var monitor: HorizontalDigiKeyStockMonitor = .shared
     @State private var clientID = ""
     @State private var clientSecret = ""
     @State private var error: String?

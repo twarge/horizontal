@@ -89,7 +89,7 @@ final class SchematicPlacementRequestTests: XCTestCase {
         let host = Host()
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "placement-request-\(UUID().uuidString)"))
         let hosted = NSHostingView(rootView: Canvas(host: host, sheet: sheet, poolURL: poolURL)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -140,7 +140,7 @@ final class SchematicPlacementRequestTests: XCTestCase {
         // No pool to draw the part's symbol from: the placement can't start.
         let hosted = NSHostingView(rootView: Canvas(host: host, sheet: sheet,
                                                     poolURL: project.baseURL.appendingPathComponent("no-such-pool"))
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

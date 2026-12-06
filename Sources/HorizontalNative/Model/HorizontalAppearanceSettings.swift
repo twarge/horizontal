@@ -464,7 +464,8 @@ private struct HorizontalPaletteKey: Hashable {
 }
 
 @MainActor
-final class HorizontalAppearanceSettings: ObservableObject {
+@Observable
+final class HorizontalAppearanceSettings {
     nonisolated static let defaultMinimumLineWidth: Double = 1.5
     static let defaultGridLineWidth: Double = 0.5
     /// Every line width Settings sets, the grid's marks, each canvas's
@@ -478,31 +479,31 @@ final class HorizontalAppearanceSettings: ObservableObject {
         min(max(width, lineWidthRange.lowerBound), lineWidthRange.upperBound)
     }
 
-    @Published private var appTheme: HorizontalAppTheme
-    @Published private var cursorSize: HorizontalCursorSize
-    @Published private var selectionHandleShape: HorizontalSelectionHandleShape
-    @Published private var showsHoverPopover: Bool
-    @Published private var fillsNetLabelBackground: Bool
-    @Published private var drawsWireHops: Bool
-    @Published private var displaysCanvasWarnings: Bool
-    @Published private var fillsClosedSymbolBackground: Bool
-    @Published private var swapsViewControlsAndUnplacedReferences: Bool
-    @Published private var railNames: HorizontalRailNames
-    @Published private var hidesRailUntilHover: Bool
-    @Published private var transparentToolbar: Bool
-    @Published private var readOnlyOperation: Bool
-    @Published private var liveServerEnabled: Bool
-    @Published private var boardSceneBackgroundColor: Color
-    @Published private var boardSceneSubstrateColor: Color
-    @Published private var boardSceneSolderMaskColor: Color
-    @Published private var boardSceneSilkscreenColor: Color
-    @Published private var boardSceneCopperColor: Color
-    @Published private var palettes = [HorizontalPaletteKey: HorizontalCanvasPalette]()
-    @Published private var layerColorSets = [HorizontalPaletteMode: [Int: Color]]()
-    @Published private var minimumLineWidths = [HorizontalCanvasKind: Double]()
-    @Published private var gridLineWidth: Double
-    @Published private var roleLineWidths = [HorizontalLineWidthRole: Double]()
-    @Published private var clipsSilkscreenToSolderMask: Bool
+    private var appTheme: HorizontalAppTheme
+    private var cursorSize: HorizontalCursorSize
+    private var selectionHandleShape: HorizontalSelectionHandleShape
+    private var showsHoverPopover: Bool
+    private var fillsNetLabelBackground: Bool
+    private var drawsWireHops: Bool
+    private var displaysCanvasWarnings: Bool
+    private var fillsClosedSymbolBackground: Bool
+    private var swapsViewControlsAndUnplacedReferences: Bool
+    private var railNames: HorizontalRailNames
+    private var hidesRailUntilHover: Bool
+    private var transparentToolbar: Bool
+    private var readOnlyOperation: Bool
+    private var liveServerEnabled: Bool
+    private var boardSceneBackgroundColor: Color
+    private var boardSceneSubstrateColor: Color
+    private var boardSceneSolderMaskColor: Color
+    private var boardSceneSilkscreenColor: Color
+    private var boardSceneCopperColor: Color
+    private var palettes = [HorizontalPaletteKey: HorizontalCanvasPalette]()
+    private var layerColorSets = [HorizontalPaletteMode: [Int: Color]]()
+    private var minimumLineWidths = [HorizontalCanvasKind: Double]()
+    private var gridLineWidth: Double
+    private var roleLineWidths = [HorizontalLineWidthRole: Double]()
+    private var clipsSilkscreenToSolderMask: Bool
 
     private let defaults: UserDefaults
 
@@ -694,7 +695,6 @@ final class HorizontalAppearanceSettings: ObservableObject {
         Binding {
             self.hidesRailUntilHover
         } set: { hides in
-            self.objectWillChange.send()
             self.hidesRailUntilHover = hides
             self.defaults.set(hides, forKey: Self.hidesRailUntilHoverDefaultsKey)
         }
@@ -842,7 +842,6 @@ final class HorizontalAppearanceSettings: ObservableObject {
         Binding {
             self.drawsWireHops
         } set: { draws in
-            self.objectWillChange.send()
             self.drawsWireHops = draws
             self.defaults.set(draws, forKey: Self.wireHopsDefaultsKey)
         }
@@ -1005,31 +1004,26 @@ final class HorizontalAppearanceSettings: ObservableObject {
     }
 
     func resetMinimumLineWidth(kind: HorizontalCanvasKind) {
-        objectWillChange.send()
         minimumLineWidths[kind] = Self.defaultMinimumLineWidth
         defaults.removeObject(forKey: minimumLineWidthDefaultsKey(kind: kind))
     }
 
     func resetGridLineWidth() {
-        objectWillChange.send()
         gridLineWidth = Self.defaultGridLineWidth
         defaults.removeObject(forKey: Self.gridLineWidthDefaultsKey)
     }
 
     func resetLineWidth(role: HorizontalLineWidthRole) {
-        objectWillChange.send()
         roleLineWidths[role] = role.defaultWidth
         defaults.removeObject(forKey: Self.lineWidthDefaultsKey(role: role))
     }
 
     func resetBoardSceneBackgroundColor() {
-        objectWillChange.send()
         boardSceneBackgroundColor = Self.defaultBoardSceneBackgroundColor
         defaults.removeObject(forKey: Self.boardSceneBackgroundColorDefaultsKey)
     }
 
     func resetBoardSceneColors() {
-        objectWillChange.send()
         boardSceneBackgroundColor = Self.defaultBoardSceneBackgroundColor
         boardSceneSubstrateColor = Self.defaultBoardSceneSubstrateColor
         boardSceneSolderMaskColor = Self.defaultBoardSceneSolderMaskColor
@@ -1044,7 +1038,6 @@ final class HorizontalAppearanceSettings: ObservableObject {
 
     func reset(kind: HorizontalCanvasKind, mode: HorizontalPaletteMode) {
         let key = HorizontalPaletteKey(kind: kind, mode: mode)
-        objectWillChange.send()
         palettes[key] = HorizontalCanvasPalette.defaultPalette(kind: kind, mode: mode)
 
         for role in HorizontalColorRole.allCases {
@@ -1054,7 +1047,6 @@ final class HorizontalAppearanceSettings: ObservableObject {
 
     /// Both themes' layer colours go back to their defaults.
     func resetLayerColors() {
-        objectWillChange.send()
         for mode in HorizontalPaletteMode.allCases {
             layerColorSets[mode] = Self.defaultLayerColorSet(mode: mode)
             for layer in editableLayers {
@@ -1065,7 +1057,6 @@ final class HorizontalAppearanceSettings: ObservableObject {
 
     private func setColor(_ color: Color, for role: HorizontalColorRole, kind: HorizontalCanvasKind, mode: HorizontalPaletteMode) {
         let key = HorizontalPaletteKey(kind: kind, mode: mode)
-        objectWillChange.send()
         var palette = palette(for: kind, mode: mode)
         palette.colors[role] = color
         palettes[key] = palette
@@ -1078,7 +1069,6 @@ final class HorizontalAppearanceSettings: ObservableObject {
     }
 
     private func setLayerColor(_ color: Color, for layer: Int, mode: HorizontalPaletteMode) {
-        objectWillChange.send()
         layerColorSets[mode, default: Self.defaultLayerColorSet(mode: mode)][layer] = color
         defaults.set(Self.hexString(from: color), forKey: Self.layerDefaultsKey(mode: mode, layer: layer))
     }
@@ -1088,63 +1078,53 @@ final class HorizontalAppearanceSettings: ObservableObject {
     // hasn't changed would then publish from within a view update.
     private func setAppTheme(_ theme: HorizontalAppTheme) {
         guard theme != appTheme else { return }
-        objectWillChange.send()
         appTheme = theme
         defaults.set(theme.rawValue, forKey: appThemeDefaultsKey)
     }
 
     private func setCursorSize(_ newCursorSize: HorizontalCursorSize) {
         guard newCursorSize != cursorSize else { return }
-        objectWillChange.send()
         cursorSize = newCursorSize
         defaults.set(newCursorSize.rawValue, forKey: cursorSizeDefaultsKey)
     }
 
     private func setSelectionHandleShape(_ newShape: HorizontalSelectionHandleShape) {
         guard newShape != selectionHandleShape else { return }
-        objectWillChange.send()
         selectionHandleShape = newShape
         defaults.set(newShape.rawValue, forKey: Self.selectionHandleShapeDefaultsKey)
     }
 
     private func setShowsHoverPopover(_ newValue: Bool) {
-        objectWillChange.send()
         showsHoverPopover = newValue
         defaults.set(newValue, forKey: Self.hoverPopoverDefaultsKey)
     }
 
     private func setFillsNetLabelBackground(_ newValue: Bool) {
-        objectWillChange.send()
         fillsNetLabelBackground = newValue
         defaults.set(newValue, forKey: Self.netLabelBackgroundDefaultsKey)
     }
 
     private func setRailNames(_ newValue: HorizontalRailNames) {
-        objectWillChange.send()
         railNames = newValue
         defaults.set(newValue.rawValue, forKey: Self.railNamesDefaultsKey)
     }
 
     private func setSwapsViewControlsAndUnplacedReferences(_ newValue: Bool) {
-        objectWillChange.send()
         swapsViewControlsAndUnplacedReferences = newValue
         defaults.set(newValue, forKey: Self.swapViewControlsAndUnplacedReferencesDefaultsKey)
     }
 
     private func setTransparentToolbar(_ newValue: Bool) {
-        objectWillChange.send()
         transparentToolbar = newValue
         defaults.set(newValue, forKey: Self.transparentToolbarDefaultsKey)
     }
 
     private func setReadOnlyOperation(_ newValue: Bool) {
-        objectWillChange.send()
         readOnlyOperation = newValue
         defaults.set(newValue, forKey: HorizontalOperationDefaults.readOnlyOperationKey)
     }
 
     private func setLiveServerEnabled(_ newValue: Bool) {
-        objectWillChange.send()
         liveServerEnabled = newValue
         defaults.set(newValue, forKey: HorizontalLiveServer.enabledDefaultsKey)
         // Start or stop the listener now rather than at the next document
@@ -1153,58 +1133,49 @@ final class HorizontalAppearanceSettings: ObservableObject {
     }
 
     private func setBoardSceneBackgroundColor(_ color: Color) {
-        objectWillChange.send()
         boardSceneBackgroundColor = color
         defaults.set(Self.hexString(from: color), forKey: Self.boardSceneBackgroundColorDefaultsKey)
     }
 
     private func setBoardSceneSubstrateColor(_ color: Color) {
-        objectWillChange.send()
         boardSceneSubstrateColor = color
         defaults.set(Self.hexString(from: color), forKey: Self.boardSceneSubstrateColorDefaultsKey)
     }
 
     private func setBoardSceneSolderMaskColor(_ color: Color) {
-        objectWillChange.send()
         boardSceneSolderMaskColor = color
         defaults.set(Self.hexString(from: color), forKey: Self.boardSceneSolderMaskColorDefaultsKey)
     }
 
     private func setBoardSceneSilkscreenColor(_ color: Color) {
-        objectWillChange.send()
         boardSceneSilkscreenColor = color
         defaults.set(Self.hexString(from: color), forKey: Self.boardSceneSilkscreenColorDefaultsKey)
     }
 
     private func setBoardSceneCopperColor(_ color: Color) {
-        objectWillChange.send()
         boardSceneCopperColor = color
         defaults.set(Self.hexString(from: color), forKey: Self.boardSceneCopperColorDefaultsKey)
     }
 
     private func setMinimumLineWidth(_ width: Double, for kind: HorizontalCanvasKind) {
         let clampedWidth = Self.clampedLineWidth(width)
-        objectWillChange.send()
         minimumLineWidths[kind] = clampedWidth
         defaults.set(clampedWidth, forKey: minimumLineWidthDefaultsKey(kind: kind))
     }
 
     private func setClipsSilkscreenToSolderMask(_ clips: Bool) {
-        objectWillChange.send()
         clipsSilkscreenToSolderMask = clips
         defaults.set(clips, forKey: Self.clipSilkscreenDefaultsKey)
     }
 
     private func setGridLineWidth(_ width: Double) {
         let clampedWidth = Self.clampedLineWidth(width)
-        objectWillChange.send()
         gridLineWidth = clampedWidth
         defaults.set(clampedWidth, forKey: Self.gridLineWidthDefaultsKey)
     }
 
     private func setLineWidth(_ width: Double, for role: HorizontalLineWidthRole) {
         let clampedWidth = Self.clampedLineWidth(width)
-        objectWillChange.send()
         roleLineWidths[role] = clampedWidth
         defaults.set(clampedWidth, forKey: Self.lineWidthDefaultsKey(role: role))
     }

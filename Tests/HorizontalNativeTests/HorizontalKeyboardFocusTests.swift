@@ -281,7 +281,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         let project = try HorizontalProject.load(from: root)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "initial-focus-\(UUID().uuidString)"))
         let hosted = NSHostingView(rootView: Workspace(state: state, project: project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 700),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

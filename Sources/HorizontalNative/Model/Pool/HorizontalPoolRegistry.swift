@@ -1,6 +1,5 @@
 import Foundation
 #if canImport(Combine)
-import Combine
 #endif
 
 /// A base pool the user has registered with the app: a directory carrying a
@@ -141,10 +140,11 @@ enum HorizontalPoolRegistryStore {
 /// library browser's Pools menu. All mutations invalidate the padstack
 /// catalogs so open documents' pickers pick up the new pools immediately.
 @MainActor
-final class HorizontalPoolRegistry: ObservableObject {
+@Observable
+final class HorizontalPoolRegistry {
     static let shared = HorizontalPoolRegistry()
 
-    @Published private(set) var pools: [HorizontalRegisteredPool] = []
+    private(set) var pools: [HorizontalRegisteredPool] = []
 
     private init() {
         reload()

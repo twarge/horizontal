@@ -24,7 +24,7 @@ final class HorizontalSecondaryProjectWindowTests: XCTestCase {
 
     private struct Workspace: View {
         @ObservedObject var spot: Spot
-        @ObservedObject var shared: HorizontalSharedProject
+        @Bindable var shared: HorizontalSharedProject
         var project: HorizontalProject
         var secondary: Bool
         let undo = UndoManager()
@@ -51,7 +51,7 @@ final class HorizontalSecondaryProjectWindowTests: XCTestCase {
     }
 
     private func mount(_ view: some View, defaults: UserDefaults, x: CGFloat) -> (NSWindow, NSView) {
-        let hosted = NSHostingView(rootView: view.environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+        let hosted = NSHostingView(rootView: view.environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: x, y: 0, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         hosted.frame = window.contentLayoutRect
@@ -140,15 +140,12 @@ final class HorizontalSecondaryProjectWindowTests: XCTestCase {
     func testOneTurnsChangesReachTheOtherWindowsOnce() async throws {
         let shared = HorizontalSharedProject()
         let fixture = try BlockLayoutFixture(instances: 1, placeParts: false)
-        var heard = 0
-        let listening = shared.projectChanges.sink { heard += 1 }
-        defer { listening.cancel() }
         let window = UUID()
         shared.publish(fixture.project, from: window)
         shared.publish(fixture.project, from: window)
-        XCTAssertEqual(heard, 0, "not until the turn is over")
+        XCTAssertEqual(shared.projectChanges, 0, "not until the turn is over")
         try await Task.sleep(for: .milliseconds(50))
-        XCTAssertEqual(heard, 1)
+        XCTAssertEqual(shared.projectChanges, 1)
         XCTAssertEqual(shared.writer, window)
         XCTAssertEqual(shared.nextWindowNumber(), 2)
         XCTAssertEqual(shared.nextWindowNumber(), 3)

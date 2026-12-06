@@ -75,7 +75,7 @@ final class CanvasSidebarMouseTests: XCTestCase {
             .environment(\.horizonCanvasMenuPresenter, HorizontalCanvasMenuPresenter { menu, _ in
                 state.menus.append(menu.items.map(\.title))
             })
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

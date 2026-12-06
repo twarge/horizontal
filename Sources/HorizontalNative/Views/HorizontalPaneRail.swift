@@ -14,7 +14,7 @@ struct PaneOverlayContainer<
     GridContent: View,
     ToolsContent: View
 >: View {
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     @Environment(\.colorScheme) private var colorScheme
 
     var pane: HorizontalPane

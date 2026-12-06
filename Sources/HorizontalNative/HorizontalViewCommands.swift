@@ -382,7 +382,7 @@ extension FocusedValues {
 }
 
 struct HorizontalViewCommands: Commands {
-    @ObservedObject var appearanceSettings: HorizontalAppearanceSettings
+    var appearanceSettings: HorizontalAppearanceSettings
     @FocusedBinding(\.horizonVisiblePanes) private var visiblePanes
     @FocusedBinding(\.horizonBoardDisplayOptions) private var boardDisplayOptions
     @FocusedBinding(\.horizonSchematicDisplayOptions) private var schematicDisplayOptions

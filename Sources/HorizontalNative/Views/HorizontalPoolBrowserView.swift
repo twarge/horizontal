@@ -122,10 +122,10 @@ struct HorizontalPoolBrowserView: View {
     /// menu). Nil in a pool window.
     var partActions: HorizontalPoolPartActions? = nil
 
-    @ObservedObject private var registry = HorizontalPoolRegistry.shared
+    private var registry = HorizontalPoolRegistry.shared
     /// iPad: the default pool's offer, as a sheet (the Mac has a window).
     @State private var isOfferingDefaultPool = false
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     #if os(iOS) || os(visionOS)
     @State private var editingItem: HorizontalPoolLibraryItem?
     #endif
@@ -150,7 +150,7 @@ struct HorizontalPoolBrowserView: View {
     @State private var deletionMessage: String?
     @State private var pendingEditCopy: HorizontalPoolEditCopy?
     @State private var editCopyMessage: String?
-    @ObservedObject private var poolUpdater = HorizontalPoolUpdater.shared
+    private var poolUpdater = HorizontalPoolUpdater.shared
     @State private var addPoolFailurePath: String?
     @State private var scanGeneration = 0
     /// A rescan asked for and not yet begun: requests a moment apart — a
@@ -479,16 +479,10 @@ struct HorizontalPoolBrowserView: View {
             lease.release()
         }
         // An item saved from its editor shows its new name and metadata here.
-        .onReceive(
-            NotificationCenter.default.publisher(for: HorizontalPoolLibrary.itemDidSaveNotification)
-                .receive(on: RunLoop.main)
-        ) { _ in
+        .onNotification(HorizontalPoolLibrary.itemDidSaveNotification) { _ in
             requestRescan()
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: HorizontalPoolLibrary.poolsDidChangeNotification)
-                .receive(on: RunLoop.main)
-        ) { notification in
+        .onNotification(HorizontalPoolLibrary.poolsDidChangeNotification) { notification in
             if HorizontalPoolLibrary.notification(notification, concerns: browsedPools.map(\.url)) {
                 requestRescan()
             }
@@ -540,7 +534,7 @@ struct HorizontalPoolBrowserView: View {
             HorizontalPoolItemEditorCover(item: item) {
                 editingItem = nil
             }
-            .environmentObject(appearanceSettings)
+            .environment(appearanceSettings)
         }
         #endif
         .sheet(isPresented: $isOfferingDefaultPool) {

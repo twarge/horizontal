@@ -186,7 +186,8 @@ final class HorizontalPlanePourActivity: @unchecked Sendable {
 /// cache. Only a pour that got to the end is delivered, and the document
 /// checks it against the board it has before taking it.
 @MainActor
-final class HorizontalPlanePourScheduler: ObservableObject {
+@Observable
+final class HorizontalPlanePourScheduler {
     typealias Work = @Sendable (
         HorizontalPlanePourRequest,
         HorizontalPlanePourCache,
@@ -194,28 +195,28 @@ final class HorizontalPlanePourScheduler: ObservableObject {
         @escaping @Sendable (Double) -> Void
     ) -> (cache: HorizontalPlanePourCache, result: HorizontalPlanePourResult?)
 
-    @Published private(set) var isPouring = false
+    private(set) var isPouring = false
     /// nil while pouring means a pour too small to report a fraction.
-    @Published private(set) var progress: Double?
+    private(set) var progress: Double?
 
     /// How long edits must have stopped before an automatic pour starts.
-    var settleDelay: Duration
+    @ObservationIgnored var settleDelay: Duration
     /// Takes a finished pour. Called on the main actor.
-    var deliver: ((HorizontalPlanePourResult) -> Void)?
+    @ObservationIgnored var deliver: ((HorizontalPlanePourResult) -> Void)?
 
     private let work: Work
     private let activity: HorizontalPlanePourActivity
-    private var cache = HorizontalPlanePourCache()
+    @ObservationIgnored private var cache = HorizontalPlanePourCache()
     /// Bumped by `forgetCache`, so a pour that started before it does not put
     /// its cache back.
-    private var cacheGeneration = 0
-    private var latest: HorizontalPlanePourRequest?
-    private var latestGeneration = 0
-    private var running: (request: HorizontalPlanePourRequest, cancellation: HorizontalPlanePourCancellation)?
-    private var driver: Task<Void, Never>?
+    @ObservationIgnored private var cacheGeneration = 0
+    @ObservationIgnored private var latest: HorizontalPlanePourRequest?
+    @ObservationIgnored private var latestGeneration = 0
+    @ObservationIgnored private var running: (request: HorizontalPlanePourRequest, cancellation: HorizontalPlanePourCancellation)?
+    @ObservationIgnored private var driver: Task<Void, Never>?
     /// The driver's wait for edits to settle, which a manual request cuts short.
-    private var settleWait: Task<Void, Never>?
-    private var waiters = [CheckedContinuation<Void, Never>]()
+    @ObservationIgnored private var settleWait: Task<Void, Never>?
+    @ObservationIgnored private var waiters = [CheckedContinuation<Void, Never>]()
 
     init(
         settleDelay: Duration = .milliseconds(300),

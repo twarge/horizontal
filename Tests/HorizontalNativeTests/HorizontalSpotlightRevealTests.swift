@@ -150,7 +150,7 @@ final class HorizontalSpotlightRevealTests: XCTestCase {
         defaults.set(false, forKey: HorizontalOperationDefaults.readOnlyOperationKey)
         let app = NSApplication.shared
         let hosted = NSHostingView(rootView: Workspace(spot: spot, project: fixture.project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         hosted.frame = window.contentLayoutRect

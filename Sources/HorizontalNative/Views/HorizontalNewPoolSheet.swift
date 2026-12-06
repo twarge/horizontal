@@ -14,7 +14,7 @@ struct HorizontalNewPoolSheet: View {
     var onCreated: (HorizontalRegisteredPool) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var registry = HorizontalPoolRegistry.shared
+    private var registry = HorizontalPoolRegistry.shared
     @State private var name = ""
     @State private var includedUUIDs = Set<String>()
     @State private var isChoosingFolder = false

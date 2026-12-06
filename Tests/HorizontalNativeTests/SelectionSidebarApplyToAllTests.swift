@@ -80,7 +80,7 @@ final class SelectionSidebarApplyToAllTests: XCTestCase {
     private func mount<Content: View>(_ content: Content, width: CGFloat) -> (NSWindow, NSView) {
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: content
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 700),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

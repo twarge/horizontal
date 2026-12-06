@@ -72,7 +72,7 @@ struct ProjectNavigatorView: View {
     /// The frames the project's base pools hold, for the Frame menu; read off
     /// the main thread, since it scans the pools.
     @State private var basePoolFrames: [HorizontalSheetFrameOption] = []
-    @ObservedObject private var poolRegistry = HorizontalPoolRegistry.shared
+    private var poolRegistry = HorizontalPoolRegistry.shared
 
     private struct SheetRenameTarget: Identifiable {
         var schematicURL: URL

@@ -10,7 +10,7 @@ import SwiftUI
 /// Arrow nothing and shows no column and no menu items; the login and key
 /// stay, for turning it back on.
 struct HorizontalArrowSettingsSection: View {
-    @ObservedObject var monitor: HorizontalArrowStockMonitor = .shared
+    @Bindable var monitor: HorizontalArrowStockMonitor = .shared
     @State private var login = ""
     @State private var apiKey = ""
     @State private var error: String?

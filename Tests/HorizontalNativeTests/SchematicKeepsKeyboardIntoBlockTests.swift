@@ -23,7 +23,7 @@ extension SchematicClipboardTests {
 
     private struct Workspace: View {
         @ObservedObject var spot: Spot
-        @ObservedObject var shared: HorizontalSharedProject
+        @Bindable var shared: HorizontalSharedProject
         var project: HorizontalProject
         var body: some View {
             ProjectWorkspaceView(project: project, document: $spot.document, visiblePanes: $spot.panes,
@@ -54,7 +54,7 @@ extension SchematicClipboardTests {
         let defaults = UserDefaults(suiteName: "keyboard-into-block-\(UUID().uuidString)")!
         defaults.set(false, forKey: HorizontalOperationDefaults.readOnlyOperationKey)
         let hosted = NSHostingView(rootView: Workspace(spot: spot, shared: spot.shared, project: fixture.project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         hosted.frame = window.contentLayoutRect

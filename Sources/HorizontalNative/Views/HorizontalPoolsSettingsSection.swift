@@ -9,7 +9,8 @@ import AppKit
 /// and updating it (`HorizontalGitPull`) in the background, one at a time
 /// per pool. After an update the pool's items are read again.
 @MainActor
-final class HorizontalPoolUpdater: ObservableObject {
+@Observable
+final class HorizontalPoolUpdater {
     static let shared = HorizontalPoolUpdater()
 
     enum Status: Equatable {
@@ -23,12 +24,15 @@ final class HorizontalPoolUpdater: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var statuses = [String: Status]()
+    private(set) var statuses = [String: Status]()
     /// Bumped whenever an update changed a pool's files, for the views that
     /// list its items.
-    @Published private(set) var updatesCompleted = 0
-    private var checkouts = [String: Result<HorizontalGitCheckout?, Error>]()
-    private var tasks = [String: Task<Void, Never>]()
+    private(set) var updatesCompleted = 0
+    /// Read lazily while a view draws, so not observed itself: `reloads`
+    /// tells the views that drew from it to draw again.
+    @ObservationIgnored private var checkouts = [String: Result<HorizontalGitCheckout?, Error>]()
+    private var reloads = 0
+    @ObservationIgnored private var tasks = [String: Task<Void, Never>]()
 
     private func key(_ url: URL) -> String { url.standardizedFileURL.path }
 
@@ -44,6 +48,7 @@ final class HorizontalPoolUpdater: ObservableObject {
     }
 
     private func read(_ url: URL) -> Result<HorizontalGitCheckout?, Error> {
+        _ = reloads
         if let known = checkouts[key(url)] { return known }
         let result = Result { try HorizontalGitCheckout.read(url) }
         checkouts[key(url)] = result
@@ -61,7 +66,7 @@ final class HorizontalPoolUpdater: ObservableObject {
     /// Reads the checkouts again, as after a change made outside the app.
     func reload() {
         checkouts = [:]
-        objectWillChange.send()
+        reloads += 1
     }
 
     /// Asks each pool's remote where its branch is; nothing is fetched.
@@ -151,8 +156,8 @@ final class HorizontalPoolUpdater: ObservableObject {
 /// registered pools, adding and removing them, and updating the ones that
 /// are git checkouts from the remote they track.
 struct HorizontalPoolsSettingsSection: View {
-    @ObservedObject private var registry = HorizontalPoolRegistry.shared
-    @ObservedObject private var updater = HorizontalPoolUpdater.shared
+    private var registry = HorizontalPoolRegistry.shared
+    private var updater = HorizontalPoolUpdater.shared
     @State private var isImportingPool = false
     @State private var isOfferingDefaultPool = false
     @State private var isCreatingPool = false

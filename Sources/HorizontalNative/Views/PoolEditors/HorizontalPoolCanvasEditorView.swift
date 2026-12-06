@@ -11,12 +11,12 @@ import SwiftUI
 /// change, Apply) go the other way: the model changes, the board is
 /// re-projected and the canvas adopts it in place.
 struct HorizontalPoolCanvasEditorView: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
     var undoManager: UndoManager?
     var commit: (HorizontalPoolItemModel, String) -> Void
 
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var board: HorizontalBoard?
@@ -34,7 +34,7 @@ struct HorizontalPoolCanvasEditorView: View {
     /// and re-projected.
     @State private var canvasModel: HorizontalPoolItemModel?
     @State private var pointerInsideToolbar = false
-    @StateObject private var toolSettings = HorizontalBoardToolSettings()
+    @HorizontalOwnedObject private var toolSettings = HorizontalBoardToolSettings()
     /// The package editor's 3D view, shown in the footprint's place.
     @State private var showsThreeD = false
     @State private var threeDCameraState: HorizontalSceneCameraState?
@@ -461,7 +461,7 @@ struct HorizontalPoolCanvasEditorView: View {
 /// Horizon's "Parameters…" window for packages and padstacks. Decals have
 /// none and show nothing.
 struct HorizontalPoolItemParametersSection: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
     var commit: (HorizontalPoolItemModel, String) -> Void
 

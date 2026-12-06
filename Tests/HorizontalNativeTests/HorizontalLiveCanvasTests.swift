@@ -90,7 +90,7 @@ final class HorizontalLiveCanvasTests: XCTestCase {
         NSDocumentController.shared.addDocument(registeredDocument)
         defer { NSDocumentController.shared.removeDocument(registeredDocument) }
         let hosted = NSHostingView(rootView: Workspace(state: state, project: project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

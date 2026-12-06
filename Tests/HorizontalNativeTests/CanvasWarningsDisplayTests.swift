@@ -162,7 +162,7 @@ final class CanvasWarningsDisplayTests: XCTestCase {
         guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
         _ = NSApplication.shared
         let settings = HorizontalAppearanceSettings(defaults: try freshDefaults())
-        let hosted = NSHostingView(rootView: pane().environmentObject(settings))
+        let hosted = NSHostingView(rootView: pane().environment(settings))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

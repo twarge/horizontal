@@ -10,7 +10,7 @@ struct HorizontalNativeApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(HorizontalNativeAppDelegate.self) private var appDelegate
     #endif
-    @StateObject private var appearanceSettings = HorizontalAppearanceSettings()
+    @HorizontalOwnedObject private var appearanceSettings = HorizontalAppearanceSettings()
 
     init() {
         HorizontalDebugConsoleFilter.installIfNeeded()
@@ -27,7 +27,7 @@ struct HorizontalNativeApp: App {
         #if os(macOS)
         DocumentGroup { document in
             ProjectDocumentView(file: document)
-                .environmentObject(appearanceSettings)
+                .environment(appearanceSettings)
                 .preferredColorScheme(appearanceSettings.preferredColorScheme)
         } makeDocument: { configuration, _ in
             HorizontalProjectDocument(configuration: configuration)
@@ -42,7 +42,7 @@ struct HorizontalNativeApp: App {
         #else
         DocumentGroup { document in
             HorizontalIPadDocumentView(file: document)
-                .environmentObject(appearanceSettings)
+                .environment(appearanceSettings)
                 .preferredColorScheme(appearanceSettings.preferredColorScheme)
         } makeDocument: { configuration, _ in
             HorizontalProjectDocument(configuration: configuration)

@@ -424,7 +424,7 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         _ = NSApplication.shared
         let state = HighlightState()
         let hosted = NSHostingView(rootView: HighlightCanvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = hosted

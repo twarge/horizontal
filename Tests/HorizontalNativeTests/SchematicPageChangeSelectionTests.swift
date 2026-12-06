@@ -37,7 +37,7 @@ final class SchematicPageChangeSelectionTests: XCTestCase {
 
     private struct Workspace: View {
         @ObservedObject var spot: Spot
-        @ObservedObject var shared: HorizontalSharedProject
+        @Bindable var shared: HorizontalSharedProject
         var project: HorizontalProject
         var body: some View {
             ProjectWorkspaceView(project: project, document: $spot.document, visiblePanes: $spot.panes,
@@ -78,7 +78,7 @@ final class SchematicPageChangeSelectionTests: XCTestCase {
         let spot = Spot(edited)
         let defaults = UserDefaults(suiteName: "page-selection-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Workspace(spot: spot, shared: spot.shared, project: project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         hosted.frame = window.contentLayoutRect

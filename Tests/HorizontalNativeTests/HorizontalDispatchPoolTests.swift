@@ -335,7 +335,7 @@ final class HorizontalDispatchPoolTests: XCTestCase {
         NSDocumentController.shared.addDocument(registeredDocument)
         defer { NSDocumentController.shared.removeDocument(registeredDocument) }
         let hosted = NSHostingView(rootView: UpdateWorkspace(state: state, project: project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -656,7 +656,7 @@ final class HorizontalDispatchPoolTests: XCTestCase {
         NSDocumentController.shared.addDocument(registeredDocument)
         defer { NSDocumentController.shared.removeDocument(registeredDocument) }
         let hosted = NSHostingView(rootView: UpdateWorkspace(state: state, project: project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

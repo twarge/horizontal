@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 import HorizontalProjectIO
 import SwiftUI
@@ -28,38 +27,41 @@ struct HorizontalPartLibraryInputs: Equatable {
 /// saving an item there, is reviewed once the pool's folder is quiet, and
 /// the info bar says what fell behind without anyone asking.
 @MainActor
-final class HorizontalPartLibraryMonitor: ObservableObject {
-    @Published private(set) var review: HorizontalPoolCacheReview?
-    @Published private(set) var isChecking = false
-    @Published var error: String?
+@Observable
+final class HorizontalPartLibraryMonitor {
+    private(set) var review: HorizontalPoolCacheReview?
+    private(set) var isChecking = false
+    var error: String?
     /// Which pool to take a part from where nothing records it, chosen in the
     /// updates sheet.
-    @Published private(set) var sourceOverrides: [String: URL] = [:]
+    private(set) var sourceOverrides: [String: URL] = [:]
     /// The parts the info bar named when it was last dismissed; it comes back
     /// when that changes.
-    @Published private var dismissedSignature: String?
+    private var dismissedSignature: String?
 
-    private var inputs: HorizontalPartLibraryInputs?
-    private var task: Task<Void, Never>?
-    private var registryChanges: AnyCancellable?
+    @ObservationIgnored private var inputs: HorizontalPartLibraryInputs?
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var registryChanges: HorizontalOwnedTask?
     /// The source pools watched for the inputs last checked, by canonical
     /// path, and what keeps them watched.
-    private var watchedPoolPaths = Set<String>()
-    private var poolLease: HorizontalPoolWatcher.Lease?
-    private var poolFileChanges: AnyCancellable?
+    @ObservationIgnored private var watchedPoolPaths = Set<String>()
+    @ObservationIgnored private var poolLease: HorizontalPoolWatcher.Lease?
+    @ObservationIgnored private var poolFileChanges: HorizontalNotificationObserver?
 
     init() {
         // Something outside the app wrote one of the pools the parts came
         // from. The watcher has read the pool again, so its scan is fresh.
-        poolFileChanges = NotificationCenter.default.publisher(for: HorizontalPoolWatcher.filesDidChangeNotification)
-            .sink { [weak self] notification in
+        poolFileChanges = HorizontalNotificationObserver(HorizontalPoolWatcher.filesDidChangeNotification) { [weak self] notification in
                 let paths = (notification.userInfo?[HorizontalPoolLibrary.poolURLsKey] as? [URL] ?? []).map(\.path)
                 Task { @MainActor in self?.poolFilesChanged(paths) }
             }
         // A pool registered or taken away changes where parts can come from.
-        registryChanges = HorizontalPoolRegistry.shared.$pools.dropFirst().sink { [weak self] _ in
-            Task { @MainActor in self?.recheck() }
-        }
+        registryChanges = HorizontalOwnedTask(Task { [weak self] in
+            // The first is what the registry holds now, which is no change.
+            for await _ in Observations({ HorizontalPoolRegistry.shared.pools }).dropFirst() {
+                self?.recheck()
+            }
+        })
     }
 
     /// Checks again for new inputs, after a moment, so a run of edits checks
@@ -195,7 +197,7 @@ final class HorizontalPartLibraryMonitor: ObservableObject {
 /// in the project that its pools don't have are named too, and where they
 /// are all there is, the button offers to copy them to the pool.
 struct HorizontalPartLibraryNotice: View {
-    @ObservedObject var library: HorizontalPartLibraryMonitor
+    var library: HorizontalPartLibraryMonitor
     var onReview: () -> Void
 
     var body: some View {

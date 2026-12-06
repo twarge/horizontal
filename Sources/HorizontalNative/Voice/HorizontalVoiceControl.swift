@@ -38,23 +38,24 @@ protocol HorizontalSpeechEngine: AnyObject {
 /// that is the whole reason this lives in the app rather than in Siri, which
 /// only hears names an app has published to it, and hears them badly.
 @MainActor
-final class HorizontalVoiceControl: ObservableObject {
+@Observable
+final class HorizontalVoiceControl {
     /// Installed by the app at launch. Nil in the QuickLook extensions.
     static var makeEngine: (() -> any HorizontalSpeechEngine)?
 
     static var isAvailable: Bool { makeEngine != nil }
 
-    @Published private(set) var isListening = false
+    private(set) var isListening = false
     /// What is being heard of the current utterance.
-    @Published private(set) var transcript = ""
+    private(set) var transcript = ""
     /// Something to show while the engine is getting ready.
-    @Published private(set) var status: String?
+    private(set) var status: String?
     /// What the last utterance was heard as, and what came of it.
-    @Published private(set) var message: String?
+    private(set) var message: String?
 
     /// The document commands act on. A workspace attaches its own registered
     /// document; the default is whichever is in front.
-    var target: () -> HorizontalCommandTarget.Target? = { try? HorizontalCommandTarget.current() }
+    @ObservationIgnored var target: () -> HorizontalCommandTarget.Target? = { try? HorizontalCommandTarget.current() }
 
     /// The controls of the open workspaces, by the handle of their document,
     /// so a request from outside the window — Siri's "start listening" — can
@@ -87,19 +88,19 @@ final class HorizontalVoiceControl: ObservableObject {
         attachedHandle = nil
     }
 
-    private var attachedHandle: Int?
+    @ObservationIgnored private var attachedHandle: Int?
 
-    private var engine: (any HorizontalSpeechEngine)?
-    private var session: Task<Void, Never>?
-    private var messageTimer: Task<Void, Never>?
+    @ObservationIgnored private var engine: (any HorizontalSpeechEngine)?
+    @ObservationIgnored private var session: Task<Void, Never>?
+    @ObservationIgnored private var messageTimer: Task<Void, Never>?
     /// A settled utterance that was no command on its own — "highlight",
     /// with the name still to come — kept to prepend to the next one.
-    private var pending = ""
-    private var pendingSince: ContinuousClock.Instant?
+    @ObservationIgnored private var pending = ""
+    @ObservationIgnored private var pendingSince: ContinuousClock.Instant?
     /// What the last command named and what it did, so "zoom" after
     /// "highlight C50" means C50, and "R12" after it means highlight R12.
-    private var previousSubject: [HorizontalDesignObject] = []
-    private var previousVerb: HorizontalVoiceVerb?
+    @ObservationIgnored private var previousSubject: [HorizontalDesignObject] = []
+    @ObservationIgnored private var previousVerb: HorizontalVoiceVerb?
 
     func toggle() {
         if isListening {

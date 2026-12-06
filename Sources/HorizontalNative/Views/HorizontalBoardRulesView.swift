@@ -106,7 +106,7 @@ struct HorizontalBoardRuleFocus: Equatable {
 /// (`HorizontalRulesCheckDefaults.runsAutomatically`), in every document;
 /// Check Now and Apply & Check still run them, and their sidebar lists them.
 struct HorizontalCanvasWarningsToggle: View {
-    @ObservedObject var appearanceSettings: HorizontalAppearanceSettings
+    var appearanceSettings: HorizontalAppearanceSettings
 
     var body: some View {
         Toggle("Display warnings on canvas", isOn: appearanceSettings.canvasWarningsBinding())

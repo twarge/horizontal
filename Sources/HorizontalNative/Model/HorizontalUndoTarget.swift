@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class HorizontalUndoTarget<Value>: ObservableObject {
+final class HorizontalUndoTarget<Value> {
     private var currentValue: (() -> Value)?
     private var restoreValue: ((Value) -> Void)?
 

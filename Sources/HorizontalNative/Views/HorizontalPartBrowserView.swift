@@ -52,7 +52,7 @@ struct HorizontalPartBrowserView: View {
     var isReadOnly = false
     var onPlacePart: (HorizontalPoolPart) -> Void = { _ in }
     /// The document's review of its parts against their pools.
-    @ObservedObject var library: HorizontalPartLibraryMonitor
+    var library: HorizontalPartLibraryMonitor
     /// The parts components use, which are listed even when they are only a
     /// base other parts derive from.
     var usedPartIDs: Set<String> = []
@@ -96,12 +96,12 @@ struct HorizontalPartBrowserView: View {
     /// Spotlight framing every view, when Settings asks it to.
     var spotlightScrollToken = 0
     /// What DigiKey stocks of each part, for the DigiKey Stock column.
-    @ObservedObject var digiKey: HorizontalDigiKeyStockMonitor = .shared
+    var digiKey: HorizontalDigiKeyStockMonitor = .shared
     /// What Mouser stocks of the parts on screen, for the Mouser Stock
     /// column.
-    @ObservedObject var mouser: HorizontalMouserStockMonitor = .shared
+    var mouser: HorizontalMouserStockMonitor = .shared
     /// What Arrow stocks of the parts on screen, for the Arrow Stock column.
-    @ObservedObject var arrow: HorizontalArrowStockMonitor = .shared
+    var arrow: HorizontalArrowStockMonitor = .shared
 
     @State private var searchScope: HorizontalPartSearchScope = .all
     @State private var searchText = ""
@@ -112,7 +112,7 @@ struct HorizontalPartBrowserView: View {
     @Environment(\.openURL) private var openURL
     #if os(macOS)
     /// For the pool windows Open in … opens.
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     #endif
     @State private var pendingRevealTask: Task<Void, Never>?
     /// A fresh value asks the list to bring the selected part into view

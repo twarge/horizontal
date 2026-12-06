@@ -807,7 +807,7 @@ struct BoardStackupEditorPanel: View {
     var onBoardChange: (HorizontalBoard) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     private var theme: HorizontalCanvasPalette {
         appearanceSettings.palette(for: .board, colorScheme: colorScheme)
@@ -1683,7 +1683,7 @@ struct NetClassEditorPanel: View {
 struct SchematicLayerControls: View {
     @Binding var displayOptions: SchematicDisplayOptions
     @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     private var theme: HorizontalCanvasPalette {
         appearanceSettings.palette(for: .schematic, colorScheme: colorScheme)
@@ -1783,7 +1783,7 @@ struct BoardLayerControls: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     private var theme: HorizontalCanvasPalette {
         appearanceSettings.palette(for: .board, colorScheme: colorScheme)
@@ -2286,7 +2286,7 @@ private struct ThreeDViewControlsPanel: View {
     @Binding var displayOptions: BoardDisplayOptions
     @Binding var cameraState: HorizontalSceneCameraState?
 
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     var body: some View {
         LayerControlsPanel(title: "3D Controls") {

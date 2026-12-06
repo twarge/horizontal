@@ -1,6 +1,5 @@
 #if os(macOS)
 import AppKit
-import Combine
 import HorizontalProjectIO
 import SwiftUI
 
@@ -30,11 +29,11 @@ struct ProjectDocumentView: View {
     @State private var visiblePanes: Set<HorizontalPane> = [.schematic, .board]
     /// The project, selection and Spotlight this window shares with the
     /// project's other windows (⌥⌘N).
-    @StateObject private var shared = HorizontalSharedProject()
+    @HorizontalOwnedObject private var shared = HorizontalSharedProject()
     /// Counts the View menu's Spotlight, for the workspace to frame it.
     @State private var spotlightRequest = 0
     @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     /// The canvas chrome the window wears: the schematic palette for symbol
     /// and frame editors, the board palette for everything else.
@@ -145,12 +144,12 @@ struct ProjectDocumentView: View {
                 projectURL: project.url,
                 document: documentBinding,
                 visiblePanes: $visiblePanes,
-                selectedNetIDs: $shared.selectedNetIDs,
-                highlightedNetIDs: $shared.highlightedNetIDs,
-                selectedComponentIDs: $shared.selectedComponentIDs,
-                highlightedComponentIDs: $shared.highlightedComponentIDs,
+                selectedNetIDs: Bindable(shared).selectedNetIDs,
+                highlightedNetIDs: Bindable(shared).highlightedNetIDs,
+                selectedComponentIDs: Bindable(shared).selectedComponentIDs,
+                highlightedComponentIDs: Bindable(shared).highlightedComponentIDs,
                 spotlightRequest: $spotlightRequest,
-                routeNetID: $shared.routeNetID,
+                routeNetID: Bindable(shared).routeNetID,
                 sharedProject: shared
             )
                 .id(workspaceIdentity ?? Self.documentIdentity(project.url))
@@ -782,8 +781,8 @@ struct ProjectWorkspaceView: View {
     /// Puts the sidebar's pane back a moment after a route ends, so it
     /// doesn't flip back and forth between one route and the next.
     @State private var sidebarRestoreTask: Task<Void, Never>?
-    @StateObject private var boardRulesUndoTarget = HorizontalUndoTarget<JSONDictionary>()
-    @StateObject private var boardToolSettings = HorizontalBoardToolSettings()
+    @HorizontalOwnedObject private var boardRulesUndoTarget = HorizontalUndoTarget<JSONDictionary>()
+    @HorizontalOwnedObject private var boardToolSettings = HorizontalBoardToolSettings()
     @State private var boardDrawingLayer = HorizontalBoardLayers.topCopper
     /// Set while a single layer is soloed (the working layer's number pressed a
     /// second time). Nil is the normal, un-soloed state.
@@ -803,7 +802,7 @@ struct ProjectWorkspaceView: View {
     @State private var annotateResultMessage: String?
     /// The project's parts against their pools, for the Parts pane, the
     /// updates sheet and the info bar that says when they fall behind.
-    @StateObject private var partLibrary = HorizontalPartLibraryMonitor()
+    @HorizontalOwnedObject private var partLibrary = HorizontalPartLibraryMonitor()
     @State private var showsPartUpdates = false
     /// A copy of a part into an attached pool, waiting on its confirmation.
     @State private var pendingPoolCopy: HorizontalPoolPartCopy?
@@ -854,8 +853,8 @@ struct ProjectWorkspaceView: View {
     @State private var diskConflict: HorizontalDiskConflict?
     /// Why the files that changed on disk couldn't be loaded.
     @State private var diskReloadError: String?
-    @StateObject private var voiceControl = HorizontalVoiceControl()
-    @StateObject private var liveUndoTarget = HorizontalUndoTarget<HorizontalLiveSnapshot>()
+    @HorizontalOwnedObject private var voiceControl = HorizontalVoiceControl()
+    @HorizontalOwnedObject private var liveUndoTarget = HorizontalUndoTarget<HorizontalLiveSnapshot>()
     /// The board's netlist reload from the schematic, waiting for edits to
     /// settle or running; see `scheduleBoardNetlistSync`.
     @State private var boardNetlistSyncTask: Task<Void, Never>?
@@ -885,7 +884,7 @@ struct ProjectWorkspaceView: View {
     @State private var orphanedPackagesNoticeDismissed = false
     /// Pours the planes off the main thread: on Q and plane edits, and after
     /// every change when they update automatically.
-    @StateObject private var planePourScheduler = HorizontalPlanePourScheduler()
+    @HorizontalOwnedObject private var planePourScheduler = HorizontalPlanePourScheduler()
     @AppStorage(HorizontalPlaneFillDefaults.updatesAutomaticallyKey) private var updatesPlanesAutomatically = false
     /// The rules checks run again on every change; off, when asked.
     @AppStorage(HorizontalRulesCheckDefaults.checksAutomaticallyKey) private var checksRulesAutomatically = true
@@ -920,12 +919,12 @@ struct ProjectWorkspaceView: View {
     @State private var boardRulesWindowController: HorizontalBoardRulesWindowController?
     /// Horizon's Length Tuning list, kept while the document is open, and
     /// its window.
-    @StateObject private var lengthTuning = HorizontalLengthTuningModel()
+    @HorizontalOwnedObject private var lengthTuning = HorizontalLengthTuningModel()
     @State private var lengthTuningWindowController: HorizontalLengthTuningWindowController?
-    @StateObject private var boardUndoTarget = HorizontalUndoTarget<HorizontalBoard>()
+    @HorizontalOwnedObject private var boardUndoTarget = HorizontalUndoTarget<HorizontalBoard>()
     @Environment(\.undoManager) private var documentUndoManager
     @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     init(
         project: HorizontalProject,
@@ -1068,25 +1067,19 @@ struct ProjectWorkspaceView: View {
     /// did; each is its own expression, so each is type-checked on its own.
     private var workspaceWithFocusedValues: some View {
         workspaceContentWithAlerts
-            .onReceive(
-                NotificationCenter.default.publisher(for: HorizontalProjectContents.didWriteNotification)
-                    .receive(on: RunLoop.main)
-            ) { _ in
+            .onNotification(HorizontalProjectContents.didWriteNotification) { _ in
                 followRenamedProjectFile()
             }
-            .onReceive(sharedProject?.projectChanges.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) { _ in
+            .onChange(of: sharedProject?.projectChanges) {
                 followSharedProject()
             }
-            .onReceive(sharedProject?.spotlights.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) { window in
+            .onChange(of: sharedProject?.spotlight) { _, spotlight in
                 // Another window's Spotlight: every pane here follows it.
-                if window != windowID {
+                if let spotlight, spotlight.window != windowID {
                     frameSpotlight(from: nil, passesOn: false)
                 }
             }
-            .onReceive(
-                NotificationCenter.default.publisher(for: HorizontalPoolLibrary.itemDidSaveNotification)
-                    .receive(on: RunLoop.main)
-            ) { notification in
+            .onNotification(HorizontalPoolLibrary.itemDidSaveNotification) { notification in
                 if let payload = notification.userInfo?[HorizontalPoolLibrary.itemDidSavePayloadKey]
                     as? HorizontalPoolLibrary.ItemDidSavePayload {
                     handlePoolItemSaved(payload)
@@ -1138,13 +1131,13 @@ struct ProjectWorkspaceView: View {
     /// and goes back to what it showed when the route ends.
     private var workspaceWithRouteInspector: some View {
         workspaceWithBoardSceneActions
-            .onReceive(routeInspector.$isRouting.removeDuplicates()) { isRouting in
+            .onChange(of: routeInspector.isRouting, initial: true) { _, isRouting in
                 routingChanged(isRouting)
             }
             // This window's route gives every window's schematic its net.
-            // What the model holds when subscribed to is dropped: a window
+            // What the model holds to begin with is not passed on: a window
             // that isn't routing must not end another window's spotlight.
-            .onReceive(routeInspector.$routeNetID.removeDuplicates().dropFirst()) { netID in
+            .onChange(of: routeInspector.routeNetID) { _, netID in
                 if routeNetID != netID {
                     routeNetID = netID
                 }
@@ -3735,7 +3728,7 @@ struct ProjectWorkspaceView: View {
         // The project's other windows bring it into their panes too, every
         // one of them, since none is where L was pressed.
         if passesOn {
-            sharedProject?.spotlights.send(windowID)
+            sharedProject?.passSpotlight(from: windowID)
         }
         if let board = project.board,
            let rect = HorizontalSpotlightFraming.boardRect(board, netIDs: nets, componentIDs: boardComponentIDs(components), margin: 0) {
@@ -6955,7 +6948,7 @@ private struct HorizontalNetSegmentSelectionSidebarView: View {
 struct SelectionSidebarView: View {
     var sections: [SelectionSidebarSection]
     var netSegmentSelection: HorizontalNetSegmentSelectionSidebarState?
-    @ObservedObject var routeInspector: HorizontalRouteInspectorModel
+    var routeInspector: HorizontalRouteInspectorModel
     /// The board is visible. Hidden, its canvas stays mounted and keeps its
     /// track tool, whose route isn't shown until the board is again.
     var showsRoute = true

@@ -117,7 +117,7 @@ final class SchematicSheetSelectionTests: XCTestCase {
         let state = State(sheets: sheets)
         let defaults = UserDefaults(suiteName: "sheet-selection-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Canvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

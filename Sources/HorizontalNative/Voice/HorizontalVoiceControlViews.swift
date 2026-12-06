@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The microphone in the toolbar: press to listen, press again to stop.
 struct HorizontalVoiceControlButton: View {
-    @ObservedObject var control: HorizontalVoiceControl
+    var control: HorizontalVoiceControl
 
     private var title: String { control.isListening ? "Stop Listening" : "Listen for a Command" }
 
@@ -22,7 +22,7 @@ struct HorizontalVoiceControlButton: View {
 /// What is being heard and what came of it, floating over the canvas while
 /// listening and for a moment after. Never in the way: it takes no clicks.
 struct HorizontalVoiceTranscriptOverlay: View {
-    @ObservedObject var control: HorizontalVoiceControl
+    var control: HorizontalVoiceControl
 
     var body: some View {
         Group {

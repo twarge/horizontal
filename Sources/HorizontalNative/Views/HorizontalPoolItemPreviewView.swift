@@ -11,7 +11,7 @@ struct HorizontalPoolItemPreviewView: View {
     /// units, symbols, package…). Nil shows those names as plain text.
     var onReveal: ((HorizontalPoolRevealRequest) -> Void)? = nil
 
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     @Environment(\.colorScheme) private var colorScheme
     @State private var preview: HorizontalPoolItemPreview?
     /// A symbol's, package's or padstack's links, shown under its drawing.

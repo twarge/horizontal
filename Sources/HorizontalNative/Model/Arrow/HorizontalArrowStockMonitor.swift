@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 extension HorizontalSecretStore {
@@ -30,7 +29,8 @@ extension HorizontalSecretStore {
 /// off: no lookups, no requests, no Arrow column or menu items. Off until
 /// turned on: Arrow issues a login and key only on request.
 @MainActor
-final class HorizontalArrowStockMonitor: ObservableObject {
+@Observable
+final class HorizontalArrowStockMonitor {
     static let shared = HorizontalArrowStockMonitor()
 
     static let enabledKey = "arrow.enabled"
@@ -77,20 +77,20 @@ final class HorizontalArrowStockMonitor: ObservableObject {
         case unavailable(String)
     }
 
-    @Published private(set) var records: [String: Record] = [:]
-    @Published private(set) var failures: [String: Failure] = [:]
-    @Published private(set) var checking: Set<String> = []
+    private(set) var records: [String: Record] = [:]
+    private(set) var failures: [String: Failure] = [:]
+    private(set) var checking: Set<String> = []
     /// Why lookups have stopped: the key refused, a call limit.
-    @Published private(set) var problem: String?
-    @Published private(set) var hasAPIKey: Bool
+    private(set) var problem: String?
+    private(set) var hasAPIKey: Bool
     /// What Arrow made of the key when Settings last asked.
-    @Published private(set) var verification: Verification?
+    private(set) var verification: Verification?
     /// The login Arrow issued with the key.
-    @Published private(set) var login: String
+    private(set) var login: String
     /// Settings' switch for everything Arrow: off, nothing is asked,
     /// nothing shows, and what was held is forgotten. Off by default; kept
     /// between launches.
-    @Published var isEnabled: Bool {
+    var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
             defaults.set(isEnabled, forKey: Self.enabledKey)
@@ -111,19 +111,19 @@ final class HorizontalArrowStockMonitor: ObservableObject {
     private let makeClient: (HorizontalArrowCredentials) -> HorizontalArrowClient
     private let gatherDelay: Duration
     private let now: () -> Date
-    private var apiKey: String?
-    private var client: HorizontalArrowClient?
-    private var block: Block?
-    private var generation = 0
+    @ObservationIgnored private var apiKey: String?
+    @ObservationIgnored private var client: HorizontalArrowClient?
+    @ObservationIgnored private var block: Block?
+    @ObservationIgnored private var generation = 0
     /// The parts rows are showing, each with how many rows show it.
-    private var shown: [String: (query: HorizontalPartQuery, rows: Int)] = [:]
+    @ObservationIgnored private var shown: [String: (query: HorizontalPartQuery, rows: Int)] = [:]
     /// The parts waiting to be asked about, in the order they came.
-    private var queue: [HorizontalPartQuery] = []
-    private var queued: Set<String> = []
+    @ObservationIgnored private var queue: [HorizontalPartQuery] = []
+    @ObservationIgnored private var queued: Set<String> = []
     /// Asked for from a menu: sent whether or not a row shows them.
-    private var forced: Set<String> = []
-    private var pump: Task<Void, Never>?
-    private var unblock: Task<Void, Never>?
+    @ObservationIgnored private var forced: Set<String> = []
+    @ObservationIgnored private var pump: Task<Void, Never>?
+    @ObservationIgnored private var unblock: Task<Void, Never>?
 
     init(
         defaults: UserDefaults = .standard,

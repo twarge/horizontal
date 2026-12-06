@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 /// Persistent defaults for the board track-drawing tool, edited in the route
@@ -6,82 +5,83 @@ import Foundation
 /// UserDefaults so choices survive across routes and launches. Widths are
 /// stored in the board's internal nanometers.
 @MainActor
-final class HorizontalBoardToolSettings: ObservableObject {
+@Observable
+final class HorizontalBoardToolSettings {
     static let defaultViaDiameter = 500_000.0
     static let defaultViaHoleDiameter = 200_000.0
 
     /// Explicit track width (nm). When nil, a route continues the width of
     /// the track it starts on, else takes the track width rules'
     /// (`HorizontalRouteWidth`). Set by `w` and the inspector.
-    @Published var explicitTrackWidth: Double? {
+    var explicitTrackWidth: Double? {
         didSet { persist(explicitTrackWidth, forKey: Self.trackWidthKey) }
     }
 
     /// Corner geometry applied to new routes. Cycled by `c`.
-    @Published var cornerStyle: BoardTrackCornerStyle {
+    var cornerStyle: BoardTrackCornerStyle {
         didSet { if !isReloading { defaults.set(cornerStyle.rawValue, forKey: Self.cornerStyleKey) } }
     }
 
     /// Use the interactive push-and-shove autorouter (vendored KiCad PNS) rather
     /// than the manual click-to-route tool. macOS only; ignored where the router
     /// isn't built. Off by default, so the proven manual path stays the default.
-    @Published var routerMode: Bool {
+    var routerMode: Bool {
         didSet { if !isReloading { defaults.set(routerMode, forKey: Self.routerModeKey) } }
     }
 
     /// When the autorouter is on, let it shove existing copper aside; otherwise
     /// it only walks around obstacles.
-    @Published var routerShove: Bool {
+    var routerShove: Bool {
         didSet { if !isReloading { defaults.set(routerShove, forKey: Self.routerShoveKey) } }
     }
 
     /// A route that leaves its net's copper and comes back to it replaces the
     /// stretch between, as Horizon's router removes loops
     /// (`BoardTrackLoops`). On unless turned off.
-    @Published var removeLoops: Bool {
+    var removeLoops: Bool {
         didSet { if !isReloading { defaults.set(removeLoops, forKey: Self.removeLoopsKey) } }
     }
 
     /// A route starts only on copper on its layer: a pad, a track or a via
     /// (`BoardTrackRouting.copperStart`). ⌘-click starts one anywhere. On
     /// unless turned off.
-    @Published var startsOnCopper: Bool {
+    var startsOnCopper: Bool {
         didSet { if !isReloading { defaults.set(startsOnCopper, forKey: Self.startsOnCopperKey) } }
     }
 
     /// Via diameter (nm), which makes a route's via its own. When nil, the
     /// route's via takes the via rules' (`HorizontalBoard.routeVia`).
-    @Published var viaDiameter: Double? {
+    var viaDiameter: Double? {
         didSet { persist(viaDiameter, forKey: Self.viaDiameterKey) }
     }
 
     /// Via hole diameter (nm), as `viaDiameter`.
-    @Published var viaHoleDiameter: Double? {
+    var viaHoleDiameter: Double? {
         didSet { persist(viaHoleDiameter, forKey: Self.viaHoleKey) }
     }
 
     /// The tune tool's meander (`HorizontalMeander.Settings`): the largest
     /// amplitude and the spacing, nanometres, the corners and the style.
-    @Published var meanderAmplitude: Double {
+    var meanderAmplitude: Double {
         didSet { defaults.set(meanderAmplitude, forKey: Self.meanderAmplitudeKey) }
     }
 
-    @Published var meanderSpacing: Double {
+    var meanderSpacing: Double {
         didSet { defaults.set(meanderSpacing, forKey: Self.meanderSpacingKey) }
     }
 
-    @Published var meanderCorner: HorizontalMeander.Corner {
+    var meanderCorner: HorizontalMeander.Corner {
         didSet { defaults.set(meanderCorner.rawValue, forKey: Self.meanderCornerKey) }
     }
 
-    @Published var meanderStyle: HorizontalMeander.Style {
+    var meanderStyle: HorizontalMeander.Style {
         didSet { defaults.set(meanderStyle.rawValue, forKey: Self.meanderStyleKey) }
     }
 
     /// The length a tune makes its net, nanometres: typed with Return or in
     /// the inspector. Nil for the Length Tuning window's reference, as
     /// Horizon's tune tools take it.
-    @Published var tuneTarget: Double? {
+    var tuneTarget: Double? {
         didSet { persist(tuneTarget, forKey: Self.tuneTargetKey) }
     }
 
@@ -98,7 +98,7 @@ final class HorizontalBoardToolSettings: ObservableObject {
     /// Set while `reloadSyncedDefaults` takes values from `UserDefaults`:
     /// writing them back would turn a key another device reset into a
     /// choice made here, and send it to the cloud again.
-    private var isReloading = false
+    @ObservationIgnored private var isReloading = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -159,7 +159,7 @@ final class HorizontalBoardToolSettings: ObservableObject {
     }
 
     /// The route inspector's Rules / Custom, nil for the rules'. These set a
-    /// property only when it changes: an @Published property publishes on
+    /// property only when it changes: an property publishes on
     /// every set, the value it already has too.
     func setExplicitTrackWidth(_ width: Double?) {
         if explicitTrackWidth != width {

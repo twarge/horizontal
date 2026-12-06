@@ -97,7 +97,7 @@ final class HorizontalDiffpairMenuTests: XCTestCase {
     private func mount<Content: View>(_ content: Content) -> NSWindow {
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: content
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

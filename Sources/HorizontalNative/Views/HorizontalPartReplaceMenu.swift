@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 /// A symbol's or package's Replace submenu: the parts that can stand in for
@@ -289,7 +288,7 @@ extension EnvironmentValues {
 /// right-click has it at hand. The catalog it had stays until the next one
 /// is ready.
 @MainActor
-final class HorizontalPartAlternatesStore: ObservableObject {
+final class HorizontalPartAlternatesStore {
     private(set) var catalog: HorizontalPartAlternatesCatalog?
     private var task: Task<Void, Never>?
 
@@ -331,8 +330,8 @@ struct HorizontalPartReplaceMenuSource: ViewModifier {
     /// and given to the components.
     var replace: (HorizontalPoolLibraryItem, HorizontalPartReplacement) -> Void
 
-    @StateObject private var store = HorizontalPartAlternatesStore()
-    @ObservedObject private var registry = HorizontalPoolRegistry.shared
+    @HorizontalOwnedObject private var store = HorizontalPartAlternatesStore()
+    private var registry = HorizontalPoolRegistry.shared
 
     func body(content: Content) -> some View {
         content
@@ -343,11 +342,7 @@ struct HorizontalPartReplaceMenuSource: ViewModifier {
             .onChange(of: registry.pools) { _, _ in
                 store.reload(projectPoolURL: projectPoolURL)
             }
-            .onReceive(
-                NotificationCenter.default.publisher(for: HorizontalPoolLibrary.poolsDidChangeNotification)
-                    .merge(with: NotificationCenter.default.publisher(for: HorizontalPoolLibrary.itemDidSaveNotification))
-                    .receive(on: RunLoop.main)
-            ) { notification in
+            .onNotification(HorizontalPoolLibrary.poolsDidChangeNotification, HorizontalPoolLibrary.itemDidSaveNotification) { notification in
                 // A saved item is one of ours as likely as not; a changed
                 // pool only when it is one this project draws on.
                 let pools = HorizontalPoolBrowserView.browsedPools(for: .project(poolURL: projectPoolURL)).map(\.url)

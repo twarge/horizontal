@@ -523,7 +523,7 @@ extension SchematicClipboardTests {
 
         let defaults = UserDefaults(suiteName: "arrival-canvas-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: ArrivalCanvas(state: state, sheetID: destinationID)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -589,7 +589,7 @@ extension SchematicClipboardTests {
 
         let defaults = UserDefaults(suiteName: "arrival-block-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: ArrivalCanvas(state: state, sheetID: destinationID)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -637,7 +637,7 @@ extension SchematicClipboardTests {
         let state = CanvasState(fixture)
         let defaults = UserDefaults(suiteName: "block-ports-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: ArrivalCanvas(state: state, sheetID: fixture.sheet.id)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -689,7 +689,7 @@ extension SchematicClipboardTests {
         let state = CanvasState(fixture)
         let defaults = UserDefaults(suiteName: "move-base-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: ArrivalCanvas(state: state, sheetID: destinationID)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -757,7 +757,7 @@ extension SchematicClipboardTests {
         let originalSymbols = state.fixture.sheet.symbols
         let defaults = UserDefaults(suiteName: "clipboard-canvas-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: ClipboardCanvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -835,7 +835,7 @@ extension SchematicClipboardTests {
         let originalBounds = state.fixture.sheet.bounds
         let defaults = UserDefaults(suiteName: "clipboard-canvas-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: ClipboardCanvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -922,7 +922,7 @@ extension SchematicClipboardTests {
         let state = CanvasState(try fixture())
         let defaults = UserDefaults(suiteName: "label-canvas-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: ClipboardCanvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

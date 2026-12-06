@@ -37,7 +37,7 @@ final class HorizontalSettingsWindowController {
     func show(appearanceSettings: HorizontalAppearanceSettings) {
         if window == nil {
             let content = HorizontalSettingsWindowContent()
-                .environmentObject(appearanceSettings)
+                .environment(appearanceSettings)
             let window = NSWindow(contentViewController: NSHostingController(rootView: content))
             window.title = "Horizontal Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -68,7 +68,7 @@ final class HorizontalSettingsWindowController {
 /// The theme recolours the form as it does every window, Settings' own
 /// picker included.
 private struct HorizontalSettingsWindowContent: View {
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     var body: some View {
         HorizontalSettingsView()

@@ -683,7 +683,7 @@ struct BoardCanvasView: View {
     /// The rules checks' findings, marked where they are: the clearance
     /// check's, from the last run.
     var ruleMarkers: [HorizontalCanvasWarning] = []
-    @ObservedObject var toolSettings: HorizontalBoardToolSettings
+    var toolSettings: HorizontalBoardToolSettings
 
     @State private var hoveredObject: HorizontalSelectableRef?
     @State private var selectedObjects: [HorizontalSelectableRef] = []
@@ -783,9 +783,9 @@ struct BoardCanvasView: View {
     /// Holds `minimumLabelSize` back until the canvas transform stops moving, so
     /// a pinch doesn't re-run this body (and re-concatenate the buckets) at every
     /// quantization step it sweeps through.
-    @StateObject private var labelLODDebouncer = BoardLabelLODDebouncer()
-    @StateObject private var undoTarget = HorizontalUndoTarget<HorizontalBoard>()
-    @StateObject private var selectableCache = BoardSelectableCache()
+    @HorizontalOwnedObject private var labelLODDebouncer = BoardLabelLODDebouncer()
+    @HorizontalOwnedObject private var undoTarget = HorizontalUndoTarget<HorizontalBoard>()
+    @HorizontalOwnedObject private var selectableCache = BoardSelectableCache()
     @State private var blockLayoutCache = BoardBlockLayoutCache()
     @Environment(\.colorScheme) private var colorScheme
     /// The window's Pools pane, for Alternate Parts…; nil where there is none.
@@ -796,7 +796,7 @@ struct BoardCanvasView: View {
     @Environment(\.horizonPinSpotlight) private var pinSpotlight
     /// Where the right-click that opened the menu was, for the pad under it.
     @State private var contextMenuWorldPoint: HorizontalPoint?
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     init(
         board: HorizontalBoard,
@@ -1637,7 +1637,7 @@ struct BoardCanvasView: View {
                 },
                 onCancel: { decalPickerIndex = nil }
             )
-            .environmentObject(appearanceSettings)
+            .environment(appearanceSettings)
         }
         .sheet(isPresented: Binding(
             get: { netPickerPurpose != nil },

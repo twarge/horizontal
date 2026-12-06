@@ -4,7 +4,7 @@ import AppKit
 #endif
 
 struct HorizontalSettingsView: View {
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     @AppStorage(HorizontalPlaneFillDefaults.updatesAutomaticallyKey) private var updatesPlanesAutomatically = false
     @AppStorage(HorizontalRulesCheckDefaults.checksAutomaticallyKey) private var checksRulesAutomatically = true
     @AppStorage(HorizontalExportDefaults.updatesOnCloseKey) private var updatesExportsOnClose = false

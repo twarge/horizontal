@@ -7,11 +7,12 @@ import AppKit
 /// InteractiveCanvasView body to the (frequently-rendered) cursor layer WITHOUT
 /// re-rendering the parent. The parent holds this as `@State` (a reference it does
 /// not observe), so writing `location` does not invalidate the ~500-line parent
-/// body; only `CursorReadoutLayer`, which `@ObservedObject`s it, re-renders.
+/// body; only `CursorReadoutLayer`, which reads `location`, re-renders.
 @MainActor
-final class HorizontalCursorInput: ObservableObject {
+@Observable
+final class HorizontalCursorInput {
     private var storedLocation: CGPoint?
-    private var suppressedUntil = Date.distantPast
+    @ObservationIgnored private var suppressedUntil = Date.distantPast
 
     /// Publishes only on an actual change, so repeated same-position pointer events
     /// (a stationary cursor that keeps firing) don't re-render the layer for nothing.
@@ -32,7 +33,6 @@ final class HorizontalCursorInput: ObservableObject {
     func updateLocation(_ newValue: CGPoint?) -> Bool {
         if newValue != nil, Date() < suppressedUntil { return false }
         guard newValue != storedLocation else { return true }
-        objectWillChange.send()
         storedLocation = newValue
         return true
     }
@@ -60,7 +60,7 @@ final class HorizontalCursorInput: ObservableObject {
 /// The snap math is identical to the parent's (its own O(1)
 /// `HorizontalSnapIndexCache` over the stable snap targets).
 struct CursorReadoutLayer: View {
-    @ObservedObject var cursorInput: HorizontalCursorInput
+    var cursorInput: HorizontalCursorInput
 
     var bounds: HorizontalRect
     var effectiveViewport: CanvasViewport

@@ -888,8 +888,8 @@ struct BoardMetalVisibilitySignature: Hashable {
 /// waiter task is reused and its deadline pushed out rather than being
 /// cancelled and respawned each frame.
 ///
-/// ObservableObject only so a @StateObject can own it; it never publishes.
-final class BoardLabelLODDebouncer: ObservableObject, @unchecked Sendable {
+/// A class so a view can own one; nothing observes it.
+final class BoardLabelLODDebouncer: @unchecked Sendable {
     private var task: Task<Void, Never>?
     private var pendingValue: Double?
     private var apply: ((Double) -> Void)?
@@ -984,23 +984,24 @@ final class BoardLabelLODDebouncer: ObservableObject, @unchecked Sendable {
     }
 }
 
-final class BoardSelectableCache: ObservableObject, @unchecked Sendable {
-    private var allSelectablesKey: BoardAllSelectableCacheKey?
-    private var allSelectablesValue = [HorizontalSelectable]()
+@Observable
+final class BoardSelectableCache: @unchecked Sendable {
+    @ObservationIgnored private var allSelectablesKey: BoardAllSelectableCacheKey?
+    @ObservationIgnored private var allSelectablesValue = [HorizontalSelectable]()
     private let selectableSceneCache = HorizontalCanvasSelectableSceneCache<BoardSelectableCacheKey>()
-    private var metalHighlightKey: BoardMetalHighlightCacheKey?
-    private var metalHighlightValue = BoardMetalLineBatch.empty
-    private var metalSelectionKey: BoardMetalSelectionCacheKey?
-    private var metalSelectionValue = BoardMetalLineBatch.empty
-    private var movePreviewKey: BoardMovePreviewCacheKey?
-    private var movePreviewValue: HorizontalBoard?
-    private var selectionDetailsKey: BoardSelectionDetailsCacheKey?
-    private var selectionDetailsValue = HorizontalSelectionDetailState.empty
-    private var selectionVerticesKey: BoardSelectionVerticesCacheKey?
-    private var selectionVerticesValue = HorizontalSelectableSpatialIndex([])
-    private var planeFragmentTrianglePoints = [BoardPlaneFragmentKey: [BoardMetalTrianglePoints]]()
-    private var planeFragmentTriangles = [BoardMetalPlaneTriangleCacheKey: [HorizontalMetalTrianglePrimitive]]()
-    private var planeFragmentOutlines = [BoardMetalPlaneOutlineCacheKey: [HorizontalMetalLinePrimitive]]()
+    @ObservationIgnored private var metalHighlightKey: BoardMetalHighlightCacheKey?
+    @ObservationIgnored private var metalHighlightValue = BoardMetalLineBatch.empty
+    @ObservationIgnored private var metalSelectionKey: BoardMetalSelectionCacheKey?
+    @ObservationIgnored private var metalSelectionValue = BoardMetalLineBatch.empty
+    @ObservationIgnored private var movePreviewKey: BoardMovePreviewCacheKey?
+    @ObservationIgnored private var movePreviewValue: HorizontalBoard?
+    @ObservationIgnored private var selectionDetailsKey: BoardSelectionDetailsCacheKey?
+    @ObservationIgnored private var selectionDetailsValue = HorizontalSelectionDetailState.empty
+    @ObservationIgnored private var selectionVerticesKey: BoardSelectionVerticesCacheKey?
+    @ObservationIgnored private var selectionVerticesValue = HorizontalSelectableSpatialIndex([])
+    @ObservationIgnored private var planeFragmentTrianglePoints = [BoardPlaneFragmentKey: [BoardMetalTrianglePoints]]()
+    @ObservationIgnored private var planeFragmentTriangles = [BoardMetalPlaneTriangleCacheKey: [HorizontalMetalTrianglePrimitive]]()
+    @ObservationIgnored private var planeFragmentOutlines = [BoardMetalPlaneOutlineCacheKey: [HorizontalMetalLinePrimitive]]()
     /// Survives `invalidate`: its entries are keyed by pad shape, so an edit
     /// re-merges only the pads it touched.
     let padOutlineUnionCache = HorizontalPadOutlineUnionCache()
@@ -1013,19 +1014,19 @@ final class BoardSelectableCache: ObservableObject, @unchecked Sendable {
     /// replays for what is unchanged. Survives `invalidate`: it compares
     /// content, not revisions.
     let sceneObjects = BoardSceneObjectCache()
-    private var legibleLabelBatches = [String: (key: Int, batch: BoardMetalElementBatch)]()
-    private var trackSnapTargetsKey: BoardTrackSnapTargetsKey?
-    private var trackSnapTargetsValue = [HorizontalPoint]()
-    private var trackSnapTracksKey: BoardTrackSnapTracksKey?
-    private var trackSnapTracksValue = [HorizontalSnapTrack]()
-    private var visibleRenderLayersKey: BoardSelectableCacheKey?
-    private var visibleRenderLayersValue = [Int]()
-    private var metalRenderLayersKey: BoardAllSelectableCacheKey?
-    private var metalRenderLayersValue = [Int]()
-    private var elementBucketsKey: BoardMetalElementBucketsCacheKey?
-    private var elementBucketsValue = BoardMetalElementBuckets()
-    private var concatenatedLineBatchKey: BoardMetalLineBatchConcatKey?
-    private var concatenatedLineBatchValue = BoardMetalLineBatch.empty
+    @ObservationIgnored private var legibleLabelBatches = [String: (key: Int, batch: BoardMetalElementBatch)]()
+    @ObservationIgnored private var trackSnapTargetsKey: BoardTrackSnapTargetsKey?
+    @ObservationIgnored private var trackSnapTargetsValue = [HorizontalPoint]()
+    @ObservationIgnored private var trackSnapTracksKey: BoardTrackSnapTracksKey?
+    @ObservationIgnored private var trackSnapTracksValue = [HorizontalSnapTrack]()
+    @ObservationIgnored private var visibleRenderLayersKey: BoardSelectableCacheKey?
+    @ObservationIgnored private var visibleRenderLayersValue = [Int]()
+    @ObservationIgnored private var metalRenderLayersKey: BoardAllSelectableCacheKey?
+    @ObservationIgnored private var metalRenderLayersValue = [Int]()
+    @ObservationIgnored private var elementBucketsKey: BoardMetalElementBucketsCacheKey?
+    @ObservationIgnored private var elementBucketsValue = BoardMetalElementBuckets()
+    @ObservationIgnored private var concatenatedLineBatchKey: BoardMetalLineBatchConcatKey?
+    @ObservationIgnored private var concatenatedLineBatchValue = BoardMetalLineBatch.empty
     /// What each of these held before its last rebuild or `invalidate`. After
     /// an edit SwiftUI can still render once with the state from before it,
     /// its transaction not yet applied. With one slot, that pass threw away
@@ -1033,15 +1034,15 @@ final class BoardSelectableCache: ObservableObject, @unchecked Sendable {
     /// pass rebuilt the new one: two whole-board builds per placement click.
     /// The keys carry the scene revision, so an old key only ever matches what
     /// was built for it.
-    private var previousElementBuckets: (key: BoardMetalElementBucketsCacheKey, value: BoardMetalElementBuckets)?
-    private var previousConcatenatedLineBatch: (key: BoardMetalLineBatchConcatKey, value: BoardMetalLineBatch)?
-    private var previousAllSelectables: (key: BoardAllSelectableCacheKey, value: [HorizontalSelectable])?
+    @ObservationIgnored private var previousElementBuckets: (key: BoardMetalElementBucketsCacheKey, value: BoardMetalElementBuckets)?
+    @ObservationIgnored private var previousConcatenatedLineBatch: (key: BoardMetalLineBatchConcatKey, value: BoardMetalLineBatch)?
+    @ObservationIgnored private var previousAllSelectables: (key: BoardAllSelectableCacheKey, value: [HorizontalSelectable])?
     /// Increments after a background tessellation pass completes. Body observes
-    /// this via @Published, which invalidates the bucket cache (key includes the
+    /// this, which invalidates the bucket cache (key includes the
     /// version) and triggers a SwiftUI re-render with the freshly-tessellated
     /// plane fills.
-    @Published private(set) var tessellationVersion: Int = 0
-    private var tessellationInProgress = false
+    private(set) var tessellationVersion: Int = 0
+    @ObservationIgnored private var tessellationInProgress = false
     /// What the clip-silkscreen-to-mask mode draws from on the board. Clipping
     /// every silkscreen object against every mask opening was the heaviest
     /// part of a scene build, and redoing it per edit made each cursor step of
@@ -1051,26 +1052,26 @@ final class BoardSelectableCache: ObservableObject, @unchecked Sendable {
     /// whose own geometry changed draws unclipped (its stored fragments are no
     /// longer where it is); the rest keep their last clip until the next
     /// refresh.
-    private var silkscreenClipsValue = [Int: HorizontalClippedSilkscreenLayer]()
-    private var silkscreenClipsClipping: HorizontalSilkscreenClipping?
-    private var silkscreenClipRequest = 0
+    @ObservationIgnored private var silkscreenClipsValue = [Int: HorizontalClippedSilkscreenLayer]()
+    @ObservationIgnored private var silkscreenClipsClipping: HorizontalSilkscreenClipping?
+    @ObservationIgnored private var silkscreenClipRequest = 0
     /// Increments when a refresh lands; the bucket cache key carries it, so the
     /// scene is rebuilt once with the new clip.
-    @Published private(set) var silkscreenClipVersion: Int = 0
+    private(set) var silkscreenClipVersion: Int = 0
     /// The live rats' nest of the move in progress
     /// (`HorizontalBoard.MovingAirwires`), made off the main thread when the
     /// move starts; until it lands the move shows the airwires as they were.
-    private var movingAirwiresRequest = 0
-    private var movingAirwiresValue: (request: Int, airwires: HorizontalBoard.MovingAirwires)?
-    private var movingAirwireSegmentsRequest: Int?
-    private var movingAirwireSegmentsPlacement = HorizontalPlacementTransform.identity
-    private var movingAirwireSegmentsValue = [HorizontalSegment]()
+    @ObservationIgnored private var movingAirwiresRequest = 0
+    @ObservationIgnored private var movingAirwiresValue: (request: Int, airwires: HorizontalBoard.MovingAirwires)?
+    @ObservationIgnored private var movingAirwireSegmentsRequest: Int?
+    @ObservationIgnored private var movingAirwireSegmentsPlacement = HorizontalPlacementTransform.identity
+    @ObservationIgnored private var movingAirwireSegmentsValue = [HorizontalSegment]()
     /// The texts a turn during a move redraws (122), for the scene and turn
     /// they were made for; the move then only shifts them.
-    private var turnedMoveTextsKey: BoardTurnedMoveTextsKey?
-    private var turnedMoveTextsValue = [HorizontalMetalLineBufferPatch]()
+    @ObservationIgnored private var turnedMoveTextsKey: BoardTurnedMoveTextsKey?
+    @ObservationIgnored private var turnedMoveTextsValue = [HorizontalMetalLineBufferPatch]()
     /// Increments when a move's live rats' nest lands, so the canvas redraws.
-    @Published private(set) var movingAirwiresVersion: Int = 0
+    private(set) var movingAirwiresVersion: Int = 0
 
     func allSelectables(
         key: BoardAllSelectableCacheKey,

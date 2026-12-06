@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// sidebar buttons with their settings sheets. The import reads SVG line art
 /// too. A decal gets the import only.
 struct HorizontalPackageToolsSection: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
     var context: HorizontalPoolEditorContext
     /// The pads currently selected on the canvas (uuids), for renumbering.
@@ -569,7 +569,7 @@ struct HorizontalFootprintGeneratorSheet: View {
 /// Horizon's model editor for a package: each model's file, placement and
 /// heights, the default model, add and remove.
 struct HorizontalPackageModelsSection: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
     var commit: (HorizontalPoolItemModel, String) -> Void
 

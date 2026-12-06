@@ -450,7 +450,7 @@ final class SchematicSheetRenderCache {
 /// flipping back to a page reuses its scene rather than rebuilding it. A page
 /// that changed while it was away (an undo, the live channel, a reload) is
 /// told apart by its content fingerprint and built again.
-final class SchematicSelectableCache: ObservableObject {
+final class SchematicSelectableCache {
     func warnings(key: SchematicSelectableCacheKey, build: () -> [HorizontalCanvasWarning]) -> [HorizontalCanvasWarning] {
         cache(for: key.sheetID).warnings(key: key, build: build)
     }

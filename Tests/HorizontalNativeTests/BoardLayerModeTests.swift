@@ -339,7 +339,7 @@ final class BoardLayerModeRedrawTests: XCTestCase {
         options.copperStack = board.copperStack
         let state = State(board: board, options: options)
         let hosted = NSHostingView(rootView: Pane(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

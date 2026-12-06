@@ -8,10 +8,11 @@ import AppKit
 /// updates its tuning window on every canvas update, so the lengths follow
 /// the copper while the window is open.
 @MainActor
-final class HorizontalLengthTuningModel: ObservableObject {
-    @Published var tuning = HorizontalLengthTuning()
-    @Published private(set) var tracks: [HorizontalSegment] = []
-    @Published private(set) var netDetails: [String: HorizontalNetDetails] = [:]
+@Observable
+final class HorizontalLengthTuningModel {
+    var tuning = HorizontalLengthTuning()
+    private(set) var tracks: [HorizontalSegment] = []
+    private(set) var netDetails: [String: HorizontalNetDetails] = [:]
 
     func update(board: HorizontalBoard?) {
         update(tracks: board?.tracks ?? [], netDetails: board?.netDetails ?? [:])
@@ -48,7 +49,7 @@ final class HorizontalLengthTuningModel: ObservableObject {
 /// that makes it the reference, and its length as a bar, a length and a
 /// delay, with its difference from the reference.
 struct HorizontalLengthTuningView: View {
-    @ObservedObject var model: HorizontalLengthTuningModel
+    var model: HorizontalLengthTuningModel
     /// The iPad's Done, which dismisses the sheet it is shown in.
     var onDone: (() -> Void)?
 

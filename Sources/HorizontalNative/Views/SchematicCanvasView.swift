@@ -403,15 +403,15 @@ struct SchematicCanvasView: View {
     #endif
     /// Every reported transform, for the live channel (see HorizontalLiveCanvasTransform).
     @State private var liveCanvasTransform = HorizontalLiveCanvasTransform()
-    @StateObject private var undoTarget = HorizontalUndoTarget<HorizontalSchematicSheet>()
-    @StateObject private var selectableCache = SchematicSelectableCache()
+    @HorizontalOwnedObject private var undoTarget = HorizontalUndoTarget<HorizontalSchematicSheet>()
+    @HorizontalOwnedObject private var selectableCache = SchematicSelectableCache()
     @Environment(\.colorScheme) private var colorScheme
     /// The window's Pools pane, for Alternate Parts…; nil where there is none.
     @Environment(\.horizonPoolRevealAction) private var poolRevealAction
     @Environment(\.horizonPartReplaceActions) private var partReplaceActions
     /// The window's pin Spotlight (`HorizontalPinSpotlightSource`).
     @Environment(\.horizonPinSpotlight) private var pinSpotlight
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     init(
         sheet: HorizontalSchematicSheet,

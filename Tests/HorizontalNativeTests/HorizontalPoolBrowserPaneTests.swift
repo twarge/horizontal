@@ -77,7 +77,7 @@ final class HorizontalPoolBrowserPaneTests: XCTestCase {
         _ = NSApplication.shared
         defaults.set(showingFilters, forKey: "poolBrowser.showsParametricFilters")
         let view = HorizontalPoolBrowserView(root: .pool(poolURL), revealRequest: reveal, partActions: actions)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults))
+            .environment(HorizontalAppearanceSettings(defaults: defaults))
             .defaultAppStorage(defaults)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1300, height: 700), styleMask: [.titled],
                               backing: .buffered, defer: false)
@@ -219,7 +219,7 @@ final class HorizontalPoolBrowserPaneTests: XCTestCase {
             parts.frame(width: 1100)
             pools.frame(width: 1100)
         }
-        .environmentObject(HorizontalAppearanceSettings(defaults: defaults))
+        .environment(HorizontalAppearanceSettings(defaults: defaults))
         .defaultAppStorage(defaults)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 2200, height: 700), styleMask: [.titled],
                               backing: .buffered, defer: false)

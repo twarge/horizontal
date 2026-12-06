@@ -35,8 +35,9 @@ final class HorizontalPoolWindowManager {
 /// later "Open in Pool" for another item re-selects without rebuilding the
 /// browser (and losing its scan, sort and search).
 @MainActor
-final class HorizontalPoolWindowModel: ObservableObject {
-    @Published var revealRequest: HorizontalPoolRevealRequest?
+@Observable
+final class HorizontalPoolWindowModel {
+    var revealRequest: HorizontalPoolRevealRequest?
 }
 
 @MainActor
@@ -53,7 +54,7 @@ final class HorizontalPoolWindowController: NSObject, NSWindowDelegate {
     func show(reveal: HorizontalPoolRevealRequest?, appearanceSettings: HorizontalAppearanceSettings) {
         if window == nil {
             let content = HorizontalPoolWindowContent(poolURL: poolURL, model: model)
-                .environmentObject(appearanceSettings)
+                .environment(appearanceSettings)
             let window = NSWindow(contentViewController: NSHostingController(rootView: content))
             window.title = HorizontalPoolRegistryStore.poolInfo(at: poolURL).name
             window.subtitle = poolURL.path
@@ -81,8 +82,8 @@ final class HorizontalPoolWindowController: NSObject, NSWindowDelegate {
 
 private struct HorizontalPoolWindowContent: View {
     var poolURL: URL
-    @ObservedObject var model: HorizontalPoolWindowModel
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    var model: HorizontalPoolWindowModel
+    @HorizontalAppearance private var appearanceSettings
 
     var body: some View {
         HorizontalPoolBrowserView(root: .pool(poolURL), revealRequest: model.revealRequest)

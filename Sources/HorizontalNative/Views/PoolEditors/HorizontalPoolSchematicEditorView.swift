@@ -11,12 +11,12 @@ import SwiftUI
 /// `applying(sheet:)`; header edits (and their undo) re-project the sheet and
 /// the canvas adopts it in place.
 struct HorizontalPoolSchematicEditorView: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
     var undoManager: UndoManager?
     var commit: (HorizontalPoolItemModel, String) -> Void
 
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var sheet: HorizontalSchematicSheet?

@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 import HorizontalProjectIO
 import SwiftUI
@@ -23,7 +22,8 @@ enum HorizontalPoolItemEditorError: LocalizedError {
 /// makes the document dirty and its Save writes what Horizon
 /// would have written.
 @MainActor
-final class HorizontalPoolItemEditorSession: ObservableObject {
+@Observable
+final class HorizontalPoolItemEditorSession {
     let category: HorizontalPoolItemCategory
     let itemURL: URL
     /// The root of the pool the item belongs to (its nearest `pool.json`), or
@@ -35,21 +35,21 @@ final class HorizontalPoolItemEditorSession: ObservableObject {
     /// there changes that project alone, and its pool keeps its own copy.
     let location: String
 
-    @Published private(set) var model: HorizontalPoolItemModel
-    @Published private(set) var index = HorizontalPoolLibraryIndex.empty
-    @Published private(set) var isIndexing = false
-    @Published private(set) var lastError: String?
+    private(set) var model: HorizontalPoolItemModel
+    private(set) var index = HorizontalPoolLibraryIndex.empty
+    private(set) var isIndexing = false
+    private(set) var lastError: String?
     /// The bytes most recently handed to the document; nil until the first
     /// commit. The save relay matches a document write against this.
-    private(set) var lastSerializedData: Data?
+    @ObservationIgnored private(set) var lastSerializedData: Data?
     /// Set by the hosting view: writes the serialised item into the document.
-    var persist: ((Data) -> Void)?
+    @ObservationIgnored var persist: ((Data) -> Void)?
 
     private let undoTarget = HorizontalUndoTarget<HorizontalPoolItemModel>()
     /// The item's pools, watched while the editor is open, so its links
     /// (the entities using a unit, a new symbol for it) follow the pools.
-    private var poolLease: HorizontalPoolWatcher.Lease?
-    private var poolChanges: AnyCancellable?
+    @ObservationIgnored private var poolLease: HorizontalPoolWatcher.Lease?
+    @ObservationIgnored private var poolChanges: HorizontalNotificationObserver?
 
     init(itemURL: URL, poolURL: URL?, category: HorizontalPoolItemCategory, data: Data) throws {
         self.category = category
@@ -137,14 +137,10 @@ final class HorizontalPoolItemEditorSession: ObservableObject {
         let poolURLs = HorizontalPoolLibrary.editorPoolURLs(forPoolRoot: poolURL)
         if poolLease == nil {
             poolLease = HorizontalPoolWatcher.shared.watch(poolURLs)
-            poolChanges = NotificationCenter.default.publisher(for: HorizontalPoolLibrary.poolsDidChangeNotification)
-                .receive(on: RunLoop.main)
-                .sink { [weak self] notification in
-                    MainActor.assumeIsolated {
-                        guard let self, HorizontalPoolLibrary.notification(notification, concerns: poolURLs) else { return }
-                        Task { await self.rebuildIndex() }
-                    }
-                }
+            poolChanges = .onMainActor([HorizontalPoolLibrary.poolsDidChangeNotification]) { [weak self] notification in
+                guard let self, HorizontalPoolLibrary.notification(notification, concerns: poolURLs) else { return }
+                Task { await self.rebuildIndex() }
+            }
         }
         let items = await Task.detached(priority: .userInitiated) {
             // Through their bases, so a derived part counts among its

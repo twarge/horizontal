@@ -1,6 +1,5 @@
 #if os(macOS)
 import AppKit
-import Combine
 import SwiftUI
 
 /// What the windows of one project share: the project as the last window to
@@ -10,34 +9,39 @@ import SwiftUI
 /// window owns it; File ▸ New Window for Project (⌥⌘N) opens more windows on
 /// it, purely to spread a project over several monitors.
 @MainActor
-final class HorizontalSharedProject: ObservableObject {
-    @Published var selectedNetIDs = Set<String>()
-    @Published var highlightedNetIDs = Set<String>()
-    @Published var selectedComponentIDs = Set<String>()
-    @Published var highlightedComponentIDs = Set<String>()
+@Observable
+final class HorizontalSharedProject {
+    var selectedNetIDs = Set<String>()
+    var highlightedNetIDs = Set<String>()
+    var selectedComponentIDs = Set<String>()
+    var highlightedComponentIDs = Set<String>()
     /// The net of a track being routed in one of the windows, lowercased:
     /// every window's schematic spotlights it while the route lasts.
-    @Published var routeNetID: String?
+    var routeNetID: String?
     /// Where the selection was made, and in which window. Not published:
     /// nothing is drawn from it.
-    var selectionOrigin: HorizontalSelectionOrigin?
+    @ObservationIgnored var selectionOrigin: HorizontalSelectionOrigin?
 
     /// The project as the window that last changed it has it, and which
     /// window that was. Not published: a window follows it through
     /// `projectChanges`, not by being redrawn.
-    private(set) var project: HorizontalProject?
-    private(set) var writer: UUID?
-    /// Once a turn at most, after a window changed the project: the windows
-    /// that didn't take its copy.
-    let projectChanges = PassthroughSubject<Void, Never>()
+    @ObservationIgnored private(set) var project: HorizontalProject?
+    @ObservationIgnored private(set) var writer: UUID?
+    /// Goes up once a turn at most, after a window changed the project: for
+    /// the windows that didn't take its copy.
+    private(set) var projectChanges = 0
     /// A window's Spotlight, for the others to bring it into their views.
-    let spotlights = PassthroughSubject<UUID, Never>()
+    struct Spotlight: Equatable {
+        var window: UUID
+        var serial: Int
+    }
+    private(set) var spotlight: Spotlight?
     /// The project window's pours, which are every window's: the others
     /// wait on it before a rules check, as the project window does on its
     /// own, so none of them checks a new track against the old fill.
-    weak var planePourScheduler: HorizontalPlanePourScheduler?
-    private var isNotifying = false
-    private var windowCount = 1
+    @ObservationIgnored weak var planePourScheduler: HorizontalPlanePourScheduler?
+    @ObservationIgnored private var isNotifying = false
+    @ObservationIgnored private var windowCount = 1
 
     /// `project` is what the window `window` now has. Several changes in one
     /// turn, as one edit can make, reach the other windows as one.
@@ -53,8 +57,13 @@ final class HorizontalSharedProject: ObservableObject {
                 return
             }
             isNotifying = false
-            projectChanges.send()
+            projectChanges += 1
         }
+    }
+
+    /// `window` spotlit what is highlighted: the other windows follow.
+    func passSpotlight(from window: UUID) {
+        spotlight = Spotlight(window: window, serial: (spotlight?.serial ?? 0) + 1)
     }
 
     /// The number the next window takes in its title: 2, 3, …
@@ -107,7 +116,7 @@ enum HorizontalSecondaryProjectWindow {
             number: shared.nextWindowNumber(),
             initialPanes: visiblePanes
         )
-        .environmentObject(appearanceSettings)
+        .environment(appearanceSettings)
         .preferredColorScheme(appearanceSettings.preferredColorScheme)
         let hosting = NSHostingController(rootView: root)
         hosting.sceneBridgingOptions = [.toolbars, .title]
@@ -144,7 +153,7 @@ enum HorizontalSecondaryProjectWindow {
 /// the project window has them, on the shared project and selection, with
 /// panes, view and tools of its own.
 struct HorizontalSecondaryProjectView: View {
-    @ObservedObject var shared: HorizontalSharedProject
+    @Bindable var shared: HorizontalSharedProject
     let document: Binding<HorizontalProjectContents>
     /// The document's, which SwiftUI doesn't hand a window it didn't make.
     let undoManager: UndoManager?
@@ -152,7 +161,7 @@ struct HorizontalSecondaryProjectView: View {
     @State private var visiblePanes: Set<HorizontalPane>
     @State private var spotlightRequest = 0
     @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     init(
         shared: HorizontalSharedProject,

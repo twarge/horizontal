@@ -230,7 +230,7 @@ final class HorizontalRulesCheckAutomaticallyTests: XCTestCase {
 
         let state = DocumentState(try HorizontalProjectArchive.snapshot(from: root))
         let hosted = NSHostingView(rootView: Workspace(state: state, project: project)
-            .environmentObject(settings)
+            .environment(settings)
             .defaultAppStorage(defaults))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)

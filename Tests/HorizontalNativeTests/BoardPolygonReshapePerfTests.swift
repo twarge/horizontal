@@ -86,7 +86,7 @@ final class BoardPolygonReshapePerfTests: XCTestCase {
         addTeardownBlock { defaults.set(readOnly, forKey: HorizontalOperationDefaults.readOnlyOperationKey) }
         let state = State(board)
         let hosted = NSHostingView(rootView: Canvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         hosted.frame = window.contentLayoutRect

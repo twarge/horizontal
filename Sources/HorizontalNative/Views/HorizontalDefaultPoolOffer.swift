@@ -74,7 +74,8 @@ enum HorizontalDefaultPool {
 
 /// A clone of the default pool in flight, for the offer's progress view.
 @MainActor
-final class HorizontalDefaultPoolClone: ObservableObject {
+@Observable
+final class HorizontalDefaultPoolClone {
     enum State: Equatable {
         case offer
         case cloning(HorizontalGitClone.Progress)
@@ -82,11 +83,11 @@ final class HorizontalDefaultPoolClone: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var state: State = .offer
+    private(set) var state: State = .offer
     /// The name of a folder Choose Existing Pool… was given that has no
     /// pool.json; the offer shows it in an alert.
-    @Published var notAPool: String?
-    private var task: Task<Void, Never>?
+    var notAPool: String?
+    @ObservationIgnored private var task: Task<Void, Never>?
 
     /// Registers the pool folder `folder` already on disk as it is. `folder`
     /// comes from a picker, so its access is asked for here, and kept open
@@ -167,7 +168,7 @@ final class HorizontalDefaultPoolClone: ObservableObject {
 
 /// The offer and, once taken up, the clone's progress and outcome.
 struct HorizontalDefaultPoolOfferView: View {
-    @ObservedObject var clone: HorizontalDefaultPoolClone
+    var clone: HorizontalDefaultPoolClone
     /// Asks for the folder to clone into; the platform's picker.
     var chooseFolder: () -> Void
     /// Asks for a pool folder already on disk; the platform's picker.
@@ -372,7 +373,7 @@ struct HorizontalDefaultPoolSheet: View {
         case existingPool
     }
 
-    @StateObject private var clone = HorizontalDefaultPoolClone()
+    @HorizontalOwnedObject private var clone = HorizontalDefaultPoolClone()
     @State private var isChoosingFolder = false
     @State private var purpose: Purpose = .clone
     @Environment(\.dismiss) private var dismiss

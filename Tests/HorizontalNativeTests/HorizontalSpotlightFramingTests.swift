@@ -270,7 +270,7 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
         let spot = Spot(try HorizontalProjectArchive.snapshot(from: root))
         let defaults = UserDefaults(suiteName: "spotlight-frame-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Workspace(spot: spot, project: project)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 650), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         hosted.frame = window.contentLayoutRect

@@ -105,7 +105,7 @@ final class BoardMoveSelectionHandlesTests: XCTestCase {
         let state = State(board())
         XCTAssertFalse(state.source.airwires.isEmpty, "the part's pads have an airwire between them")
         let hosted = NSHostingView(rootView: Canvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

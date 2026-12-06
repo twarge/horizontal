@@ -176,7 +176,7 @@ final class WarmCanvasPanesTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "warm-panes-\(UUID().uuidString)")!
         let (window, hosted) = window(
             showing: Workspace(state: state, project: project)
-                .environmentObject(HorizontalAppearanceSettings(defaults: defaults)),
+                .environment(HorizontalAppearanceSettings(defaults: defaults)),
             width: 1200, height: 700
         )
         defer { window.close() }

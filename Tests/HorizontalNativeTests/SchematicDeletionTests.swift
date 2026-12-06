@@ -67,7 +67,7 @@ final class SchematicDeletionTests: XCTestCase {
         let state = try fixture()
         let defaults = UserDefaults(suiteName: "schematic-deletion-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Canvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -152,7 +152,7 @@ final class SchematicDeletionTests: XCTestCase {
         XCTAssertEqual(try connections(of: "R1", in: state.archive).count, 1, "R1's first gate starts on SIG")
         let defaults = UserDefaults(suiteName: "schematic-deletion-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Canvas(state: state)
-            .environmentObject(HorizontalAppearanceSettings(defaults: defaults)))
+            .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

@@ -22,7 +22,7 @@ struct HorizontalIPadProjectView: View {
     @State private var paneSizeFractions: [HorizontalPane: CGFloat] = [:]
     @State private var schematicViewport = CanvasViewport()
     @State private var boardViewport = CanvasViewport()
-    @StateObject private var boardToolSettings = HorizontalBoardToolSettings()
+    @HorizontalOwnedObject private var boardToolSettings = HorizontalBoardToolSettings()
     @State private var threeDCameraState: HorizontalSceneCameraState?
     /// Counts every change to the board's content, for the 3D view's rebuilds.
     @State private var boardEditRevision = 0
@@ -40,7 +40,7 @@ struct HorizontalIPadProjectView: View {
     /// The board canvas's tool in use, which the reload waits out.
     @State private var boardToolHold = BoardCanvasToolHold()
     /// Pours the planes off the main thread, as on macOS.
-    @StateObject private var planePourScheduler = HorizontalPlanePourScheduler()
+    @HorizontalOwnedObject private var planePourScheduler = HorizontalPlanePourScheduler()
     @AppStorage(HorizontalPlaneFillDefaults.updatesAutomaticallyKey) private var updatesPlanesAutomatically = false
     /// The rules checks run again on every change; off, when asked.
     @AppStorage(HorizontalRulesCheckDefaults.checksAutomaticallyKey) private var checksRulesAutomatically = true
@@ -83,12 +83,12 @@ struct HorizontalIPadProjectView: View {
     /// canvas (a class set on the board), so it drops the copy of the sheet it
     /// edits, which would write the old class back with its next edit.
     @State private var schematicSyncRevision = 0
-    @StateObject private var liveUndoTarget = HorizontalUndoTarget<HorizontalLiveSnapshot>()
+    @HorizontalOwnedObject private var liveUndoTarget = HorizontalUndoTarget<HorizontalLiveSnapshot>()
     @Environment(\.undoManager) private var documentUndoManager
     /// The dispatch session's handle for this document while it is registered
     /// live, which is what lets an App Intent reach it.
     @State private var liveHandle: Int?
-    @StateObject private var voiceControl = HorizontalVoiceControl()
+    @HorizontalOwnedObject private var voiceControl = HorizontalVoiceControl()
     @State private var loadError: String?
     @State private var isLoading = false
 
@@ -113,7 +113,7 @@ struct HorizontalIPadProjectView: View {
     @State private var rulesSheetPresented = false
     /// Horizon's Length Tuning list, kept while the document is open, and
     /// the sheet that shows it.
-    @StateObject private var lengthTuning = HorizontalLengthTuningModel()
+    @HorizontalOwnedObject private var lengthTuning = HorizontalLengthTuningModel()
     @State private var lengthTuningPresented = false
     /// The rule the rules sheet opens at, as the route inspector asks.
     @State private var rulesFocus: HorizontalBoardRuleFocus?
@@ -137,7 +137,7 @@ struct HorizontalIPadProjectView: View {
     @State private var collapsedRuleSections = Set<String>()
     @State private var clearanceCheckTask: Task<Void, Never>?
     @State private var schematicCheckTask: Task<Void, Never>?
-    @StateObject private var boardRulesUndoTarget = HorizontalUndoTarget<JSONDictionary>()
+    @HorizontalOwnedObject private var boardRulesUndoTarget = HorizontalUndoTarget<JSONDictionary>()
     // The right-side slide-over (the iPad analogue of the macOS workspace's right
     // sidebar) shows one pane at a time — the selection inspector or the export panel.
     @State private var rightPane: HorizontalIPadRightPane?
@@ -172,7 +172,7 @@ struct HorizontalIPadProjectView: View {
     /// The project pool cleanup on show, reviewed when it opened.
     @State private var poolCleanupReview: HorizontalPoolCacheCleanupReview?
     /// The project's parts against their pools, as on macOS.
-    @StateObject private var partLibrary = HorizontalPartLibraryMonitor()
+    @HorizontalOwnedObject private var partLibrary = HorizontalPartLibraryMonitor()
     @State private var showsPartUpdates = false
     @State private var pendingPoolCopy: HorizontalPoolPartCopy?
     // Per-file view-state persistence (the same store the macOS workspace
@@ -182,7 +182,7 @@ struct HorizontalIPadProjectView: View {
     @State private var didRestoreViewState = false
     @State private var viewStateSaveTask: Task<Void, Never>?
 
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -208,7 +208,7 @@ struct HorizontalIPadProjectView: View {
                     replacement: { partReplacement(for: $0) },
                     replace: { item, replacement in replacePartsFromLibrary(item, replacement) }
                 )
-                .onReceive(routeInspector.$routeNetID.removeDuplicates()) { netID in
+                .onChange(of: routeInspector.routeNetID, initial: true) { _, netID in
                     guard routeNetID != netID else { return }
                     routeNetID = netID
                     if let netID {
@@ -588,10 +588,7 @@ struct HorizontalIPadProjectView: View {
         // A pool item edited over this project (or in another scene) lives in
         // the project's pool: refresh the archive's copy so a later save can't
         // put the stale one back, then reload so the canvases show the change.
-        .onReceive(
-            NotificationCenter.default.publisher(for: HorizontalPoolLibrary.itemDidSaveNotification)
-                .receive(on: RunLoop.main)
-        ) { notification in
+        .onNotification(HorizontalPoolLibrary.itemDidSaveNotification) { notification in
             handlePoolItemSaved(notification)
         }
     }
@@ -3597,7 +3594,7 @@ struct HorizontalDocumentExporter: UIViewControllerRepresentable {
 /// The inspector's content: the route inspector while a track is routed,
 /// the selection otherwise. It observes the model so the host need not.
 private struct RouteInspectorSwitch<Selection: View>: View {
-    @ObservedObject var model: HorizontalRouteInspectorModel
+    var model: HorizontalRouteInspectorModel
     /// The board is on screen. Hidden, its canvas stays mounted and keeps its
     /// track tool, whose route isn't shown until the board is again.
     var showsRoute = true

@@ -269,22 +269,23 @@ struct HorizontalRouteWidthCommand: Equatable {
 /// it. The canvas holds it without observing it and the host holds it in
 /// plain state, so a cursor move redraws the inspector alone.
 @MainActor
-final class HorizontalRouteInspectorModel: ObservableObject {
-    @Published private(set) var state: HorizontalRouteInspectorState?
+@Observable
+final class HorizontalRouteInspectorModel {
+    private(set) var state: HorizontalRouteInspectorState?
     /// The track tool is in use; the host shows the inspector while it is.
-    @Published private(set) var isRouting = false
+    private(set) var isRouting = false
     /// The tune tool's state while it is in use, when the inspector shows it
     /// in the route's place; the host shows the inspector as for a route.
-    @Published private(set) var tune: HorizontalTuneInspectorState?
+    private(set) var tune: HorizontalTuneInspectorState?
     /// The net of the route under way, lowercased, once it has one: what the
     /// host spotlights on the schematic while the route lasts.
-    @Published private(set) var routeNetID: String?
+    private(set) var routeNetID: String?
 
-    private var probe: HorizontalRouteClearanceProbe?
-    private var spacingCache: (key: String, spacing: HorizontalRouteSpacing)?
-    private var pending: HorizontalRouteInspectorInput?
-    private var flushTask: Task<Void, Never>?
-    private var lastFlush = Date.distantPast
+    @ObservationIgnored private var probe: HorizontalRouteClearanceProbe?
+    @ObservationIgnored private var spacingCache: (key: String, spacing: HorizontalRouteSpacing)?
+    @ObservationIgnored private var pending: HorizontalRouteInspectorInput?
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+    @ObservationIgnored private var lastFlush = Date.distantPast
     /// At most this often: the cursor moves far faster than anyone reads.
     private let interval: TimeInterval
 
@@ -504,7 +505,7 @@ final class HorizontalRouteInspectorModel: ObservableObject {
 /// The route inspector: the sidebar's content while a track is routed, with
 /// the track tool's own settings at the top.
 struct HorizontalRouteInspectorView: View {
-    @ObservedObject var model: HorizontalRouteInspectorModel
+    var model: HorizontalRouteInspectorModel
     var toolSettings: HorizontalBoardToolSettings
     var isReadOnly: Bool
     /// Whether the host can open the board's rules at a rule.
@@ -539,7 +540,7 @@ struct HorizontalRouteInspectorView: View {
 /// reaches. The settings hold for this tune and the next.
 private struct HorizontalTuneInspectorSection: View {
     var state: HorizontalTuneInspectorState
-    @ObservedObject var settings: HorizontalBoardToolSettings
+    @Bindable var settings: HorizontalBoardToolSettings
     var isReadOnly: Bool
 
     private let labelWidth: CGFloat = 96
@@ -686,7 +687,7 @@ private struct HorizontalTuneInspectorSection: View {
 /// were the rail's Track Settings popover; the width and via it also had are
 /// the inspector's Rules / Custom below.
 private struct HorizontalRouteToolSettingsSection: View {
-    @ObservedObject var settings: HorizontalBoardToolSettings
+    @Bindable var settings: HorizontalBoardToolSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

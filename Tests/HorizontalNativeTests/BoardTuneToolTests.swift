@@ -136,7 +136,7 @@ final class BoardTuneToolTests: XCTestCase {
         _ = NSApplication.shared
         let host = Host(board())
         let hosted = NSHostingView(rootView: Pane(host: host)
-            .environmentObject(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
+            .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

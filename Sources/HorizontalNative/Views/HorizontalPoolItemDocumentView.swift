@@ -10,11 +10,11 @@ import SwiftUI
 /// header fields Horizon keeps in its title-bar popover — plus the item's
 /// checks — ride along in each editor's sidebar.
 struct HorizontalPoolItemDocumentView: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     @Binding var document: HorizontalProjectContents
 
     @Environment(\.undoManager) private var undoManager
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
 
     private var isReadOnly: Bool {
         appearanceSettings.isReadOnlyOperationEnabled
@@ -45,10 +45,7 @@ struct HorizontalPoolItemDocumentView: View {
                 await session.rebuildIndex()
             }
             .focusedSceneValue(\.horizonReadOnlyOperation, isReadOnly)
-            .onReceive(
-                NotificationCenter.default.publisher(for: HorizontalProjectContents.didWriteNotification)
-                    .receive(on: RunLoop.main)
-            ) { notification in
+            .onNotification(HorizontalProjectContents.didWriteNotification) { notification in
                 relaySaveIfOurs(notification)
             }
     }
@@ -93,7 +90,7 @@ extension HorizontalPoolLibrary {
 
 /// The editor beside the preview — what both hosts show.
 struct HorizontalPoolItemEditorContent: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
     /// The undo manager canvas editors record their own steps on; the
     /// document's when nil (the iPad cover supplies its own).
@@ -187,7 +184,7 @@ private struct HorizontalPoolItemEditorCoverPage: View {
     let item: HorizontalPoolLibraryItem
     var onDismiss: () -> Void
 
-    @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
+    @HorizontalAppearance private var appearanceSettings
     @State private var session: HorizontalPoolItemEditorSession?
     @State private var loadError: String?
     @State private var undoManager = UndoManager()
@@ -264,7 +261,7 @@ private struct HorizontalPoolItemEditorCoverPage: View {
 /// (Return or focus loss), so one edit is one undo step; toggles and pickers
 /// commit at once.
 struct HorizontalPoolItemHeaderForm: View {
-    @ObservedObject var session: HorizontalPoolItemEditorSession
+    var session: HorizontalPoolItemEditorSession
     var isReadOnly: Bool
     var commit: (HorizontalPoolItemModel, String) -> Void
 

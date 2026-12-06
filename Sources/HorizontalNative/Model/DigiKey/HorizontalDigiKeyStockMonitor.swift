@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 extension HorizontalSecretStore {
@@ -22,7 +21,8 @@ extension HorizontalSecretStore {
 /// turns all of it off: no lookups, no requests, and no DigiKey column or
 /// menu items anywhere.
 @MainActor
-final class HorizontalDigiKeyStockMonitor: ObservableObject {
+@Observable
+final class HorizontalDigiKeyStockMonitor {
     static let shared = HorizontalDigiKeyStockMonitor()
 
     static let clientIDKey = "digikey.clientID"
@@ -67,21 +67,21 @@ final class HorizontalDigiKeyStockMonitor: ObservableObject {
         case unavailable(String)
     }
 
-    @Published private(set) var records: [String: Record] = [:]
-    @Published private(set) var failures: [String: Failure] = [:]
-    @Published private(set) var checking: Set<String> = []
+    private(set) var records: [String: Record] = [:]
+    private(set) var failures: [String: Failure] = [:]
+    private(set) var checking: Set<String> = []
     /// Why lookups have stopped: the credentials refused, a rate limit.
-    @Published private(set) var problem: String?
-    @Published private(set) var clientID: String
-    @Published private(set) var hasClientSecret: Bool
+    private(set) var problem: String?
+    private(set) var clientID: String
+    private(set) var hasClientSecret: Bool
     /// What DigiKey made of the credentials when Settings last asked.
-    @Published private(set) var verification: Verification?
+    private(set) var verification: Verification?
     /// Bumped whenever the credentials change, so a view looks up again.
-    @Published private(set) var credentialsRevision = 0
+    private(set) var credentialsRevision = 0
     /// Settings' switch for everything DigiKey: off, nothing is asked and
     /// nothing shows. On by default; kept between launches. Turning it off
     /// stops the lookups in flight and keeps the answers already in.
-    @Published var isEnabled: Bool {
+    var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
             defaults.set(isEnabled, forKey: Self.enabledKey)
@@ -92,7 +92,7 @@ final class HorizontalDigiKeyStockMonitor: ObservableObject {
     }
     /// Which packaging's stock the column shows. Every packaging comes in one
     /// answer, so changing it asks DigiKey nothing.
-    @Published var packaging: HorizontalDigiKeyPackaging {
+    var packaging: HorizontalDigiKeyPackaging {
         didSet { defaults.set(packaging.rawValue, forKey: Self.packagingKey) }
     }
 
@@ -105,13 +105,13 @@ final class HorizontalDigiKeyStockMonitor: ObservableObject {
     private let secrets: HorizontalSecretStore
     private let cacheURL: URL?
     private let makeClient: (HorizontalDigiKeyClient.Credentials) -> HorizontalDigiKeyClient
-    private var clientSecret: String?
-    private var client: HorizontalDigiKeyClient?
-    private var block: Block?
-    private var generation = 0
-    private var tasks: [Int: Task<Void, Never>] = [:]
-    private var nextTaskID = 0
-    private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var clientSecret: String?
+    @ObservationIgnored private var client: HorizontalDigiKeyClient?
+    @ObservationIgnored private var block: Block?
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var tasks: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var nextTaskID = 0
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     init(
         defaults: UserDefaults = .standard,
