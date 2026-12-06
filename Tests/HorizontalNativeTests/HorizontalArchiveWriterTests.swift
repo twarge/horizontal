@@ -1,20 +1,21 @@
-import XCTest
+import Foundation
+import Testing
 import Compression
 @testable import HorizontalNative
 
-final class HorizontalArchiveWriterTests: XCTestCase {
+@Suite struct HorizontalArchiveWriterTests {
 
     // MARK: - CRC-32
 
-    func testCRC32KnownVectors() {
-        XCTAssertEqual(HorizontalArchiveWriter.crc32(Data()), 0)
+    @Test func testCRC32KnownVectors() {
+        #expect(HorizontalArchiveWriter.crc32(Data()) == 0)
         // The canonical CRC-32 check value for the ASCII string "123456789".
-        XCTAssertEqual(HorizontalArchiveWriter.crc32(Data("123456789".utf8)), 0xCBF4_3926)
+        #expect(HorizontalArchiveWriter.crc32(Data("123456789".utf8)) == 0xCBF4_3926)
     }
 
     // MARK: - ZIP, validated by parsing + inflating in-process
 
-    func testZipRoundTripInProcess() throws {
+    @Test func testZipRoundTripInProcess() throws {
         let entries: [HorizontalArchiveWriter.Entry] = [
             .init(path: "readme.txt", data: Data(String(repeating: "Gerber RS-274X\n", count: 500).utf8)),
             .init(path: "empty.txt", data: Data()),
@@ -25,41 +26,41 @@ final class HorizontalArchiveWriterTests: XCTestCase {
         let archive = try HorizontalArchiveWriter.zipData(entries: entries)
 
         let parsed = try Self.parseZip(archive)
-        XCTAssertEqual(parsed.map(\.name), entries.map(\.path))
+        #expect(parsed.map(\.name) == entries.map(\.path))
 
         for (decoded, original) in zip(parsed, entries) {
-            XCTAssertEqual(decoded.uncompressedSize, original.data.count, "size of \(original.path)")
-            XCTAssertEqual(decoded.crc, HorizontalArchiveWriter.crc32(original.data), "crc of \(original.path)")
+            #expect(decoded.uncompressedSize == original.data.count, "size of \(original.path)")
+            #expect(decoded.crc == HorizontalArchiveWriter.crc32(original.data), "crc of \(original.path)")
 
             let payload: Data
             switch decoded.method {
             case 0:
                 payload = decoded.compressed
             case 8:
-                payload = try XCTUnwrap(
+                payload = try #require(
                     Self.inflate(decoded.compressed, expectedSize: decoded.uncompressedSize),
                     "inflate \(original.path)"
                 )
             default:
-                return XCTFail("unexpected method \(decoded.method) for \(original.path)")
+                Issue.record("unexpected method \(decoded.method) for \(original.path)"); return
             }
-            XCTAssertEqual(payload, original.data, "content of \(original.path)")
+            #expect(payload == original.data, "content of \(original.path)")
             // Incompressible data must fall back to stored (method 0), not expand.
             if original.path == "random.bin" {
-                XCTAssertEqual(decoded.method, 0)
+                #expect(decoded.method == 0)
             }
         }
     }
 
-    func testZipChoosesDeflateForCompressibleData() throws {
+    @Test func testZipChoosesDeflateForCompressibleData() throws {
         let compressible = Data(String(repeating: "AAAA", count: 5000).utf8)
         let zip = try HorizontalArchiveWriter.zipData(entries: [.init(path: "a.txt", data: compressible)])
         let parsed = try Self.parseZip(zip)
-        XCTAssertEqual(parsed.first?.method, 8, "highly repetitive data should DEFLATE")
-        XCTAssertLessThan(parsed.first?.compressed.count ?? .max, compressible.count)
+        #expect(parsed.first?.method == 8, "highly repetitive data should DEFLATE")
+        #expect((parsed.first?.compressed.count ?? .max) < compressible.count)
     }
 
-    func testZipNonASCIINameSetsUTF8FlagAndUnpacks() throws {
+    @Test func testZipNonASCIINameSetsUTF8FlagAndUnpacks() throws {
         let name = "café/naïve—layer.gbr"
         let payload = Data(String(repeating: "data ", count: 1000).utf8)
         let archive = try HorizontalArchiveWriter.zipData(entries: [
@@ -67,36 +68,34 @@ final class HorizontalArchiveWriterTests: XCTestCase {
             .init(path: name, data: payload),
         ])
         let parsed = try Self.parseZip(archive)
-        let fileEntry = try XCTUnwrap(parsed.first { $0.name == name })
-        XCTAssertEqual(fileEntry.flags & 0x0800, 0x0800, "non-ASCII names must set the UTF-8 flag")
+        let fileEntry = try #require(parsed.first { $0.name == name })
+        #expect(fileEntry.flags & 0x0800 == 0x0800, "non-ASCII names must set the UTF-8 flag")
 
-        let ascii = try XCTUnwrap(parsed.first { $0.name == "café/" })
-        XCTAssertEqual(ascii.flags & 0x0800, 0x0800, "the café/ dir name is also non-ASCII")
+        let ascii = try #require(parsed.first { $0.name == "café/" })
+        #expect(ascii.flags & 0x0800 == 0x0800, "the café/ dir name is also non-ASCII")
 
         #if os(macOS)
         let dir = try Self.makeScratchDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         let zipURL = dir.appendingPathComponent("utf8.zip")
         try archive.write(to: zipURL)
-        XCTAssertEqual(try Self.run("/usr/bin/unzip", ["-t", zipURL.path]).status, 0)
+        #expect(try Self.run("/usr/bin/unzip", ["-t", zipURL.path]).status == 0)
         #endif
     }
 
-    func testTarRejectsUnrepresentableLongName() {
+    @Test func testTarRejectsUnrepresentableLongName() throws {
         // A single >100-byte path component has no "/" to split on, so ustar can't
         // represent it — the writer must throw rather than silently truncate.
         let name = String(repeating: "x", count: 130)
-        XCTAssertThrowsError(
-            try HorizontalArchiveWriter.targzData(entries: [.init(path: name, data: Data("x".utf8))])
-        )
+        #expect(throws: (any Error).self) { try HorizontalArchiveWriter.targzData(entries: [.init(path: name, data: Data("x".utf8))]) }
     }
 
-    func testTarLongButSplittablePathUnpacks() throws {
+    @Test func testTarLongButSplittablePathUnpacks() throws {
         #if os(macOS)
         // ~135-byte path with slashes: splits into a <=155 prefix + <=100 name and
         // must round-trip through real tar with the full path intact.
         let path = String(repeating: "abcdefghij/", count: 12) + "f.txt" // 12*11 + 5 = 137 bytes
-        XCTAssertGreaterThan(path.utf8.count, 100)
+        #expect(path.utf8.count > 100)
         let payload = Data("deep payload".utf8)
         let targz = try HorizontalArchiveWriter.targzData(entries: [.init(path: path, data: payload)])
 
@@ -106,16 +105,16 @@ final class HorizontalArchiveWriterTests: XCTestCase {
         try targz.write(to: outURL)
         let extractDir = dir.appendingPathComponent("extract")
         try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
-        XCTAssertEqual(try Self.run("/usr/bin/tar", ["-xzf", outURL.path, "-C", extractDir.path]).status, 0)
-        XCTAssertEqual(try Data(contentsOf: extractDir.appendingPathComponent(path)), payload)
+        #expect(try Self.run("/usr/bin/tar", ["-xzf", outURL.path, "-C", extractDir.path]).status == 0)
+        #expect(try Data(contentsOf: extractDir.appendingPathComponent(path)) == payload)
         #else
-        throw XCTSkip("System tar is only available on the macOS host.")
+        try Test.cancel("System tar is only available on the macOS host.")
         #endif
     }
 
     // MARK: - Validation against the real /usr/bin tools (macOS host only)
 
-    func testZipUnpacksWithSystemUnzip() throws {
+    @Test func testZipUnpacksWithSystemUnzip() throws {
         #if os(macOS)
         let files: [(String, Data)] = [
             ("alpha.gbr", Data("G04 alpha layer*\n".utf8)),
@@ -130,20 +129,20 @@ final class HorizontalArchiveWriterTests: XCTestCase {
         try zip.write(to: zipURL)
 
         // `unzip -t` cryptographically (CRC) verifies every member.
-        XCTAssertEqual(try Self.run("/usr/bin/unzip", ["-t", zipURL.path]).status, 0, "unzip -t must pass")
+        #expect(try Self.run("/usr/bin/unzip", ["-t", zipURL.path]).status == 0, "unzip -t must pass")
 
         let extractDir = dir.appendingPathComponent("extract")
         _ = try Self.run("/usr/bin/unzip", ["-o", "-q", zipURL.path, "-d", extractDir.path])
         for (name, data) in files {
             let extracted = try Data(contentsOf: extractDir.appendingPathComponent(name))
-            XCTAssertEqual(extracted, data, "extracted \(name) must match")
+            #expect(extracted == data, "extracted \(name) must match")
         }
         #else
-        throw XCTSkip("System unzip is only available on the macOS host.")
+        try Test.cancel("System unzip is only available on the macOS host.")
         #endif
     }
 
-    func testTarGzUnpacksWithSystemTar() throws {
+    @Test func testTarGzUnpacksWithSystemTar() throws {
         #if os(macOS)
         let root = try Self.makeScratchDir()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -162,15 +161,15 @@ final class HorizontalArchiveWriterTests: XCTestCase {
         try targz.write(to: outURL)
 
         // `tar -tzf` lists + gunzips; failure is a non-zero exit.
-        XCTAssertEqual(try Self.run("/usr/bin/tar", ["-tzf", outURL.path]).status, 0, "tar -tzf must pass")
+        #expect(try Self.run("/usr/bin/tar", ["-tzf", outURL.path]).status == 0, "tar -tzf must pass")
 
         let extractDir = root.appendingPathComponent("extract")
         try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
-        XCTAssertEqual(try Self.run("/usr/bin/tar", ["-xzf", outURL.path, "-C", extractDir.path]).status, 0)
-        XCTAssertEqual(try Data(contentsOf: extractDir.appendingPathComponent("job/matrix.txt")), d1)
-        XCTAssertEqual(try Data(contentsOf: extractDir.appendingPathComponent("job/steps/profile.txt")), d2)
+        #expect(try Self.run("/usr/bin/tar", ["-xzf", outURL.path, "-C", extractDir.path]).status == 0)
+        #expect(try Data(contentsOf: extractDir.appendingPathComponent("job/matrix.txt")) == d1)
+        #expect(try Data(contentsOf: extractDir.appendingPathComponent("job/steps/profile.txt")) == d2)
         #else
-        throw XCTSkip("System tar is only available on the macOS host.")
+        try Test.cancel("System tar is only available on the macOS host.")
         #endif
     }
 

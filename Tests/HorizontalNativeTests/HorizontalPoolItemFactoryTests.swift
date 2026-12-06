@@ -1,14 +1,14 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// New and duplicated pool items: upstream's seeding, file layout and
 /// naming rules.
-final class HorizontalPoolItemFactoryTests: XCTestCase {
+@Suite final class HorizontalPoolItemFactoryTests {
     private var poolURL: URL!
 
-    override func setUpWithError() throws {
+    init() throws {
         poolURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalPoolItemFactoryTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: poolURL, withIntermediateDirectories: true)
@@ -16,128 +16,128 @@ final class HorizontalPoolItemFactoryTests: XCTestCase {
             .write(to: poolURL.appendingPathComponent("pool.json"))
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         try? FileManager.default.removeItem(at: poolURL)
     }
 
-    func testSeedingFollowsUpstream() throws {
+    @Test func testSeedingFollowsUpstream() throws {
         let unit = HorizontalPoolUnit(uuid: "u1", name: "Op-amp", manufacturer: "Acme")
         let entity = HorizontalPoolItemFactory.newEntity(for: unit)
-        XCTAssertEqual(entity.name, "Op-amp")
-        XCTAssertEqual(entity.gates.count, 1)
-        XCTAssertEqual(entity.gates.values.first?.name, "Main")
-        XCTAssertEqual(entity.gates.values.first?.unitID, "u1")
-        XCTAssertTrue(HorizontalPoolItemFactory.newEntity().gates.isEmpty)
+        #expect(entity.name == "Op-amp")
+        #expect(entity.gates.count == 1)
+        #expect(entity.gates.values.first?.name == "Main")
+        #expect(entity.gates.values.first?.unitID == "u1")
+        #expect(HorizontalPoolItemFactory.newEntity().gates.isEmpty)
 
         let symbol = HorizontalPoolItemFactory.newSymbol(for: unit)
-        XCTAssertEqual(symbol.name, "Op-amp")
-        XCTAssertEqual(symbol.unitID, "u1")
-        XCTAssertNotEqual(symbol.uuid, unit.uuid)
+        #expect(symbol.name == "Op-amp")
+        #expect(symbol.unitID == "u1")
+        #expect(symbol.uuid != unit.uuid)
 
         let part = HorizontalPoolItemFactory.newPart(entity: entity, packageID: "k1")
-        XCTAssertEqual(part.attribute(.mpn).value, "Op-amp")
-        XCTAssertEqual(part.attribute(.manufacturer).value, "Acme")
-        XCTAssertEqual(part.entityID, entity.uuid)
-        XCTAssertEqual(part.packageID, "k1")
+        #expect(part.attribute(.mpn).value == "Op-amp")
+        #expect(part.attribute(.manufacturer).value == "Acme")
+        #expect(part.entityID == entity.uuid)
+        #expect(part.packageID == "k1")
 
         var base = part
         base.attributes[.value] = HorizontalPartAttribute(value: "10k")
         let derived = HorizontalPoolItemFactory.newPart(basedOn: base)
-        XCTAssertEqual(derived.baseID, base.uuid)
-        XCTAssertNil(derived.entityID)
-        XCTAssertNil(derived.packageID)
-        XCTAssertTrue(derived.attribute(.value).inherited)
-        XCTAssertEqual(derived.attribute(.value).value, "10k")
-        XCTAssertTrue(derived.inheritTags)
-        XCTAssertNoThrow(try HorizontalHorizonJSONWriter.data(derived.json()))
+        #expect(derived.baseID == base.uuid)
+        #expect(derived.entityID == nil)
+        #expect(derived.packageID == nil)
+        #expect(derived.attribute(.value).inherited)
+        #expect(derived.attribute(.value).value == "10k")
+        #expect(derived.inheritTags)
+        #expect(throws: Never.self) { try HorizontalHorizonJSONWriter.data(derived.json()) }
     }
 
-    func testDuplicateRenamesAndReidentifies() throws {
+    @Test func testDuplicateRenamesAndReidentifies() throws {
         let unit = HorizontalPoolUnit(uuid: "u1", name: "R")
         guard case .unit(let copy) = HorizontalPoolItemFactory.duplicate(.unit(unit)) else {
-            return XCTFail("expected a unit")
+            Issue.record("expected a unit"); return
         }
-        XCTAssertEqual(copy.name, "R (Copy)")
-        XCTAssertNotEqual(copy.uuid, "u1")
+        #expect(copy.name == "R (Copy)")
+        #expect(copy.uuid != "u1")
 
         let part = HorizontalPoolPartItem(uuid: "p1", entityID: "e", packageID: "k", mpn: "ABC")
         guard case .part(let partCopy) = HorizontalPoolItemFactory.duplicate(.part(part)) else {
-            return XCTFail("expected a part")
+            Issue.record("expected a part"); return
         }
-        XCTAssertEqual(partCopy.attribute(.mpn).value, "ABC (Copy)")
-        XCTAssertEqual(partCopy.name, "ABC (Copy)")
+        #expect(partCopy.attribute(.mpn).value == "ABC (Copy)")
+        #expect(partCopy.name == "ABC (Copy)")
     }
 
-    func testSuggestedLocationsAndSlugs() {
-        XCTAssertEqual(HorizontalPoolItemFactory.slug("Op-Amp, Dual (SOIC 8)", fallback: "x"), "op-amp-dual-soic-8")
-        XCTAssertEqual(HorizontalPoolItemFactory.slug("  ", fallback: "unit"), "unit")
-        XCTAssertEqual(HorizontalPoolItemFactory.slug("R0603_v2.1", fallback: "x"), "r0603_v2.1")
+    @Test func testSuggestedLocationsAndSlugs() {
+        #expect(HorizontalPoolItemFactory.slug("Op-Amp, Dual (SOIC 8)", fallback: "x") == "op-amp-dual-soic-8")
+        #expect(HorizontalPoolItemFactory.slug("  ", fallback: "unit") == "unit")
+        #expect(HorizontalPoolItemFactory.slug("R0603_v2.1", fallback: "x") == "r0603_v2.1")
 
         let unit = HorizontalPoolUnit(uuid: "u1", name: "Op amp")
-        XCTAssertEqual(
-            HorizontalPoolItemFactory.suggestedURL(for: .unit(unit), in: poolURL).path,
-            poolURL.appendingPathComponent("units/op-amp.json").path
+        #expect(
+            HorizontalPoolItemFactory.suggestedURL(for: .unit(unit), in: poolURL).path
+            == poolURL.appendingPathComponent("units/op-amp.json").path
         )
         let package = HorizontalPoolPackage(uuid: "k1", name: "SOIC-8")
-        XCTAssertEqual(
-            HorizontalPoolItemFactory.suggestedURL(for: .package(package), in: poolURL).path,
-            poolURL.appendingPathComponent("packages/soic-8/package.json").path
+        #expect(
+            HorizontalPoolItemFactory.suggestedURL(for: .package(package), in: poolURL).path
+            == poolURL.appendingPathComponent("packages/soic-8/package.json").path
         )
         // A symbol made for a unit mirrors the unit's path under symbols/.
         let symbol = HorizontalPoolItemFactory.newSymbol(for: unit)
         let unitURL = poolURL.appendingPathComponent("units/analog/opamp.json")
-        XCTAssertEqual(
-            HorizontalPoolItemFactory.suggestedURL(for: .symbol(symbol), in: poolURL, mirroring: unitURL).path,
-            poolURL.appendingPathComponent("symbols/analog/opamp.json").path
+        #expect(
+            HorizontalPoolItemFactory.suggestedURL(for: .symbol(symbol), in: poolURL, mirroring: unitURL).path
+            == poolURL.appendingPathComponent("symbols/analog/opamp.json").path
         )
-        XCTAssertEqual(
-            HorizontalPoolItemFactory.suggestedDuplicateURL(of: unitURL).lastPathComponent,
-            "opamp-copy.json"
+        #expect(
+            HorizontalPoolItemFactory.suggestedDuplicateURL(of: unitURL).lastPathComponent
+            == "opamp-copy.json"
         )
-        XCTAssertEqual(
-            HorizontalPoolItemFactory.suggestedDuplicateURL(of: poolURL.appendingPathComponent("packages/soic-8/package.json")).path,
-            poolURL.appendingPathComponent("packages/soic-8-copy/package.json").path
+        #expect(
+            HorizontalPoolItemFactory.suggestedDuplicateURL(of: poolURL.appendingPathComponent("packages/soic-8/package.json")).path
+            == poolURL.appendingPathComponent("packages/soic-8-copy/package.json").path
         )
-        XCTAssertEqual(HorizontalPoolItemFactory.availableURL(for: unitURL).path, unitURL.path, "nothing there yet")
+        #expect(HorizontalPoolItemFactory.availableURL(for: unitURL).path == unitURL.path, "nothing there yet")
     }
 
-    func testLocationRulesMirrorCheckFilename() {
+    @Test func testLocationRulesMirrorCheckFilename() {
         func problem(_ path: String, _ category: HorizontalPoolItemCategory) -> String? {
             HorizontalPoolItemFactory.locationProblem(for: poolURL.appendingPathComponent(path), category: category, in: poolURL)
         }
-        XCTAssertNil(problem("units/x/y.json", .unit))
-        XCTAssertNotNil(problem("symbols/y.json", .unit))
-        XCTAssertNotNil(problem("units/y.txt", .unit))
-        XCTAssertNil(problem("packages/r/package.json", .package))
-        XCTAssertNotNil(problem("packages/r/other.json", .package))
-        XCTAssertNotNil(problem("packages/r/sub/package.json", .package))
-        XCTAssertNil(problem("padstacks/a.json", .padstack))
-        XCTAssertNil(problem("packages/r/padstacks/a.json", .padstack))
-        XCTAssertNotNil(problem("packages/r/a.json", .padstack))
-        XCTAssertNotNil(
-            HorizontalPoolItemFactory.locationProblem(for: URL(fileURLWithPath: "/tmp/elsewhere/units/a.json"), category: .unit, in: poolURL)
+        #expect(problem("units/x/y.json", .unit) == nil)
+        #expect(problem("symbols/y.json", .unit) != nil)
+        #expect(problem("units/y.txt", .unit) != nil)
+        #expect(problem("packages/r/package.json", .package) == nil)
+        #expect(problem("packages/r/other.json", .package) != nil)
+        #expect(problem("packages/r/sub/package.json", .package) != nil)
+        #expect(problem("padstacks/a.json", .padstack) == nil)
+        #expect(problem("packages/r/padstacks/a.json", .padstack) == nil)
+        #expect(problem("packages/r/a.json", .padstack) != nil)
+        #expect(
+            HorizontalPoolItemFactory.locationProblem(for: URL(fileURLWithPath: "/tmp/elsewhere/units/a.json"), category: .unit, in: poolURL) != nil
         )
     }
 
-    func testWriteCreatesDirectoriesAndRefusesToOverwrite() throws {
+    @Test func testWriteCreatesDirectoriesAndRefusesToOverwrite() throws {
         let package = HorizontalPoolPackage(uuid: "k1", name: "SOIC-8")
         let url = HorizontalPoolItemFactory.suggestedURL(for: .package(package), in: poolURL)
         let data = try HorizontalPoolItemFactory.write(.package(package), to: url)
-        XCTAssertEqual(try Data(contentsOf: url), data)
+        #expect(try Data(contentsOf: url) == data)
         var isDirectory: ObjCBool = false
-        XCTAssertTrue(FileManager.default.fileExists(atPath: url.deletingLastPathComponent().appendingPathComponent("padstacks").path, isDirectory: &isDirectory))
-        XCTAssertTrue(isDirectory.boolValue)
-        XCTAssertThrowsError(try HorizontalPoolItemFactory.write(.package(package), to: url))
-        XCTAssertNotEqual(HorizontalPoolItemFactory.availableURL(for: url).path, url.path)
-        XCTAssertTrue(HorizontalPoolItemFactory.availableURL(for: url).path.hasSuffix("soic-8-2/package.json"))
+        #expect(FileManager.default.fileExists(atPath: url.deletingLastPathComponent().appendingPathComponent("padstacks").path, isDirectory: &isDirectory))
+        #expect(isDirectory.boolValue)
+        #expect(throws: (any Error).self) { try HorizontalPoolItemFactory.write(.package(package), to: url) }
+        #expect(HorizontalPoolItemFactory.availableURL(for: url).path != url.path)
+        #expect(HorizontalPoolItemFactory.availableURL(for: url).path.hasSuffix("soic-8-2/package.json"))
 
         let item = HorizontalPoolItemFactory.libraryItem(for: .package(package), at: url, poolURL: poolURL, poolName: "T")
-        XCTAssertEqual(item.uuid, "k1")
-        XCTAssertEqual(item.category, .package)
-        XCTAssertEqual(item.url, url)
+        #expect(item.uuid == "k1")
+        #expect(item.category == .package)
+        #expect(item.url == url)
     }
 
-    func testDuplicatePackageCopiesTheDirectoryAndRemapsLocalPadstacks() throws {
+    @Test func testDuplicatePackageCopiesTheDirectoryAndRemapsLocalPadstacks() throws {
         // A package with one package-local padstack and a stray model file.
         let packageDirectory = poolURL.appendingPathComponent("packages/r0603", isDirectory: true)
         let padstackDirectory = packageDirectory.appendingPathComponent("padstacks", isDirectory: true)
@@ -153,22 +153,22 @@ final class HorizontalPoolItemFactoryTests: XCTestCase {
 
         let newDirectory = poolURL.appendingPathComponent("packages/r0603-copy", isDirectory: true)
         let newURL = try HorizontalPoolItemFactory.duplicatePackage(from: packageURL, to: newDirectory, name: "R0603 (Copy)")
-        XCTAssertEqual(newURL.path, newDirectory.appendingPathComponent("package.json").path)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: newDirectory.appendingPathComponent("r0603.step").path))
+        #expect(newURL.path == newDirectory.appendingPathComponent("package.json").path)
+        #expect(FileManager.default.fileExists(atPath: newDirectory.appendingPathComponent("r0603.step").path))
 
         let copy = try HorizontalPoolPackage(json: JSONHelper.loadDictionary(from: newURL))
-        XCTAssertEqual(copy.name, "R0603 (Copy)")
-        XCTAssertNotEqual(copy.uuid, "k1")
+        #expect(copy.name == "R0603 (Copy)")
+        #expect(copy.uuid != "k1")
         let copiedPadstack = try HorizontalPoolPadstack(json: JSONHelper.loadDictionary(from: newDirectory.appendingPathComponent("padstacks/local.json")))
-        XCTAssertNotEqual(copiedPadstack.uuid, "ps-local")
-        XCTAssertEqual(copy.pads["pad-1"]?.padstackID, copiedPadstack.uuid, "the pad follows its local padstack's new uuid")
-        XCTAssertEqual(copy.pads["pad-2"]?.padstackID, "ps-pool", "pool padstacks are untouched")
+        #expect(copiedPadstack.uuid != "ps-local")
+        #expect(copy.pads["pad-1"]?.padstackID == copiedPadstack.uuid, "the pad follows its local padstack's new uuid")
+        #expect(copy.pads["pad-2"]?.padstackID == "ps-pool", "pool padstacks are untouched")
 
         // The original is untouched.
         let original = try HorizontalPoolPackage(json: JSONHelper.loadDictionary(from: packageURL))
-        XCTAssertEqual(original.uuid, "k1")
-        XCTAssertEqual(original.pads["pad-1"]?.padstackID, "ps-local")
+        #expect(original.uuid == "k1")
+        #expect(original.pads["pad-1"]?.padstackID == "ps-local")
 
-        XCTAssertThrowsError(try HorizontalPoolItemFactory.duplicatePackage(from: packageURL, to: newDirectory, name: "x"))
+        #expect(throws: (any Error).self) { try HorizontalPoolItemFactory.duplicatePackage(from: packageURL, to: newDirectory, name: "x") }
     }
 }

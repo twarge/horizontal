@@ -1,15 +1,22 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
 /// Export All writes the board as designed and says what is wrong with it:
 /// planes that Clear All Planes emptied are poured for the export, and the
 /// rules checks run on what it wrote, their findings counted in its status.
-final class ExportPreflightTests: XCTestCase {
+@Suite final class ExportPreflightTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private func temporaryRoot(_ name: String) throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("export-preflight-\(name)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         return root
     }
 
@@ -45,8 +52,8 @@ final class ExportPreflightTests: XCTestCase {
 
     private func cleared(_ project: HorizontalProject) throws -> HorizontalProject {
         var project = project
-        var board = try XCTUnwrap(project.board)
-        XCTAssertTrue(board.planes.contains { !$0.fragments.isEmpty }, "precondition: the new document's planes are poured")
+        var board = try #require(project.board)
+        #expect(board.planes.contains { !$0.fragments.isEmpty }, "precondition: the new document's planes are poured")
         board.clearPlaneFills()
         project.board = board
         return project
@@ -54,85 +61,85 @@ final class ExportPreflightTests: XCTestCase {
 
     // MARK: - Cleared planes
 
-    func testAnExportPoursThePlanesClearAllPlanesEmptied() throws {
+    @Test func testAnExportPoursThePlanesClearAllPlanesEmptied() throws {
         let document = try newDocument()
-        let poured = try XCTUnwrap(document.project.board)
+        let poured = try #require(document.project.board)
 
-        let exported = try XCTUnwrap(HorizontalExportPreflight.pouringClearedPlanes(in: try cleared(document.project)).board)
+        let exported = try #require(HorizontalExportPreflight.pouringClearedPlanes(in: try cleared(document.project)).board)
 
-        XCTAssertEqual(exported.planes.map(\.fragments), poured.planes.map(\.fragments), "the fills the board had before they were cleared")
-        XCTAssertFalse(exported.planeFillsCleared)
-        XCTAssertEqual(exported.airwires, poured.airwires, "and the rats' nest that goes with them")
+        #expect(exported.planes.map(\.fragments) == poured.planes.map(\.fragments), "the fills the board had before they were cleared")
+        #expect(!exported.planeFillsCleared)
+        #expect(exported.airwires == poured.airwires, "and the rats' nest that goes with them")
     }
 
-    func testAnExportLeavesABoardThatIsNotClearedAsItIs() throws {
+    @Test func testAnExportLeavesABoardThatIsNotClearedAsItIs() throws {
         var project = try newDocument().project
         // Unpoured without having been cleared: the board as its files have
         // it, which is the export's to write and the checks' to report.
         project.board?.planes[0].fragments = []
 
-        let exported = try XCTUnwrap(HorizontalExportPreflight.pouringClearedPlanes(in: project).board)
+        let exported = try #require(HorizontalExportPreflight.pouringClearedPlanes(in: project).board)
 
-        XCTAssertEqual(exported.planes[0].fragments, [])
+        #expect(exported.planes[0].fragments == [])
     }
 
     /// The reason for it: Gerbers of a board whose planes were cleared had
     /// no pours in them.
-    func testGerbersOfABoardWithClearedPlanesHaveItsPours() async throws {
+    @Test func testGerbersOfABoardWithClearedPlanesHaveItsPours() async throws {
         let document = try newDocument()
         let asDesigned = try await exportedGerbers(of: document.project, archive: document.archive)
-        XCTAssertEqual(asDesigned.status.kind, .success, asDesigned.status.message)
+        #expect(asDesigned.status.kind == .success, Comment(rawValue: asDesigned.status.message))
 
         let whileCleared = try await exportedGerbers(of: try cleared(document.project), archive: document.archive)
 
-        XCTAssertEqual(whileCleared.status.kind, .success, whileCleared.status.message)
-        XCTAssertFalse(asDesigned.files.isEmpty)
-        XCTAssertEqual(whileCleared.files.keys.sorted(), asDesigned.files.keys.sorted())
+        #expect(whileCleared.status.kind == .success, Comment(rawValue: whileCleared.status.message))
+        #expect(!asDesigned.files.isEmpty)
+        #expect(whileCleared.files.keys.sorted() == asDesigned.files.keys.sorted())
         for (name, data) in asDesigned.files {
-            XCTAssertEqual(whileCleared.files[name], data, "\(name) is the file the poured board gives")
+            #expect(whileCleared.files[name] == data, "\(name) is the file the poured board gives")
         }
-        XCTAssertNil(whileCleared.status.checks, "and the checks see the planes poured, as the files have them")
+        #expect(whileCleared.status.checks == nil, "and the checks see the planes poured, as the files have them")
     }
 
     // MARK: - Checks
 
-    func testTheChecksFindNothingInANewDocument() throws {
+    @Test func testTheChecksFindNothingInANewDocument() throws {
         let document = try newDocument()
         let summary = HorizontalExportPreflight.checks(of: document.project, archive: document.archive)
-        XCTAssertEqual(summary, HorizontalExportCheckSummary())
-        XCTAssertTrue(summary.isEmpty)
+        #expect(summary == HorizontalExportCheckSummary())
+        #expect(summary.isEmpty)
     }
 
-    func testTheChecksCountWhatTheBoardChecksFind() throws {
+    @Test func testTheChecksCountWhatTheBoardChecksFind() throws {
         let document = try newDocument()
         var project = document.project
-        let planes = try XCTUnwrap(project.board).planes.count
+        let planes = try #require(project.board).planes.count
         for index in 0..<planes {
             project.board?.planes[index].fragments = []
         }
 
         let summary = HorizontalExportPreflight.checks(of: project, archive: document.archive)
 
-        XCTAssertGreaterThanOrEqual(summary.errors, planes, "each plane with no fragments is an error")
-        XCTAssertFalse(summary.isEmpty)
+        #expect(summary.errors >= planes, "each plane with no fragments is an error")
+        #expect(!summary.isEmpty)
     }
 
-    func testAnExportWithFindingsWritesItsFilesAndSaysWhatWasFound() async throws {
+    @Test func testAnExportWithFindingsWritesItsFilesAndSaysWhatWasFound() async throws {
         let document = try newDocument()
         var project = document.project
         project.board?.planes[0].fragments = []
         let expected = HorizontalExportPreflight.checks(of: project, archive: document.archive)
-        XCTAssertGreaterThan(expected.errors, 0, "precondition: an unpoured plane fails the checks")
+        #expect(expected.errors > 0, "precondition: an unpoured plane fails the checks")
 
         let exported = try await exportedGerbers(of: project, archive: document.archive)
 
-        XCTAssertEqual(exported.status.kind, .success, "the warning does not hold the files back")
-        XCTAssertFalse(exported.files.isEmpty)
-        XCTAssertFalse(exported.status.outputs.isEmpty)
-        XCTAssertEqual(exported.status.checks, expected)
+        #expect(exported.status.kind == .success, "the warning does not hold the files back")
+        #expect(!exported.files.isEmpty)
+        #expect(!exported.status.outputs.isEmpty)
+        #expect(exported.status.checks == expected)
     }
 
-    func testAnExportThatFailsSaysWhyRatherThanWhatTheChecksFound() async throws {
+    @Test func testAnExportThatFailsSaysWhyRatherThanWhatTheChecksFound() async throws {
         let document = try newDocument()
         var project = document.project
         project.board?.planes[0].fragments = []
@@ -149,13 +156,13 @@ final class ExportPreflightTests: XCTestCase {
             silkscreenClipping: nil
         )
 
-        XCTAssertEqual(status.kind, .error)
-        XCTAssertNil(status.checks)
+        #expect(status.kind == .error)
+        #expect(status.checks == nil)
     }
 
-    func testTheSummarySaysHowManyOfEach() {
-        XCTAssertEqual(HorizontalExportCheckSummary(errors: 1, warnings: 0).message, "The rules checks found 1 error.")
-        XCTAssertEqual(HorizontalExportCheckSummary(errors: 0, warnings: 2).message, "The rules checks found 2 warnings.")
-        XCTAssertEqual(HorizontalExportCheckSummary(errors: 3, warnings: 1).message, "The rules checks found 3 errors and 1 warning.")
+    @Test func testTheSummarySaysHowManyOfEach() {
+        #expect(HorizontalExportCheckSummary(errors: 1, warnings: 0).message == "The rules checks found 1 error.")
+        #expect(HorizontalExportCheckSummary(errors: 0, warnings: 2).message == "The rules checks found 2 warnings.")
+        #expect(HorizontalExportCheckSummary(errors: 3, warnings: 1).message == "The rules checks found 3 errors and 1 warning.")
     }
 }

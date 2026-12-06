@@ -1,16 +1,22 @@
 #if os(macOS)
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The watcher on a real folder, through FSEvents (item 121): a change from
 /// outside is reported once the folder settles; the document's own write is not.
 @MainActor
-final class HorizontalProjectFileWatcherTests: XCTestCase {
+@Suite final class HorizontalProjectFileWatcherTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     private var reports = [(fingerprint: HorizontalProjectFingerprint, unsaved: Bool)]()
 
-    func testAChangeFromOutsideIsReported() async throws {
+    @Test func testAChangeFromOutsideIsReported() async throws {
         let project = try makeProject()
         let document = try openDocument(project.file)
         let watcher = makeWatcher(project.file, document: { document })
@@ -20,11 +26,11 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
 
         try Data("{\"name\":\"Checked out\"}".utf8).write(to: project.root.appendingPathComponent("board.json"))
         try await waitForReport()
-        XCTAssertEqual(reports.count, 1)
-        XCTAssertEqual(reports.first?.unsaved, false)
+        #expect(reports.count == 1)
+        #expect(reports.first?.unsaved == false)
     }
 
-    func testTheDocumentsOwnWriteIsNotReported() async throws {
+    @Test func testTheDocumentsOwnWriteIsNotReported() async throws {
         let project = try makeProject()
         var document = try openDocument(project.file)
         let watcher = makeWatcher(project.file, document: { document })
@@ -40,10 +46,10 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
         _ = try edited.projectFileWrapper()
 
         try await Task.sleep(for: .seconds(2))
-        XCTAssertTrue(reports.isEmpty, "\(reports.count) report(s) for the document's own write")
+        #expect(reports.isEmpty, "\(reports.count) report(s) for the document's own write")
     }
 
-    func testFilesBesideTheProjectAreNotReported() async throws {
+    @Test func testFilesBesideTheProjectAreNotReported() async throws {
         let project = try makeProject()
         let document = try openDocument(project.file)
         let watcher = makeWatcher(project.file, document: { document })
@@ -57,7 +63,7 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
         try Data("x".utf8).write(to: project.root.appendingPathComponent("pool/.DS_Store"))
 
         try await Task.sleep(for: .seconds(2))
-        XCTAssertTrue(reports.isEmpty)
+        #expect(reports.isEmpty)
     }
 
     /// An edit arriving before the scheduled check looks first. The schedule
@@ -65,7 +71,7 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
     /// change however slowly the events or this test arrive: with the usual
     /// half second, a busy machine could run the scheduled check first, and
     /// Check Now then found the change again and reported it twice.
-    func testCheckNowSeesAChangeTheScheduleHasNotYetRead() async throws {
+    @Test func testCheckNowSeesAChangeTheScheduleHasNotYetRead() async throws {
         let project = try makeProject()
         let document = try openDocument(project.file)
         let watcher = makeWatcher(project.file, settleDelay: .seconds(600), document: { document })
@@ -76,8 +82,8 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
         try Data("{\"name\":\"Pulled\"}".utf8).write(to: project.root.appendingPathComponent("board.json"))
         let deadline = Date().addingTimeInterval(3)
         while !watcher.hasUnreadChanges, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertTrue(watcher.checkNow())
-        XCTAssertEqual(reports.count, 1)
+        #expect(watcher.checkNow())
+        #expect(reports.count == 1)
     }
 
     // MARK: - Fixture
@@ -105,7 +111,7 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
 
     private func makeProject() throws -> (root: URL, file: URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("horizontal-watch-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("Test.hprj")
         func write(_ text: String, _ path: String) throws {
             let url = root.appendingPathComponent(path)

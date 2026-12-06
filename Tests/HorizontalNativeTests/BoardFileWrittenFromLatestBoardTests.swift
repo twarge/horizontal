@@ -8,7 +8,7 @@ import Testing
 /// another followed before anything read the file are never written. The
 /// file that gives loads as the board that writing every one of them in turn
 /// gives, and keeps what the file held that the app doesn't know.
-@Suite final class BoardFileWrittenFromLatestBoardTests {
+@Suite(.serialized(on: .dispatchSessions)) final class BoardFileWrittenFromLatestBoardTests {
     private let teardown = Teardown()
 
     deinit {

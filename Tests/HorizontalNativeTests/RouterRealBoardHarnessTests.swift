@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Exercises the router over a REAL board, pad to pad, and reports quality.
@@ -14,14 +15,14 @@ import XCTest
 /// assertions are the invariants that must hold whatever the board (a completed
 /// route is clear; nothing takes absurdly long); the NUMBERS are the signal, and
 /// they are written out to be read.
-final class RouterRealBoardHarnessTests: XCTestCase {
+@Suite(.requiresGoldenBoard) struct RouterRealBoardHarnessTests {
     private func loadBoard() throws -> HorizontalBoard {
         let path = ProcessInfo.processInfo.environment["HORIZONTAL_GOLDEN_BOARD"]
             ?? ""
         guard FileManager.default.fileExists(atPath: path) else {
-            throw XCTSkip("no real board available")
+            try Test.cancel("no real board available")
         }
-        return try XCTUnwrap(HorizontalProject.load(from: URL(fileURLWithPath: path)).board)
+        return try #require(HorizontalProject.load(from: URL(fileURLWithPath: path)).board)
     }
 
     /// Re-derives the verdict: does any segment come closer to anything than the
@@ -59,7 +60,7 @@ final class RouterRealBoardHarnessTests: XCTestCase {
         return count
     }
 
-    func testRoutingBetweenRealPads() throws {
+    @Test func testRoutingBetweenRealPads() throws {
         let board = try loadBoard()
         let session = HorizontalBoardTrackRouterSession(board: board)
         let layer = HorizontalBoardLayers.topCopper
@@ -75,7 +76,7 @@ final class RouterRealBoardHarnessTests: XCTestCase {
             pads.append((centre, pad.netID))
         }
         pads.sort { $0.point.x != $1.point.x ? $0.point.x < $1.point.x : $0.point.y < $1.point.y }
-        try XCTSkipIf(pads.count < 20, "board has too few top-layer pads to sample")
+        if pads.count < 20 { try Test.cancel("board has too few top-layer pads to sample") }
 
         // Deterministic sample of pairs a few millimetres apart — the length of
         // route someone actually draws by hand.
@@ -151,13 +152,13 @@ final class RouterRealBoardHarnessTests: XCTestCase {
         try? report.write(toFile: "/tmp/router-harness.txt", atomically: true, encoding: .utf8)
 
         // The invariant: what a route reports is what it is.
-        XCTAssertEqual(violating, 0, "a route reported complete must actually be clear")
+        #expect(violating == 0, "a route reported complete must actually be clear")
         // A hang guard, not a budget: tests build unoptimised, and the search
         // runs fifty times faster in a release build than here. The budget —
         // single-digit milliseconds for a route that completes — is measured
         // with `swift test -c release` and recorded in the design study.
-        XCTAssertLessThan(worstMilliseconds, 1_000, "no single route should take a second, even unoptimised")
-        XCTAssertGreaterThan(attempted, 20, "the sample should be big enough to mean something")
+        #expect(worstMilliseconds < 1_000, "no single route should take a second, even unoptimised")
+        #expect(attempted > 20, "the sample should be big enough to mean something")
 
         // Completion has a floor now that a search backs it. This board is
         // dense and already routed, and about half the sampled pad pairs have
@@ -168,8 +169,8 @@ final class RouterRealBoardHarnessTests: XCTestCase {
         // the router the user complained about, and this is what catches it.
         // The sample is deterministic (see the sort above), so the number is a
         // measurement rather than a lottery.
-        XCTAssertGreaterThan(
-            completed * 100 / max(attempted, 1), 35,
+        #expect(
+            completed * 100 / max(attempted, 1) > 35,
             "a search should complete a substantial share of routable pairs; see /tmp/router-harness.txt")
     }
 
@@ -179,7 +180,7 @@ final class RouterRealBoardHarnessTests: XCTestCase {
     /// .approach`). Every request here ends short of its target by
     /// construction, so it is the router's slowest interactive case; the
     /// numbers go to /tmp/router-approach-harness.txt.
-    func testApproachingAnotherNetsPadStopsAtItsClearance() throws {
+    @Test func testApproachingAnotherNetsPadStopsAtItsClearance() throws {
         let board = try loadBoard()
         let session = HorizontalBoardTrackRouterSession(board: board)
         let layer = HorizontalBoardLayers.topCopper
@@ -191,7 +192,7 @@ final class RouterRealBoardHarnessTests: XCTestCase {
             pads.append((centre, pad.netID))
         }
         pads.sort { $0.point.x != $1.point.x ? $0.point.x < $1.point.x : $0.point.y < $1.point.y }
-        try XCTSkipIf(pads.count < 20, "board has too few top-layer pads to sample")
+        if pads.count < 20 { try Test.cancel("board has too few top-layer pads to sample") }
 
         var seed: UInt64 = 0x9e3779b9
         func next(_ bound: Int) -> Int {
@@ -224,7 +225,7 @@ final class RouterRealBoardHarnessTests: XCTestCase {
                 worstMilliseconds,
                 Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
 
-            XCTAssertFalse(approach.reachesTarget, "a route never ends on another net's pad")
+            #expect(!approach.reachesTarget, "a route never ends on another net's pad")
             if !approach.reachesTarget { stoppedShort += 1 }
             guard approach.points.count > 1, let end = approach.points.last else {
                 wentNowhere += 1
@@ -250,8 +251,8 @@ final class RouterRealBoardHarnessTests: XCTestCase {
         """
         try? report.write(toFile: "/tmp/router-approach-harness.txt", atomically: true, encoding: .utf8)
 
-        XCTAssertEqual(violating, 0, "a route that stops short must still be clear")
-        XCTAssertLessThan(worstMilliseconds, 1_000, "no single request should take a second, even unoptimised")
-        XCTAssertGreaterThan(attempted, 20, "the sample should be big enough to mean something")
+        #expect(violating == 0, "a route that stops short must still be clear")
+        #expect(worstMilliseconds < 1_000, "no single request should take a second, even unoptimised")
+        #expect(attempted > 20, "the sample should be big enough to mean something")
     }
 }

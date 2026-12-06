@@ -1,14 +1,14 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The pool item models: parse → `json()` reproduces the source, unknown keys
 /// survive, and the conditional keys follow Horizon's own serializers.
-final class HorizontalPoolModelTests: XCTestCase {
+@Suite struct HorizontalPoolModelTests {
     // MARK: - Unit
 
-    func testUnitRoundTripsModernAlternateNamesAndUnknownKeys() throws {
+    @Test func testUnitRoundTripsModernAlternateNamesAndUnknownKeys() throws {
         let json: JSONDictionary = [
             "type": "unit", "uuid": "u1", "name": "MCU", "manufacturer": "Acme", "version": 1,
             "custom_note": "kept",
@@ -21,54 +21,54 @@ final class HorizontalPoolModelTests: XCTestCase {
             ],
         ]
         let unit = try HorizontalPoolUnit(json: json)
-        XCTAssertEqual(unit.pins["p1"]?.alternateNames, [
+        #expect(unit.pins["p1"]?.alternateNames == [
             HorizontalUnitPinAlternateName(id: "a1", name: "UART_TX", direction: .output),
         ])
-        XCTAssertEqual(unit.requiredVersion, 1)
-        XCTAssertTrue(NSDictionary(dictionary: unit.json()).isEqual(to: json))
+        #expect(unit.requiredVersion == 1)
+        #expect(NSDictionary(dictionary: unit.json()).isEqual(to: json))
     }
 
-    func testUnitDerivesLegacyNameIDsAndKeepsTheLegacyEncodingUntilEdited() throws {
+    @Test func testUnitDerivesLegacyNameIDsAndKeepsTheLegacyEncodingUntilEdited() throws {
         let json: JSONDictionary = [
             "type": "unit", "uuid": "u1", "name": "R",
             "pins": ["p1": ["primary_name": "A", "direction": "passive", "names": ["X", "Y"]]],
         ]
         var unit = try HorizontalPoolUnit(json: json)
-        let alternates = try XCTUnwrap(unit.pins["p1"]?.alternateNames)
-        XCTAssertEqual(Set(alternates.map(\.id)), [
+        let alternates = try #require(unit.pins["p1"]?.alternateNames)
+        #expect(Set(alternates.map(\.id)) == [
             "9251d5a5-6c95-552f-b241-a22c61860edf",
             "bb4bb488-8cd0-5079-9672-764ea34a5f1a",
         ])
-        XCTAssertEqual(alternates.map(\.direction), [.passive, .passive])
-        XCTAssertEqual(unit.requiredVersion, 0)
-        XCTAssertTrue(NSDictionary(dictionary: unit.json()).isEqual(to: json), "untouched legacy names stay legacy")
+        #expect(alternates.map(\.direction) == [.passive, .passive])
+        #expect(unit.requiredVersion == 0)
+        #expect(NSDictionary(dictionary: unit.json()).isEqual(to: json), "untouched legacy names stay legacy")
 
         unit.pins["p1"]?.alternateNames.append(HorizontalUnitPinAlternateName(id: "n3", name: "Z", direction: .input))
         let written = unit.json()
-        XCTAssertEqual(written["version"] as? Int, 1)
-        let pin = try XCTUnwrap(written.dictionaryMap("pins")["p1"])
-        XCTAssertEqual(pin["names"] as? [String], [])
-        XCTAssertEqual(pin.dictionaryMap("alt_names").count, 3)
-        XCTAssertEqual(pin.dictionaryMap("alt_names")["n3"]?["direction"] as? String, "input")
+        #expect((written["version"] as? Int) == 1)
+        let pin = try #require(written.dictionaryMap("pins")["p1"])
+        #expect((pin["names"] as? [String]) == [])
+        #expect(pin.dictionaryMap("alt_names").count == 3)
+        #expect((pin.dictionaryMap("alt_names")["n3"]?["direction"] as? String) == "input")
     }
 
-    func testUUID5MatchesHorizonGoldens() {
-        XCTAssertEqual(UUID.horizonAlternatePinNameID(index: 0), "9251d5a5-6c95-552f-b241-a22c61860edf")
-        XCTAssertEqual(UUID.horizonAlternatePinNameID(index: 1), "bb4bb488-8cd0-5079-9672-764ea34a5f1a")
-        XCTAssertEqual(UUID.horizonAlternatePinNameID(index: 2), "49ffcb91-4c83-5896-aecd-31f34e7118d6")
+    @Test func testUUID5MatchesHorizonGoldens() {
+        #expect(UUID.horizonAlternatePinNameID(index: 0) == "9251d5a5-6c95-552f-b241-a22c61860edf")
+        #expect(UUID.horizonAlternatePinNameID(index: 1) == "bb4bb488-8cd0-5079-9672-764ea34a5f1a")
+        #expect(UUID.horizonAlternatePinNameID(index: 2) == "49ffcb91-4c83-5896-aecd-31f34e7118d6")
     }
 
-    func testNewUnitPinWritesTheFullUpstreamSet() throws {
+    @Test func testNewUnitPinWritesTheFullUpstreamSet() throws {
         var unit = HorizontalPoolUnit(uuid: "u1", name: "New")
         unit.pins["p1"] = HorizontalUnitPin(id: "p1", primaryName: "1", direction: .passive)
-        let pin = try XCTUnwrap(unit.json().dictionaryMap("pins")["p1"])
-        XCTAssertEqual(pin["swap_group"] as? Int, 0)
-        XCTAssertEqual(pin["names"] as? [String], [])
-        XCTAssertNil(pin["alt_names"])
-        XCTAssertEqual(unit.json()["manufacturer"] as? String, "")
+        let pin = try #require(unit.json().dictionaryMap("pins")["p1"])
+        #expect((pin["swap_group"] as? Int) == 0)
+        #expect((pin["names"] as? [String]) == [])
+        #expect(pin["alt_names"] == nil)
+        #expect((unit.json()["manufacturer"] as? String) == "")
     }
 
-    func testUnitChecksMirrorUpstream() throws {
+    @Test func testUnitChecksMirrorUpstream() throws {
         var unit = HorizontalPoolUnit(uuid: "u1", name: " R ")
         unit.pins["a"] = HorizontalUnitPin(id: "a", primaryName: "A")
         unit.pins["b"] = HorizontalUnitPin(id: "b", primaryName: "A", alternateNames: [
@@ -76,15 +76,15 @@ final class HorizontalPoolModelTests: XCTestCase {
             HorizontalUnitPinAlternateName(id: "y", name: "B,C", direction: .input),
         ])
         let messages = unit.validationIssues().map(\.message)
-        XCTAssertTrue(messages.contains("Name has trailing/leading whitespace"))
-        XCTAssertTrue(messages.contains("Pin \"A\" not unique"))
-        XCTAssertTrue(messages.contains("Alt. name of pin \"A\" must not repeat primary name"))
-        XCTAssertTrue(messages.contains("Alt. name \"B,C\" of pin \"A\" contains comma or semicolon"))
+        #expect(messages.contains("Name has trailing/leading whitespace"))
+        #expect(messages.contains("Pin \"A\" not unique"))
+        #expect(messages.contains("Alt. name of pin \"A\" must not repeat primary name"))
+        #expect(messages.contains("Alt. name \"B,C\" of pin \"A\" contains comma or semicolon"))
     }
 
     // MARK: - Entity
 
-    func testEntityRoundTripAndChecks() throws {
+    @Test func testEntityRoundTripAndChecks() throws {
         let json: JSONDictionary = [
             "type": "entity", "uuid": "e1", "name": "Dual op-amp", "manufacturer": "", "prefix": "U",
             "tags": ["opamp"],
@@ -94,20 +94,20 @@ final class HorizontalPoolModelTests: XCTestCase {
             ],
         ]
         let entity = try HorizontalPoolEntity(json: json)
-        XCTAssertTrue(NSDictionary(dictionary: entity.json()).isEqual(to: json))
-        XCTAssertEqual(entity.validationIssues(), [])
+        #expect(NSDictionary(dictionary: entity.json()).isEqual(to: json))
+        #expect(entity.validationIssues() == [])
 
         var broken = entity
         broken.gates["g2"]?.suffix = "a"
         broken.tags = ["Bad Tag"]
         let messages = broken.validationIssues().map(\.message)
-        XCTAssertTrue(messages.contains("Gate suffix \"a\" must be one or more capital letters"))
-        XCTAssertTrue(messages.contains("Tag \"Bad Tag\" must only contain lowercase letters, digits, dots or dashes"))
+        #expect(messages.contains("Gate suffix \"a\" must be one or more capital letters"))
+        #expect(messages.contains("Tag \"Bad Tag\" must only contain lowercase letters, digits, dots or dashes"))
     }
 
     // MARK: - Part
 
-    func testPartWritesBaseOrEntityExclusively() throws {
+    @Test func testPartWritesBaseOrEntityExclusively() throws {
         let full: JSONDictionary = [
             "type": "part", "uuid": "p1",
             "MPN": [false, "ABC"], "value": [false, ""], "manufacturer": [false, "Acme"],
@@ -117,53 +117,53 @@ final class HorizontalPoolModelTests: XCTestCase {
             "pad_map": ["pad1": ["gate": "g1", "pin": "n1"]],
         ]
         var part = try HorizontalPoolPartItem(json: full)
-        XCTAssertTrue(NSDictionary(dictionary: part.json()).isEqual(to: full))
-        XCTAssertEqual(part.name, "ABC")
+        #expect(NSDictionary(dictionary: part.json()).isEqual(to: full))
+        #expect(part.name == "ABC")
 
         part.baseID = "base"
         part.attributes[.mpn] = HorizontalPartAttribute(inherited: true, value: "ABC")
         let written = part.json()
-        XCTAssertEqual(written["base"] as? String, "base")
-        XCTAssertNil(written["entity"])
-        XCTAssertNil(written["package"])
-        XCTAssertNil(written["pad_map"])
-        XCTAssertEqual((written["MPN"] as? [Any])?.first as? Bool, true)
+        #expect((written["base"] as? String) == "base")
+        #expect(written["entity"] == nil)
+        #expect(written["package"] == nil)
+        #expect(written["pad_map"] == nil)
+        #expect(((written["MPN"] as? [Any])?.first as? Bool) == true)
     }
 
-    func testPartVersionFollowsFlagsAndPrefixOverride() throws {
+    @Test func testPartVersionFollowsFlagsAndPrefixOverride() throws {
         var part = HorizontalPoolPartItem(uuid: "p1", entityID: "e1", packageID: "k1", mpn: "X")
-        XCTAssertEqual(part.requiredVersion, 0)
-        XCTAssertNil(part.json()["flags"])
-        XCTAssertNil(part.json()["version"])
+        #expect(part.requiredVersion == 0)
+        #expect(part.json()["flags"] == nil)
+        #expect(part.json()["version"] == nil)
 
         part.flags[.excludeBOM] = .set
-        XCTAssertEqual(part.requiredVersion, 1)
-        XCTAssertEqual((part.json()["flags"] as? JSONDictionary)?.count, 3)
-        XCTAssertEqual(part.json()["version"] as? Int, 1)
+        #expect(part.requiredVersion == 1)
+        #expect((part.json()["flags"] as? JSONDictionary)?.count == 3)
+        #expect((part.json()["version"] as? Int) == 1)
 
         part.overridePrefix = .yes
         part.prefix = "R"
-        XCTAssertEqual(part.requiredVersion, 2)
-        XCTAssertEqual(part.json()["override_prefix"] as? String, "yes")
-        XCTAssertEqual(part.json()["prefix"] as? String, "R")
+        #expect(part.requiredVersion == 2)
+        #expect((part.json()["override_prefix"] as? String) == "yes")
+        #expect((part.json()["prefix"] as? String) == "R")
 
         part.overridePrefix = .no
-        XCTAssertNil(part.json()["override_prefix"])
-        XCTAssertNil(part.json()["prefix"])
+        #expect(part.json()["override_prefix"] == nil)
+        #expect(part.json()["prefix"] == nil)
     }
 
-    func testPartOptionalAttributesStayAbsentWhenDefault() throws {
+    @Test func testPartOptionalAttributesStayAbsentWhenDefault() throws {
         let json: JSONDictionary = [
             "type": "part", "uuid": "p1", "MPN": [false, "X"], "value": [false, ""],
             "manufacturer": [false, ""], "entity": "e1", "package": "k1", "pad_map": [:],
         ]
         let part = try HorizontalPoolPartItem(json: json)
-        XCTAssertTrue(NSDictionary(dictionary: part.json()).isEqual(to: json))
+        #expect(NSDictionary(dictionary: part.json()).isEqual(to: json))
     }
 
     // MARK: - Symbol
 
-    func testSymbolRoundTripsPinsTextsAndLegacyPlacements() throws {
+    @Test func testSymbolRoundTripsPinsTextsAndLegacyPlacements() throws {
         let json: JSONDictionary = [
             "type": "symbol", "uuid": "s1", "name": "R", "unit": "u1",
             "junctions": ["j1": ["position": [0, 0]], "j2": ["position": [1_250_000, 0]]],
@@ -190,68 +190,68 @@ final class HorizontalPoolModelTests: XCTestCase {
             "text_placements": ["90m": ["t1": ["shift": [1, 2], "angle": 16_384, "mirror": true]]],
         ]
         var symbol = try HorizontalPoolSymbol(json: json)
-        XCTAssertEqual(symbol.pins["p1"]?.nameOrientation, .horizontal)
-        XCTAssertEqual(symbol.pins["p1"]?.decoration.driver, .tristate)
-        XCTAssertEqual(symbol.pins["p2"]?.decoration, HorizontalSymbolPinDecoration())
-        XCTAssertEqual(symbol.drawing.texts["t2"]?.font, .complex)
-        XCTAssertEqual(symbol.drawing.polygons["q1"]?.vertices.count, 3)
-        XCTAssertTrue(symbol.textPlacementsAreLegacy)
-        XCTAssertEqual(symbol.correctedTextPlacements["90m"]?["t1"]?.angle, HorizontalPlacementTransform(shift: .zero, angle: -16_384, mirrored: true).angle)
-        XCTAssertEqual(symbol.requiredVersion, 0)
-        XCTAssertTrue(NSDictionary(dictionary: symbol.json()).isEqual(to: json))
+        #expect(symbol.pins["p1"]?.nameOrientation == .horizontal)
+        #expect(symbol.pins["p1"]?.decoration.driver == .tristate)
+        #expect(symbol.pins["p2"]?.decoration == HorizontalSymbolPinDecoration())
+        #expect(symbol.drawing.texts["t2"]?.font == .complex)
+        #expect(symbol.drawing.polygons["q1"]?.vertices.count == 3)
+        #expect(symbol.textPlacementsAreLegacy)
+        #expect(symbol.correctedTextPlacements["90m"]?["t1"]?.angle == HorizontalPlacementTransform(shift: .zero, angle: -16_384, mirrored: true).angle)
+        #expect(symbol.requiredVersion == 0)
+        #expect(NSDictionary(dictionary: symbol.json()).isEqual(to: json))
 
         // Editing the placements makes the file a version-1 file.
         symbol.textPlacements = symbol.correctedTextPlacements
         symbol.textPlacementsAreLegacy = false
-        XCTAssertEqual(symbol.json()["version"] as? Int, 1)
+        #expect((symbol.json()["version"] as? Int) == 1)
 
         // A pin that changes its name orientation drops the legacy flag.
         symbol.pins["p1"]?.nameOrientation = .inLine
-        let pin = try XCTUnwrap(symbol.json().dictionaryMap("pins")["p1"])
-        XCTAssertNil(pin["keep_horizontal"])
-        XCTAssertEqual(pin["name_orientation"] as? String, "in_line")
+        let pin = try #require(symbol.json().dictionaryMap("pins")["p1"])
+        #expect(pin["keep_horizontal"] == nil)
+        #expect((pin["name_orientation"] as? String) == "in_line")
     }
 
-    func testNewSymbolPinAndTextWriteTheFullUpstreamSet() throws {
+    @Test func testNewSymbolPinAndTextWriteTheFullUpstreamSet() throws {
         var symbol = HorizontalPoolSymbol(uuid: "s1", name: "N", unitID: "u1")
         symbol.pins["p1"] = HorizontalSymbolPin(id: "p1", position: .zero)
         symbol.drawing.texts["t1"] = HorizontalPoolText(id: "t1", text: "$VALUE", placement: .identity)
         let json = symbol.json()
-        let pin = try XCTUnwrap(json.dictionaryMap("pins")["p1"])
-        XCTAssertEqual(Set(pin.keys), ["position", "length", "orientation", "name_visible", "pad_visible", "name_orientation", "decoration"])
-        let text = try XCTUnwrap(json.dictionaryMap("texts")["t1"])
-        XCTAssertEqual(Set(text.keys), ["origin", "font", "text", "size", "width", "layer", "from_smash", "placement"])
-        XCTAssertEqual(json["can_expand"] as? Bool, false)
-        XCTAssertEqual((json["text_placements"] as? JSONDictionary)?.isEmpty, true)
+        let pin = try #require(json.dictionaryMap("pins")["p1"])
+        #expect(Set(pin.keys) == ["position", "length", "orientation", "name_visible", "pad_visible", "name_orientation", "decoration"])
+        let text = try #require(json.dictionaryMap("texts")["t1"])
+        #expect(Set(text.keys) == ["origin", "font", "text", "size", "width", "layer", "from_smash", "placement"])
+        #expect((json["can_expand"] as? Bool) == false)
+        #expect((json["text_placements"] as? JSONDictionary)?.isEmpty == true)
     }
 
     // MARK: - Package / padstack / frame / decal
 
-    func testPackageVersionAndConditionalKeys() throws {
+    @Test func testPackageVersionAndConditionalKeys() throws {
         var package = HorizontalPoolPackage(uuid: "k1", name: "R0603")
-        XCTAssertNil(package.json()["version"])
-        XCTAssertNil(package.json()["parameters_fixed"])
-        XCTAssertNil(package.json()["alternate_for"])
-        XCTAssertEqual(package.nextPadName(), "1")
+        #expect(package.json()["version"] == nil)
+        #expect(package.json()["parameters_fixed"] == nil)
+        #expect(package.json()["alternate_for"] == nil)
+        #expect(package.nextPadName() == "1")
 
         package.pads["pad1"] = HorizontalPad(id: "pad1", name: "1", padstackID: "ps1", parametersFixed: ["pad_width"])
-        XCTAssertEqual(package.requiredVersion, 1)
-        XCTAssertEqual(package.nextPadName(), "2")
+        #expect(package.requiredVersion == 1)
+        #expect(package.nextPadName() == "2")
         var model = HorizontalPackageModel3D(id: "m1", filename: "3d_models/r.step")
         model.heightTop = 500_000
         package.models["m1"] = model
         package.defaultModelID = "m1"
-        XCTAssertEqual(package.requiredVersion, 2)
+        #expect(package.requiredVersion == 2)
         package.alternateForID = "k1"
-        XCTAssertNil(package.json()["alternate_for"], "a package is never an alternate for itself")
+        #expect(package.json()["alternate_for"] == nil, "a package is never an alternate for itself")
         package.alternateForID = "k2"
-        XCTAssertEqual(package.json()["alternate_for"] as? String, "k2")
-        let modelJSON = try XCTUnwrap(package.json().dictionaryMap("models")["m1"])
-        XCTAssertEqual(modelJSON["height_top"] as? Int, 500_000)
-        XCTAssertEqual(modelJSON["height_bot"] as? Int, 0)
+        #expect((package.json()["alternate_for"] as? String) == "k2")
+        let modelJSON = try #require(package.json().dictionaryMap("models")["m1"])
+        #expect((modelJSON["height_top"] as? Int) == 500_000)
+        #expect((modelJSON["height_bot"] as? Int) == 0)
     }
 
-    func testPadstackRoundTripAndHoleSpan() throws {
+    @Test func testPadstackRoundTripAndHoleSpan() throws {
         let json: JSONDictionary = [
             "type": "padstack", "uuid": "ps1", "name": "Via", "well_known_name": "", "padstack_type": "via",
             "parameter_program": "get-parameter [ via_diameter ]\nset-shape [ via circle ]\n",
@@ -264,19 +264,19 @@ final class HorizontalPoolModelTests: XCTestCase {
                               "form": "circle", "params": [700_000], "parameter_class": "via"]],
         ]
         let padstack = try HorizontalPoolPadstack(json: json)
-        XCTAssertEqual(padstack.type, .via)
-        XCTAssertEqual(padstack.shapes["s1"]?.form, .circle)
-        XCTAssertNotNil(padstack.holes["h1"]?.span)
-        XCTAssertTrue(NSDictionary(dictionary: padstack.json()).isEqual(to: json))
+        #expect(padstack.type == .via)
+        #expect(padstack.shapes["s1"]?.form == .circle)
+        #expect(padstack.holes["h1"]?.span != nil)
+        #expect(NSDictionary(dictionary: padstack.json()).isEqual(to: json))
     }
 
-    func testFrameAndDecalRoundTrip() throws {
+    @Test func testFrameAndDecalRoundTrip() throws {
         let frameJSON: JSONDictionary = [
             "type": "frame", "uuid": "f1", "name": "A4", "width": 297_000_000, "height": 210_000_000,
             "junctions": [:], "lines": [:], "arcs": [:], "polygons": [:], "texts": [:],
         ]
         let frame = try HorizontalPoolFrame(json: frameJSON)
-        XCTAssertTrue(NSDictionary(dictionary: frame.json()).isEqual(to: frameJSON))
+        #expect(NSDictionary(dictionary: frame.json()).isEqual(to: frameJSON))
 
         let decalJSON: JSONDictionary = [
             "type": "decal", "uuid": "d1", "name": "Logo",
@@ -284,15 +284,15 @@ final class HorizontalPoolModelTests: XCTestCase {
             "lines": ["l1": ["from": "j1", "to": "j2", "width": 100_000, "layer": 20]],
         ]
         let decal = try HorizontalPoolDecal(json: decalJSON)
-        XCTAssertTrue(NSDictionary(dictionary: decal.json()).isEqual(to: decalJSON))
-        XCTAssertNil(decal.json()["arcs"], "empty maps the source lacked stay absent")
+        #expect(NSDictionary(dictionary: decal.json()).isEqual(to: decalJSON))
+        #expect(decal.json()["arcs"] == nil, "empty maps the source lacked stay absent")
     }
 
-    func testModelEnumDispatchesOnType() throws {
+    @Test func testModelEnumDispatchesOnType() throws {
         let model = try HorizontalPoolItemModel.load(json: ["type": "decal", "uuid": "d1", "name": "X"])
-        XCTAssertEqual(model.category, .decal)
-        XCTAssertEqual(model.name, "X")
-        XCTAssertThrowsError(try HorizontalPoolItemModel.load(json: ["type": "pool", "uuid": "p"]))
+        #expect(model.category == .decal)
+        #expect(model.name == "X")
+        #expect(throws: (any Error).self) { try HorizontalPoolItemModel.load(json: ["type": "pool", "uuid": "p"]) }
     }
 
     // MARK: - Stock pool sweep
@@ -300,13 +300,13 @@ final class HorizontalPoolModelTests: XCTestCase {
     /// Every stock pool item, through its model and back, must reproduce the
     /// dictionary the file parsed to — which the writer then turns back into
     /// the file's own bytes.
-    func testStockPoolItemsRoundTripThroughTheirModels() throws {
+    @Test(.requiresStockPool) func testStockPoolItemsRoundTripThroughTheirModels() throws {
         let poolURL = URL(fileURLWithPath: NSHomeDirectory() + "/Repositories/horizon-pool", isDirectory: true)
         guard FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("pool.json").path) else {
-            throw XCTSkip("stock horizon-pool checkout not available")
+            try Test.cancel("stock horizon-pool checkout not available")
         }
         let items = HorizontalPoolLibrary.items(inPool: poolURL, poolName: "stock")
-        XCTAssertGreaterThan(items.count, 1_000)
+        #expect(items.count > 1_000)
 
         var failures = [String]()
         var counts = [HorizontalPoolItemCategory: Int]()
@@ -339,8 +339,8 @@ final class HorizontalPoolModelTests: XCTestCase {
         let unexpected = failures.filter { failure in
             !knownUpstreamRewrites.contains { failure.hasPrefix($0 + ":") }
         }
-        XCTAssertEqual(unexpected.prefix(20).map { $0 }, [], "\(unexpected.count) of \(items.count) items changed through their model")
-        XCTAssertEqual(failures.count, knownUpstreamRewrites.count, "the known rewrites should still be the only ones")
+        #expect(unexpected.prefix(20).map { $0 } == [], "\(unexpected.count) of \(items.count) items changed through their model")
+        #expect(failures.count == knownUpstreamRewrites.count, "the known rewrites should still be the only ones")
         print("[models] round-tripped \(counts.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue)=\($0.value)" }.joined(separator: " "))")
     }
 

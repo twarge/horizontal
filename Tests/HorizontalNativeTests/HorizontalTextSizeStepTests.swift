@@ -1,62 +1,62 @@
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// ⌘⇧+ and ⌘⇧−: a selected text a size bigger or smaller, 0.1 mm a step
 /// below 1 mm and 0.25 mm from there up.
-final class HorizontalTextSizeStepTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct HorizontalTextSizeStepTests {
     private let mm = 1_000_000.0
 
     private func up(_ size: Double) -> Double? { HorizontalTextSizeStep.stepped(size * mm, larger: true).map { $0 / mm } }
     private func down(_ size: Double) -> Double? { HorizontalTextSizeStep.stepped(size * mm, larger: false).map { $0 / mm } }
 
-    func testStepsAreATenthOfAMillimetreBelowOneAndAQuarterFromOneUp() {
-        XCTAssertEqual(up(0.5), 0.6)
-        XCTAssertEqual(up(0.9), 1.0)
-        XCTAssertEqual(up(1.0), 1.25)
-        XCTAssertEqual(up(1.5), 1.75)
-        XCTAssertEqual(up(2.5), 2.75)
-        XCTAssertEqual(down(0.6), 0.5)
-        XCTAssertEqual(down(1.0), 0.9)
-        XCTAssertEqual(down(1.25), 1.0)
-        XCTAssertEqual(down(2.5), 2.25)
+    @Test func testStepsAreATenthOfAMillimetreBelowOneAndAQuarterFromOneUp() {
+        #expect(up(0.5) == 0.6)
+        #expect(up(0.9) == 1.0)
+        #expect(up(1.0) == 1.25)
+        #expect(up(1.5) == 1.75)
+        #expect(up(2.5) == 2.75)
+        #expect(down(0.6) == 0.5)
+        #expect(down(1.0) == 0.9)
+        #expect(down(1.25) == 1.0)
+        #expect(down(2.5) == 2.25)
     }
 
-    func testASizeBetweenStepsGoesToTheNextOneInTheStepsDirection() {
-        XCTAssertEqual(up(0.95), 1.0)
-        XCTAssertEqual(up(0.55), 0.6)
-        XCTAssertEqual(up(1.2), 1.25)
-        XCTAssertEqual(down(1.2), 1.0)
-        XCTAssertEqual(down(1.1), 1.0)
-        XCTAssertEqual(down(1.3), 1.25)
-        XCTAssertEqual(down(0.55), 0.5)
-        XCTAssertEqual(up(0), 0.1)
+    @Test func testASizeBetweenStepsGoesToTheNextOneInTheStepsDirection() {
+        #expect(up(0.95) == 1.0)
+        #expect(up(0.55) == 0.6)
+        #expect(up(1.2) == 1.25)
+        #expect(down(1.2) == 1.0)
+        #expect(down(1.1) == 1.0)
+        #expect(down(1.3) == 1.25)
+        #expect(down(0.55) == 0.5)
+        #expect(up(0) == 0.1)
     }
 
-    func testAStepDownStopsAtATenthOfAMillimetre() {
-        XCTAssertEqual(down(0.2), 0.1)
-        XCTAssertEqual(down(0.15), 0.1)
-        XCTAssertNil(down(0.1), "the smallest stays")
-        XCTAssertNil(down(0.05), "below the smallest, it stays too")
-        XCTAssertEqual(up(0.05), 0.1)
+    @Test func testAStepDownStopsAtATenthOfAMillimetre() {
+        #expect(down(0.2) == 0.1)
+        #expect(down(0.15) == 0.1)
+        #expect(down(0.1) == nil, "the smallest stays")
+        #expect(down(0.05) == nil, "below the smallest, it stays too")
+        #expect(up(0.05) == 0.1)
     }
 
-    func testSizesAHairOffAStepCountAsOnItAndStepsAreWholeNanometres() {
+    @Test func testSizesAHairOffAStepCountAsOnItAndStepsAreWholeNanometres() {
         // A size typed in millimetres, or read from a file, may be a hair off.
-        XCTAssertEqual(HorizontalTextSizeStep.stepped(999_999.7, larger: true), 1_250_000)
-        XCTAssertEqual(HorizontalTextSizeStep.stepped(1_000_000.3, larger: false), 900_000)
-        XCTAssertEqual(HorizontalTextSizeStep.stepped(0.3 * mm, larger: true), 400_000)
-        XCTAssertEqual(HorizontalTextSizeStep.stepped(100_000.2, larger: false), nil)
+        #expect(HorizontalTextSizeStep.stepped(999_999.7, larger: true) == 1_250_000)
+        #expect(HorizontalTextSizeStep.stepped(1_000_000.3, larger: false) == 900_000)
+        #expect(HorizontalTextSizeStep.stepped(0.3 * mm, larger: true) == 400_000)
+        #expect(HorizontalTextSizeStep.stepped(100_000.2, larger: false) == nil)
         var size = 0.1 * mm
         for _ in 0..<20 {
             size = HorizontalTextSizeStep.stepped(size, larger: true)!
-            XCTAssertEqual(size, size.rounded(), "\(size) is a whole nanometre")
+            #expect(size == size.rounded(), "\(size) is a whole nanometre")
         }
-        XCTAssertEqual(size, 3.75 * mm)
+        #expect(size == 3.75 * mm)
         for _ in 0..<20 {
             size = HorizontalTextSizeStep.stepped(size, larger: false)!
         }
-        XCTAssertEqual(size, 0.1 * mm, "down retraces up")
+        #expect(size == 0.1 * mm, "down retraces up")
     }
 
     private func event(
@@ -72,32 +72,32 @@ final class HorizontalTextSizeStepTests: XCTestCase {
         }
     }
 
-    func testTheKeysAreKnownByWhatTheyType() {
+    @Test func testTheKeysAreKnownByWhatTheyType() {
         for supportsTrackVias in [true, false] {
             // US: ⌘⇧= types +, ⌘⇧− types _.
-            XCTAssertEqual(larger(event("+", [.command, .shift]), supportsTrackVias: supportsTrackVias), true)
-            XCTAssertEqual(larger(event("_", [.command, .shift]), supportsTrackVias: supportsTrackVias), false)
+            #expect(larger(event("+", [.command, .shift]), supportsTrackVias: supportsTrackVias) == true)
+            #expect(larger(event("_", [.command, .shift]), supportsTrackVias: supportsTrackVias) == false)
             // UIKit leaves Shift out of charactersIgnoringModifiers, and
             // ⌘⇧= counts as it is, should Shift be left out of what it types.
-            XCTAssertEqual(larger(event("=", typed: "+", [.command, .shift]), supportsTrackVias: supportsTrackVias), true)
-            XCTAssertEqual(larger(event("=", [.command, .shift]), supportsTrackVias: supportsTrackVias), true)
-            XCTAssertEqual(larger(event("-", typed: "_", [.command, .shift]), supportsTrackVias: supportsTrackVias), false)
+            #expect(larger(event("=", typed: "+", [.command, .shift]), supportsTrackVias: supportsTrackVias) == true)
+            #expect(larger(event("=", [.command, .shift]), supportsTrackVias: supportsTrackVias) == true)
+            #expect(larger(event("-", typed: "_", [.command, .shift]), supportsTrackVias: supportsTrackVias) == false)
             // The keypad's + and −, and a German keyboard's + key, typing +
             // with no Shift.
-            XCTAssertEqual(larger(event("-", [.command, .shift]), supportsTrackVias: supportsTrackVias), false)
-            XCTAssertEqual(larger(event("+", [.command]), supportsTrackVias: supportsTrackVias), true)
+            #expect(larger(event("-", [.command, .shift]), supportsTrackVias: supportsTrackVias) == false)
+            #expect(larger(event("+", [.command]), supportsTrackVias: supportsTrackVias) == true)
         }
         // ⌘= and ⌘− alone, a German ⌘⇧+ (which types *), with Option or
         // Control, or without ⌘, are not these.
-        XCTAssertNil(larger(event("=", [.command])))
-        XCTAssertNil(larger(event("-", [.command])))
-        XCTAssertNil(larger(event("*", [.command, .shift])))
-        XCTAssertNil(larger(event("+", [.command, .shift, .option])))
-        XCTAssertNil(larger(event("_", [.command, .shift, .control])))
-        XCTAssertNil(larger(event("-", [.shift])))
+        #expect(larger(event("=", [.command])) == nil)
+        #expect(larger(event("-", [.command])) == nil)
+        #expect(larger(event("*", [.command, .shift])) == nil)
+        #expect(larger(event("+", [.command, .shift, .option])) == nil)
+        #expect(larger(event("_", [.command, .shift, .control])) == nil)
+        #expect(larger(event("-", [.shift])) == nil)
         if case .selectMore(stopsAtVias: false) = HorizontalCanvasInputCore.command(event("+", [.shift]), supportsTrackVias: true) {
         } else {
-            XCTFail("+ alone is still Select More")
+            Issue.record("+ alone is still Select More")
         }
     }
 }
@@ -120,7 +120,7 @@ private extension UndoManager {
 /// a press, with Edit ▸ Increase and Decrease Text Size enabled only while a
 /// text is selected.
 @MainActor
-final class HorizontalTextSizeStepCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct HorizontalTextSizeStepCanvasTests {
     private let mm = 1_000_000.0
 
     private func settle(_ predicate: () -> Bool) async -> Bool {
@@ -152,13 +152,13 @@ final class HorizontalTextSizeStepCanvasTests: XCTestCase {
     private func press(larger: Bool, in hosted: NSView, window: NSWindow, undo: UndoManager) throws {
         undo.beginUndoGrouping()
         defer { undo.endUndoGrouping() }
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let characters = larger ? "+" : "_"
-        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
             characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
             keyCode: larger ? 24 : 27))
-        XCTAssertNil(handle(event), "the canvas takes ⌘⇧\(characters)")
+        #expect(handle(event) == nil, "the canvas takes ⌘⇧\(characters)")
     }
 
     // MARK: Board
@@ -226,42 +226,42 @@ final class HorizontalTextSizeStepCanvasTests: XCTestCase {
         return [note.size, refdes.size, dimension.labelSize].map { $0 / mm }
     }
 
-    func testTheBoardStepsEverySelectedTextFromItsOwnSize() async throws {
+    @Test func testTheBoardStepsEverySelectedTextFromItsOwnSize() async throws {
         let state = BoardState(board())
         let (window, hosted) = window(hosting: BoardCanvas(state: state))
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        XCTAssertEqual(state.actions?.canStepTextSize, false, "no text selected")
+        #expect(mounted)
+        #expect(state.actions?.canStepTextSize == false, "no text selected")
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canStepTextSize == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
 
         try press(larger: true, in: hosted, window: window, undo: state.undo)
         let grown = await settle { sizes(state.committed.last) == [1.0, 1.25, 1.25] }
-        XCTAssertTrue(grown, "\(String(describing: sizes(state.committed.last)))")
+        #expect(grown, "\(String(describing: sizes(state.committed.last)))")
 
         try press(larger: false, in: hosted, window: window, undo: state.undo)
         let shrunk = await settle { sizes(state.committed.last) == [0.9, 1.0, 1.0] }
-        XCTAssertTrue(shrunk, "\(String(describing: sizes(state.committed.last)))")
+        #expect(shrunk, "\(String(describing: sizes(state.committed.last)))")
 
         // The menu item does the same.
         state.undo.beginUndoGrouping()
         state.actions?.dispatch(.stepTextSize(larger: false))
         state.undo.endUndoGrouping()
         let again = await settle { sizes(state.committed.last) == [0.8, 0.9, 0.9] }
-        XCTAssertTrue(again, "\(String(describing: sizes(state.committed.last)))")
+        #expect(again, "\(String(describing: sizes(state.committed.last)))")
 
         // One undo step a press.
-        XCTAssertEqual(state.undo.undoActionName, "Decrease Text Size")
+        #expect(state.undo.undoActionName == "Decrease Text Size")
         state.undo.undo()
         let undone = await settle { sizes(state.committed.last) == [0.9, 1.0, 1.0] }
-        XCTAssertTrue(undone, "\(String(describing: sizes(state.committed.last)))")
+        #expect(undone, "\(String(describing: sizes(state.committed.last)))")
         state.undo.undo()
         state.undo.undo()
         let original = await settle { sizes(state.committed.last) == [0.9, 1.0, 1.2] }
-        XCTAssertTrue(original, "\(String(describing: sizes(state.committed.last)))")
+        #expect(original, "\(String(describing: sizes(state.committed.last)))")
     }
 
     // MARK: Schematic
@@ -307,37 +307,37 @@ final class HorizontalTextSizeStepCanvasTests: XCTestCase {
         return [text.size, label.size, bus.size].map { $0 / mm }
     }
 
-    func testTheSchematicStepsTextsAndLabels() async throws {
+    @Test func testTheSchematicStepsTextsAndLabels() async throws {
         let state = SheetState(sheet())
         let (window, hosted) = window(hosting: SheetCanvas(state: state))
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        XCTAssertEqual(state.actions?.canStepTextSize, false, "no text selected")
+        #expect(mounted)
+        #expect(state.actions?.canStepTextSize == false, "no text selected")
 
         state.actions?.dispatch(.selectAll)
         let selected = await settle { state.actions?.canStepTextSize == true }
-        XCTAssertTrue(selected)
+        #expect(selected)
 
         try press(larger: true, in: hosted, window: window, undo: state.undo)
         let grown = await settle { sizes(state.committed.last) == [1.75, 2.75, 1.25] }
-        XCTAssertTrue(grown, "\(String(describing: sizes(state.committed.last)))")
+        #expect(grown, "\(String(describing: sizes(state.committed.last)))")
         try press(larger: true, in: hosted, window: window, undo: state.undo)
         let grownAgain = await settle { sizes(state.committed.last) == [2.0, 3.0, 1.5] }
-        XCTAssertTrue(grownAgain, "\(String(describing: sizes(state.committed.last)))")
+        #expect(grownAgain, "\(String(describing: sizes(state.committed.last)))")
 
         try press(larger: false, in: hosted, window: window, undo: state.undo)
         let shrunk = await settle { sizes(state.committed.last) == [1.75, 2.75, 1.25] }
-        XCTAssertTrue(shrunk, "\(String(describing: sizes(state.committed.last)))")
+        #expect(shrunk, "\(String(describing: sizes(state.committed.last)))")
 
-        XCTAssertEqual(state.undo.undoActionName, "Decrease Text Size")
+        #expect(state.undo.undoActionName == "Decrease Text Size")
         state.undo.undo()
         let undone = await settle { sizes(state.committed.last) == [2.0, 3.0, 1.5] }
-        XCTAssertTrue(undone, "one press undone: \(String(describing: sizes(state.committed.last)))")
+        #expect(undone, "one press undone: \(String(describing: sizes(state.committed.last)))")
         state.undo.undo()
         state.undo.undo()
         let original = await settle { sizes(state.committed.last) == [1.5, 2.5, 1.0] }
-        XCTAssertTrue(original, "\(String(describing: sizes(state.committed.last)))")
+        #expect(original, "\(String(describing: sizes(state.committed.last)))")
     }
 }
 #endif

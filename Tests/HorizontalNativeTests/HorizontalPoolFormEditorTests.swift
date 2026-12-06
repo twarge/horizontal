@@ -1,21 +1,22 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The logic behind the unit, entity and part form editors that doesn't need
 /// a window: alternate-name parsing, gate suffix generation, and the part
 /// editor's view of its entity, package and base chain.
-final class HorizontalPoolFormEditorTests: XCTestCase {
+@MainActor
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalPoolFormEditorTests {
     private var temporaryRoot: URL!
 
-    override func setUpWithError() throws {
+    init() throws {
         temporaryRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalPoolFormEditorTests-\(UUID().uuidString)", isDirectory: true)
         HorizontalPoolLibrary.invalidateCache()
     }
 
-    override func tearDownWithError() throws {
+    isolated deinit {
         HorizontalPoolLibrary.invalidateCache()
         try? FileManager.default.removeItem(at: temporaryRoot)
     }
@@ -28,27 +29,27 @@ final class HorizontalPoolFormEditorTests: XCTestCase {
 
     // MARK: - Unit editor
 
-    func testAlternateNamesKeepExistingIDsAndSeedNewOnesWithThePinDirection() {
+    @Test func testAlternateNamesKeepExistingIDsAndSeedNewOnesWithThePinDirection() {
         let existing = [
             HorizontalUnitPinAlternateName(id: "a", name: "TX", direction: .output),
             HorizontalUnitPinAlternateName(id: "b", name: "RX", direction: .input),
         ]
         let parsed = HorizontalUnitEditorView.alternateNames(from: " RX, SCL ,, TX ", keeping: existing, direction: .bidirectional)
-        XCTAssertEqual(Set(parsed.map(\.name)), ["RX", "SCL", "TX"])
-        XCTAssertEqual(parsed.first { $0.name == "TX" }?.id, "a")
-        XCTAssertEqual(parsed.first { $0.name == "TX" }?.direction, .output)
-        XCTAssertEqual(parsed.first { $0.name == "SCL" }?.direction, .bidirectional)
-        XCTAssertEqual(HorizontalUnitEditorView.alternateNames(from: "", keeping: existing, direction: .input), [])
+        #expect(Set(parsed.map(\.name)) == ["RX", "SCL", "TX"])
+        #expect(parsed.first { $0.name == "TX" }?.id == "a")
+        #expect(parsed.first { $0.name == "TX" }?.direction == .output)
+        #expect(parsed.first { $0.name == "SCL" }?.direction == .bidirectional)
+        #expect(HorizontalUnitEditorView.alternateNames(from: "", keeping: existing, direction: .input) == [])
     }
 
     // MARK: - Entity editor
 
-    func testNextGateSuffixSkipsTakenLetters() {
-        XCTAssertEqual(HorizontalEntityEditorView.nextSuffix(after: []), "A")
-        XCTAssertEqual(HorizontalEntityEditorView.nextSuffix(after: ["A", "B"]), "C")
-        XCTAssertEqual(HorizontalEntityEditorView.nextSuffix(after: ["A", "C"]), "B")
+    @Test func testNextGateSuffixSkipsTakenLetters() {
+        #expect(HorizontalEntityEditorView.nextSuffix(after: []) == "A")
+        #expect(HorizontalEntityEditorView.nextSuffix(after: ["A", "B"]) == "C")
+        #expect(HorizontalEntityEditorView.nextSuffix(after: ["A", "C"]) == "B")
         let all = (0..<26).map { String(UnicodeScalar(UInt8(65 + $0))) }
-        XCTAssertEqual(HorizontalEntityEditorView.nextSuffix(after: all), "AA")
+        #expect(HorizontalEntityEditorView.nextSuffix(after: all) == "AA")
     }
 
     // MARK: - Part editor context
@@ -101,48 +102,48 @@ final class HorizontalPoolFormEditorTests: XCTestCase {
         return HorizontalPoolLibraryIndex(items: items)
     }
 
-    func testPartContextListsGatePinsAndNonMechanicalPads() throws {
+    @Test func testPartContextListsGatePinsAndNonMechanicalPads() throws {
         let index = try writeFixturePool()
         let context = HorizontalPartEditorContext.load(entityID: "ent-1", packageID: "pkg-1", baseID: nil, index: index)
-        XCTAssertEqual(context.entityName, "Dual op-amp")
-        XCTAssertEqual(context.packageName, "SO-8")
-        XCTAssertEqual(context.pins.map(\.displayName), ["A.IN", "A.OUT", "B.IN", "B.OUT"])
-        XCTAssertEqual(context.pads.map(\.name), ["1", "2"], "the mechanical pad is not mappable")
-        XCTAssertEqual(context.models.map(\.filename), ["3d_models/so8.step"])
-        XCTAssertEqual(context.defaultModelID, "m-1")
-        XCTAssertNil(context.baseName)
+        #expect(context.entityName == "Dual op-amp")
+        #expect(context.packageName == "SO-8")
+        #expect(context.pins.map(\.displayName) == ["A.IN", "A.OUT", "B.IN", "B.OUT"])
+        #expect(context.pads.map(\.name) == ["1", "2"], "the mechanical pad is not mappable")
+        #expect(context.models.map(\.filename) == ["3d_models/so8.step"])
+        #expect(context.defaultModelID == "m-1")
+        #expect(context.baseName == nil)
     }
 
-    func testPartContextResolvesTheBaseChain() throws {
+    @Test func testPartContextResolvesTheBaseChain() throws {
         let index = try writeFixturePool()
         let context = HorizontalPartEditorContext.load(entityID: nil, packageID: nil, baseID: "part-base", index: index)
-        XCTAssertEqual(context.baseName, "BASE-1")
-        XCTAssertEqual(context.entityID, "ent-1")
-        XCTAssertEqual(context.packageID, "pkg-1")
-        XCTAssertEqual(context.baseAttributes[.manufacturer], "Acme")
-        XCTAssertEqual(context.baseAttributes[.description], "Base description")
-        XCTAssertEqual(context.baseTags, ["base-tag"])
-        XCTAssertEqual(context.baseModelID, "m-1")
-        XCTAssertEqual(context.basePadMap["pad-1"], HorizontalPartPadMapEntry(gateID: "gate-a", pinID: "pin-in"))
-        XCTAssertEqual(context.pins.count, 4, "pins come from the base's entity")
+        #expect(context.baseName == "BASE-1")
+        #expect(context.entityID == "ent-1")
+        #expect(context.packageID == "pkg-1")
+        #expect(context.baseAttributes[.manufacturer] == "Acme")
+        #expect(context.baseAttributes[.description] == "Base description")
+        #expect(context.baseTags == ["base-tag"])
+        #expect(context.baseModelID == "m-1")
+        #expect(context.basePadMap["pad-1"] == HorizontalPartPadMapEntry(gateID: "gate-a", pinID: "pin-in"))
+        #expect(context.pins.count == 4, "pins come from the base's entity")
     }
 
-    func testDerivedPartLoadsWithInheritedAttributes() throws {
+    @Test func testDerivedPartLoadsWithInheritedAttributes() throws {
         let index = try writeFixturePool()
-        let json = try XCTUnwrap(index.json(.part, uuid: "part-derived"))
+        let json = try #require(index.json(.part, uuid: "part-derived"))
         let part = try HorizontalPoolPartItem(json: json)
-        XCTAssertEqual(part.baseID, "part-base")
-        XCTAssertTrue(part.attribute(.manufacturer).inherited)
-        XCTAssertTrue(part.inheritTags)
-        XCTAssertEqual(part.name, "DERIVED-1")
-        XCTAssertTrue(NSDictionary(dictionary: part.json()).isEqual(to: json))
+        #expect(part.baseID == "part-base")
+        #expect(part.attribute(.manufacturer).inherited)
+        #expect(part.inheritTags)
+        #expect(part.name == "DERIVED-1")
+        #expect(NSDictionary(dictionary: part.json()).isEqual(to: json))
     }
 }
 
 // MARK: - Completions and tokens
 
 extension HorizontalPoolFormEditorTests {
-    func testIndexCollectsManufacturersAndTagsForCompletions() {
+    @Test func testIndexCollectsManufacturersAndTagsForCompletions() {
         func item(_ uuid: String, category: HorizontalPoolItemCategory, tags: String, manufacturer: String) -> HorizontalPoolLibraryItem {
             HorizontalPoolLibraryItem(
                 id: "p|\(category.rawValue)|\(uuid)", uuid: uuid, name: uuid, detail: "", tags: tags,
@@ -156,30 +157,30 @@ extension HorizontalPoolFormEditorTests {
             item("c", category: .unit, tags: "", manufacturer: "Texas Instruments"),
             item("d", category: .entity, tags: "opamp", manufacturer: "yageo"),
         ])
-        XCTAssertEqual(index.manufacturers, ["Texas Instruments", "Yageo"], "case variants fold to the first spelling")
-        XCTAssertEqual(index.tags, ["0603", "opamp", "resistor", "smd"])
+        #expect(index.manufacturers == ["Texas Instruments", "Yageo"], "case variants fold to the first spelling")
+        #expect(index.tags == ["0603", "opamp", "resistor", "smd"])
     }
 
-    func testSuggestionMatchingPrefersPrefixesAndSkipsExisting() {
+    @Test func testSuggestionMatchingPrefersPrefixesAndSkipsExisting() {
         let suggestions = ["Texas Instruments", "Yageo", "Vishay", "STMicroelectronics", "Microchip", "TE Connectivity"]
-        XCTAssertEqual(
-            HorizontalSuggestionMatcher.matches(for: "te", in: suggestions, excluding: []),
-            ["Texas Instruments", "TE Connectivity"]
+        #expect(
+            HorizontalSuggestionMatcher.matches(for: "te", in: suggestions, excluding: [])
+            == ["Texas Instruments", "TE Connectivity"]
         )
-        XCTAssertEqual(
-            HorizontalSuggestionMatcher.matches(for: "micro", in: suggestions, excluding: []),
-            ["Microchip", "STMicroelectronics"],
+        #expect(
+            HorizontalSuggestionMatcher.matches(for: "micro", in: suggestions, excluding: [])
+            == ["Microchip", "STMicroelectronics"],
             "prefix matches first, then substring matches"
         )
-        XCTAssertEqual(HorizontalSuggestionMatcher.matches(for: "yageo", in: suggestions, excluding: []), [], "an exact match needs no suggestion")
-        XCTAssertEqual(HorizontalSuggestionMatcher.matches(for: "v", in: suggestions, excluding: ["Vishay"]), ["TE Connectivity"])
-        XCTAssertEqual(HorizontalSuggestionMatcher.matches(for: "  ", in: suggestions, excluding: []), [])
+        #expect(HorizontalSuggestionMatcher.matches(for: "yageo", in: suggestions, excluding: []) == [], "an exact match needs no suggestion")
+        #expect(HorizontalSuggestionMatcher.matches(for: "v", in: suggestions, excluding: ["Vishay"]) == ["TE Connectivity"])
+        #expect(HorizontalSuggestionMatcher.matches(for: "  ", in: suggestions, excluding: []) == [])
         let many = (0..<20).map { "tag\($0)" }
-        XCTAssertEqual(HorizontalSuggestionMatcher.matches(for: "tag", in: many, excluding: []).count, 8, "capped")
+        #expect(HorizontalSuggestionMatcher.matches(for: "tag", in: many, excluding: []).count == 8, "capped")
     }
 
-    func testTokenFieldSplitsOnSeparators() {
-        XCTAssertEqual(HorizontalTokenField.tokens(splitting: "resistor, smd;0603 thin-film"), ["resistor", "smd", "0603", "thin-film"])
-        XCTAssertEqual(HorizontalTokenField.tokens(splitting: "   "), [])
+    @Test func testTokenFieldSplitsOnSeparators() {
+        #expect(HorizontalTokenField.tokens(splitting: "resistor, smd;0603 thin-film") == ["resistor", "smd", "0603", "thin-film"])
+        #expect(HorizontalTokenField.tokens(splitting: "   ") == [])
     }
 }

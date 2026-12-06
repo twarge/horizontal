@@ -13,7 +13,7 @@ import HorizontalProjectIO
 /// with the first pour or edit, whose connectivity pass reads a junction on
 /// the layers of the tracks that name it, and came back when the file was
 /// opened again.
-@Suite struct BoardStackedBendNetTests {
+@Suite(.serialized(on: .dispatchSessions)) struct BoardStackedBendNetTests {
     private func point(_ x: Double, _ y: Double) -> HorizontalPoint {
         HorizontalPoint(x: x * 1_000_000, y: y * 1_000_000)
     }

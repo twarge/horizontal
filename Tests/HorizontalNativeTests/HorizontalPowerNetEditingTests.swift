@@ -1,19 +1,19 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The power net editor's model: which nets it lists and which it may
 /// delete, deletion reaching the block, and the pin connector mark that
 /// follows a pin's connection.
-final class HorizontalPowerNetEditingTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalPowerNetEditingTests {
     private var temporaryRoot: URL!
     private var testDefaults: UserDefaults!
     private var stockPoolURL: URL { temporaryRoot.appendingPathComponent("stock", isDirectory: true) }
     private var projectPoolURL: URL { temporaryRoot.appendingPathComponent("project/pool", isDirectory: true) }
     private let mm = 1_000_000.0
 
-    override func setUpWithError() throws {
+    init() throws {
         temporaryRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalPowerNetEditingTests-\(UUID().uuidString)", isDirectory: true)
         testDefaults = UserDefaults(suiteName: "HorizontalPowerNetEditingTests-\(UUID().uuidString)")
@@ -23,7 +23,7 @@ final class HorizontalPowerNetEditingTests: XCTestCase {
         try write(HorizontalProjectArchive.projectPoolJSON(), to: "project/pool/pool.json")
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         HorizontalPoolRegistryStore.defaults = .standard
         HorizontalPoolLibrary.invalidateCache()
         try? FileManager.default.removeItem(at: temporaryRoot)
@@ -90,10 +90,10 @@ final class HorizontalPowerNetEditingTests: XCTestCase {
         HorizontalNetDetails(id: id, name: name, isPower: true, powerSymbolStyle: style)
     }
 
-    func testTheEditorListsPowerNetsAndKnowsWhichAreInUse() throws {
+    @Test func testTheEditorListsPowerNetsAndKnowsWhichAreInUse() throws {
         let packageURL = try writtenTemplate()
         var project = try HorizontalProject.load(from: packageURL)
-        var schematic = try XCTUnwrap(project.schematic)
+        var schematic = try #require(project.schematic)
         var sheet = schematic.sheets[0]
         sheet.netDetails["gnd"] = powerNet("gnd", "GND")
         sheet.netDetails["vcc"] = powerNet("vcc", "VCC", style: "dot")
@@ -103,9 +103,9 @@ final class HorizontalPowerNetEditingTests: XCTestCase {
         schematic.sheets[0] = sheet
 
         let summaries = schematic.powerNetSummaries(currentSheetID: sheet.id)
-        XCTAssertEqual(summaries.map(\.name), ["GND", "VCC"], "only power nets, by name")
-        XCTAssertEqual(summaries.map(\.style), ["gnd", "dot"])
-        XCTAssertEqual(summaries.map(\.isInUse), [true, false], "a junction on GND keeps it")
+        #expect(summaries.map(\.name) == ["GND", "VCC"], "only power nets, by name")
+        #expect(summaries.map(\.style) == ["gnd", "dot"])
+        #expect(summaries.map(\.isInUse) == [true, false], "a junction on GND keeps it")
 
         // A net deleted on the edited sheet is gone even if another sheet still lists it.
         var other = sheet
@@ -116,92 +116,92 @@ final class HorizontalPowerNetEditingTests: XCTestCase {
         sheet.netDetails.removeValue(forKey: "vcc")
         sheet.removedNetIDs.insert("vcc")
         schematic.sheets[0] = sheet
-        XCTAssertEqual(schematic.powerNetSummaries(currentSheetID: sheet.id).map(\.name), ["GND"])
+        #expect(schematic.powerNetSummaries(currentSheetID: sheet.id).map(\.name) == ["GND"])
         // Use anywhere counts: the other sheet's power symbol on GND.
-        XCTAssertTrue(schematic.powerNetSummaries(currentSheetID: sheet.id)[0].isInUse)
+        #expect(schematic.powerNetSummaries(currentSheetID: sheet.id)[0].isInUse)
         project.schematic = schematic
         _ = project
     }
 
-    func testADeletedPowerNetLeavesTheBlockOnSave() throws {
+    @Test func testADeletedPowerNetLeavesTheBlockOnSave() throws {
         let packageURL = try writtenTemplate()
         let project = try HorizontalProject.load(from: packageURL)
-        var sheet = try XCTUnwrap(project.schematic?.sheets.first)
+        var sheet = try #require(project.schematic?.sheets.first)
         let schematicURL = packageURL.appendingPathComponent("top_schematic.json")
         var archive = try HorizontalProjectArchive.completeProject(from: packageURL)
 
         sheet.netDetails["gnd"] = powerNet("gnd", "GND")
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: schematicURL, in: project, to: &archive)
-        XCTAssertNotNil(try nets(in: archive)["gnd"])
+        #expect(try nets(in: archive)["gnd"] != nil)
 
         sheet.netDetails.removeValue(forKey: "gnd")
         sheet.removedNetIDs.insert("gnd")
         try HorizontalProjectJSONApplicator.apply(schematicSheet: sheet, schematicURL: schematicURL, in: project, to: &archive)
-        XCTAssertNil(try nets(in: archive)["gnd"], "the net is taken out of the block")
+        #expect(try nets(in: archive)["gnd"] == nil, "the net is taken out of the block")
     }
 
     /// A part of several gates: the first is put down, and the others are
     /// in the unplaced column to place at once, not only after a reload.
-    func testPlacingAPartListsItsOtherGatesAsPlaceable() throws {
+    @Test func testPlacingAPartListsItsOtherGatesAsPlaceable() throws {
         let items = HorizontalPoolLibrary.items(inPool: stockPoolURL, poolName: "Stock")
-        let item = try XCTUnwrap(items.first { $0.category == .part && $0.uuid == "part-1" })
+        let item = try #require(items.first { $0.category == .part && $0.uuid == "part-1" })
         _ = try HorizontalPoolCacheImporter.cachePart(item, into: projectPoolURL)
-        var part = try XCTUnwrap(HorizontalPoolPart.loadCached(id: "part-1", from: projectPoolURL))
-        var second = try XCTUnwrap(part.gates.first)
+        var part = try #require(HorizontalPoolPart.loadCached(id: "part-1", from: projectPoolURL))
+        var second = try #require(part.gates.first)
         second.id = "gate-b"
         second.suffix = "B"
         part.gates.append(second)
-        let base = try XCTUnwrap(HorizontalProject.load(from: try writtenTemplate()).schematic?.sheets.first)
+        let base = try #require(HorizontalProject.load(from: try writtenTemplate()).schematic?.sheets.first)
         let before = base.placeableObjects.count
-        let draft = try XCTUnwrap(HorizontalSchematic.placingPart(part, in: base, at: HorizontalPoint(x: 10 * mm, y: 10 * mm), poolURL: projectPoolURL))
+        let draft = try #require(HorizontalSchematic.placingPart(part, in: base, at: HorizontalPoint(x: 10 * mm, y: 10 * mm), poolURL: projectPoolURL))
 
         let added = draft.sheet.placeableObjects.filter { $0.componentID == draft.componentID }
-        XCTAssertEqual(draft.sheet.placeableObjects.count, before + 2)
-        XCTAssertEqual(Set(added.compactMap(\.gateID)), [part.gates[0].id.lowercased(), "gate-b"])
-        XCTAssertEqual(added.first { $0.gateID == "gate-b" }?.label, "\(part.refdesPrefix)?B")
-        XCTAssertNotNil(added.first { $0.gateID == "gate-b" }?.symbolID, "its symbol is known, so it can be placed")
+        #expect(draft.sheet.placeableObjects.count == before + 2)
+        #expect(Set(added.compactMap(\.gateID)) == [part.gates[0].id.lowercased(), "gate-b"])
+        #expect(added.first { $0.gateID == "gate-b" }?.label == "\(part.refdesPrefix)?B")
+        #expect(added.first { $0.gateID == "gate-b" }?.symbolID != nil, "its symbol is known, so it can be placed")
     }
 
-    func testThePinConnectorMarkFollowsThePinsConnection() throws {
+    @Test func testThePinConnectorMarkFollowsThePinsConnection() throws {
         let items = HorizontalPoolLibrary.items(inPool: stockPoolURL, poolName: "Stock")
-        let item = try XCTUnwrap(items.first { $0.category == .part && $0.uuid == "part-1" })
+        let item = try #require(items.first { $0.category == .part && $0.uuid == "part-1" })
         _ = try HorizontalPoolCacheImporter.cachePart(item, into: projectPoolURL)
-        let part = try XCTUnwrap(HorizontalPoolPart.loadCached(id: "part-1", from: projectPoolURL))
+        let part = try #require(HorizontalPoolPart.loadCached(id: "part-1", from: projectPoolURL))
         let packageURL = try writtenTemplate()
         let project = try HorizontalProject.load(from: packageURL)
-        let base = try XCTUnwrap(project.schematic?.sheets.first)
-        let draft = try XCTUnwrap(HorizontalSchematic.placingPart(part, in: base, at: HorizontalPoint(x: 10 * mm, y: 10 * mm), poolURL: projectPoolURL))
+        let base = try #require(project.schematic?.sheets.first)
+        let draft = try #require(HorizontalSchematic.placingPart(part, in: base, at: HorizontalPoint(x: 10 * mm, y: 10 * mm), poolURL: projectPoolURL))
         var sheet = draft.sheet
         let symbolID = draft.symbolInstanceID
-        let componentID = try XCTUnwrap(sheet.symbols.first { $0.id == symbolID }?.componentID)
+        let componentID = try #require(sheet.symbols.first { $0.id == symbolID }?.componentID)
 
         func connectorSegments(_ pin: String) -> [HorizontalSegment] {
             sheet.symbolPins.filter { $0.id.hasPrefix("\(symbolID)/pin-connector/\(pin)") }
         }
-        XCTAssertEqual(connectorSegments("pin-1").count, 4, "an unconnected pin shows the open box")
-        let stem = try XCTUnwrap(sheet.symbolPins.first { $0.id == "\(symbolID)/pin/pin-1" })
+        #expect(connectorSegments("pin-1").count == 4, "an unconnected pin shows the open box")
+        let stem = try #require(sheet.symbolPins.first { $0.id == "\(symbolID)/pin/pin-1" })
         let boxPoints = connectorSegments("pin-1").flatMap { [$0.from, $0.to] }
-        XCTAssertTrue(boxPoints.allSatisfy { ($0 - stem.from).length < 0.5 * mm }, "the box sits at the pin's end")
+        #expect(boxPoints.allSatisfy { ($0 - stem.from).length < 0.5 * mm }, "the box sits at the pin's end")
 
         sheet.componentInfo[componentID]?.connections["gate-1/pin-1"] = .connected("net-a")
         sheet.rebakePinConnector(symbolID: symbolID, pinID: "pin-1")
-        XCTAssertTrue(connectorSegments("pin-1").isEmpty, "a connected pin has no mark")
-        XCTAssertEqual(connectorSegments("pin-2").count, 4, "the other pin is untouched")
+        #expect(connectorSegments("pin-1").isEmpty, "a connected pin has no mark")
+        #expect(connectorSegments("pin-2").count == 4, "the other pin is untouched")
 
         sheet.componentInfo[componentID]?.connections["gate-1/pin-1"] = .notConnected
         sheet.rebakePinConnector(symbolID: symbolID, pinID: "pin-1")
-        XCTAssertEqual(connectorSegments("pin-1").count, 2, "a pin marked not connected shows the cross")
+        #expect(connectorSegments("pin-1").count == 2, "a pin marked not connected shows the cross")
         let crossPoints = connectorSegments("pin-1").flatMap { [$0.from, $0.to] }
-        XCTAssertTrue(crossPoints.allSatisfy { ($0 - stem.from).length < 0.5 * mm })
+        #expect(crossPoints.allSatisfy { ($0 - stem.from).length < 0.5 * mm })
 
         sheet.componentInfo[componentID]?.connections.removeValue(forKey: "gate-1/pin-1")
         sheet.rebakePinConnector(symbolID: symbolID, pinID: "pin-1")
-        XCTAssertEqual(connectorSegments("pin-1").count, 4, "and back to the box")
+        #expect(connectorSegments("pin-1").count == 4, "and back to the box")
     }
 
     private func nets(in archive: HorizontalProjectArchive) throws -> [String: Any] {
-        let data = try XCTUnwrap(archive.regularFileData(relativePath: "top_block.json"))
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        return try XCTUnwrap(json["nets"] as? [String: Any])
+        let data = try #require(archive.regularFileData(relativePath: "top_block.json"))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return try #require(json["nets"] as? [String: Any])
     }
 }

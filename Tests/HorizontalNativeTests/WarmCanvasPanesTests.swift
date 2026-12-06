@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
@@ -10,7 +10,7 @@ import HorizontalProjectIO
 /// instead of building it again behind a loading spinner. Hidden, a kept pane
 /// sits in the split at no width, past the window's edge.
 @MainActor
-final class WarmCanvasPanesTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct WarmCanvasPanesTests {
     @MainActor private final class Record: ObservableObject {
         @Published var shown: [HorizontalPane]
         var made = [HorizontalPane: Int]()
@@ -106,46 +106,46 @@ final class WarmCanvasPanesTests: XCTestCase {
         record.frames[pane]?.width ?? -1
     }
 
-    func testAKeptPaneHiddenStaysMountedAtNoWidthPastTheWindow() async throws {
+    @Test func testAKeptPaneHiddenStaysMountedAtNoWidthPastTheWindow() async throws {
         let record = Record([.schematic])
         let (window, _) = window(showing: Split(record: record, keeps: [.schematic, .board]))
         defer { window.close() }
         let shown = await settle { self.width(.schematic, record) > 0 }
-        XCTAssertTrue(shown)
+        #expect(shown)
 
         // Tab with one pane open: the other takes its place.
         record.shown = [.board]
         let swapped = await settle { self.width(.board, record) > 0 && self.width(.schematic, record) == 0 }
-        XCTAssertTrue(swapped, "\(record.frames)")
-        XCTAssertGreaterThanOrEqual(record.frames[.schematic]?.minX ?? 0, 800, "A hidden pane is past the window's edge")
-        XCTAssertEqual(record.frames[.board]?.width ?? 0, 800, accuracy: 1, "A hidden pane takes nothing from the shown one")
+        #expect(swapped, "\(record.frames)")
+        #expect((record.frames[.schematic]?.minX ?? 0) >= 800, "A hidden pane is past the window's edge")
+        expectEqual(record.frames[.board]?.width ?? 0, 800, accuracy: 1, "A hidden pane takes nothing from the shown one")
 
         record.shown = [.schematic]
         let back = await settle { self.width(.schematic, record) > 0 && self.width(.board, record) == 0 }
-        XCTAssertTrue(back, "\(record.frames)")
+        #expect(back, "\(record.frames)")
         // Both open, then the schematic hidden from its pane button.
         record.shown = [.schematic, .board]
         let both = await settle { self.width(.schematic, record) > 0 && self.width(.board, record) > 0 }
-        XCTAssertTrue(both, "\(record.frames)")
+        #expect(both, "\(record.frames)")
         record.shown = [.board]
         let alone = await settle { self.width(.schematic, record) == 0 }
-        XCTAssertTrue(alone, "\(record.frames)")
-        XCTAssertEqual(record.made, [.schematic: 1, .board: 1], "Neither pane is made again")
+        #expect(alone, "\(record.frames)")
+        #expect(record.made == [.schematic: 1, .board: 1], "Neither pane is made again")
     }
 
-    func testAPaneNotKeptIsMadeAgainWhenShownAgain() async throws {
+    @Test func testAPaneNotKeptIsMadeAgainWhenShownAgain() async throws {
         let record = Record([.schematic])
         let (window, _) = window(showing: Split(record: record, keeps: [.board]))
         defer { window.close() }
         let shown = await settle { self.width(.schematic, record) > 0 }
-        XCTAssertTrue(shown)
+        #expect(shown)
         record.shown = [.board]
         let swapped = await settle { self.width(.board, record) > 0 }
-        XCTAssertTrue(swapped)
+        #expect(swapped)
         record.shown = [.schematic]
         let back = await settle { record.made[.schematic] == 2 }
-        XCTAssertTrue(back, "\(record.made)")
-        XCTAssertEqual(record.made[.board], 1, "The kept one is still the one made first")
+        #expect(back, "\(record.made)")
+        #expect(record.made[.board] == 1, "The kept one is still the one made first")
     }
 
     private func monitors(in view: NSView) -> [TrackpadCanvasMonitor.MonitorView] {
@@ -157,7 +157,7 @@ final class WarmCanvasPanesTests: XCTestCase {
     }
 
     private func tab(_ monitor: TrackpadCanvasMonitor.MonitorView, in window: NSWindow) throws -> Bool {
-        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
             characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
         return monitor.makeEventHandler()(event) == nil
@@ -166,8 +166,7 @@ final class WarmCanvasPanesTests: XCTestCase {
     /// The real workspace, schematic alone: Tab shows the board in its place
     /// and Tab there the schematic again, both times the same canvases, the
     /// hidden one still in the window at no width.
-    func testTabBetweenTheSchematicAndTheBoardKeepsBothCanvases() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTabBetweenTheSchematicAndTheBoardKeepsBothCanvases() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("warm-panes-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -182,7 +181,7 @@ final class WarmCanvasPanesTests: XCTestCase {
         defer { window.close() }
 
         let mounted = await settle(timeout: 10) { self.monitors(in: hosted).filter { $0.bounds.width > 0 }.count == 2 }
-        XCTAssertTrue(mounted, "Both canvases come up")
+        #expect(mounted, "Both canvases come up")
         guard mounted else { return }
         // Left to right, as the panes are laid out.
         let canvases = monitors(in: hosted).sorted { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
@@ -191,25 +190,25 @@ final class WarmCanvasPanesTests: XCTestCase {
 
         state.panes = [.schematic]
         let alone = await settle { board.bounds.width == 0 && schematic.bounds.width > 0 && schematic.hasKeyboardFocus }
-        XCTAssertTrue(alone, "Hidden from its pane button, the board stays, at no width")
+        #expect(alone, "Hidden from its pane button, the board stays, at no width")
 
-        XCTAssertTrue(try tab(schematic, in: window))
+        #expect(try tab(schematic, in: window))
         let onBoard = await settle { board.bounds.width > 0 && schematic.bounds.width == 0 }
-        XCTAssertTrue(onBoard, "Tab shows the board in the schematic's place")
-        XCTAssertEqual(state.panes, [.board])
-        XCTAssertNotNil(schematic.window, "The schematic's canvas stays mounted")
-        XCTAssertFalse(try tab(schematic, in: window), "The hidden canvas takes no keys")
+        #expect(onBoard, "Tab shows the board in the schematic's place")
+        #expect(state.panes == [.board])
+        #expect(schematic.window != nil, "The schematic's canvas stays mounted")
+        #expect(try !tab(schematic, in: window), "The hidden canvas takes no keys")
 
         let focused = await settle { board.hasKeyboardFocus }
-        XCTAssertTrue(focused)
-        XCTAssertTrue(try tab(board, in: window))
+        #expect(focused)
+        #expect(try tab(board, in: window))
         let onSchematic = await settle { schematic.bounds.width > 0 && board.bounds.width == 0 }
-        XCTAssertTrue(onSchematic, "Tab shows the schematic again")
-        XCTAssertEqual(state.panes, [.schematic])
-        XCTAssertNotNil(board.window, "The board's canvas stays mounted")
-        XCTAssertEqual(monitors(in: hosted).map(ObjectIdentifier.init).sorted(),
-                       [schematic, board].map(ObjectIdentifier.init).sorted(),
-                       "No canvas was made again")
+        #expect(onSchematic, "Tab shows the schematic again")
+        #expect(state.panes == [.schematic])
+        #expect(board.window != nil, "The board's canvas stays mounted")
+        #expect(monitors(in: hosted).map(ObjectIdentifier.init).sorted()
+                == [schematic, board].map(ObjectIdentifier.init).sorted(),
+                "No canvas was made again")
     }
 }
 #endif

@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// After an edit SwiftUI can render once more with the state from before it.
 /// The scene cache keeps the scene it replaced, so that pass and the one after
 /// it are both served without a rebuild.
-final class HorizontalCanvasSelectableSceneCacheTests: XCTestCase {
-    func testAPassWithTheOldKeyIsServedThePreviousScene() {
+@Suite struct HorizontalCanvasSelectableSceneCacheTests {
+    @Test func testAPassWithTheOldKeyIsServedThePreviousScene() {
         let cache = HorizontalCanvasSelectableSceneCache<Int>()
         var builds = 0
         func scene(_ key: Int) {
@@ -20,14 +21,14 @@ final class HorizontalCanvasSelectableSceneCacheTests: XCTestCase {
         scene(2)
         scene(1)
         scene(2)
-        XCTAssertEqual(builds, 2, "the old key and the new one are each built once")
+        #expect(builds == 2, "the old key and the new one are each built once")
 
         scene(3)
         scene(1)
-        XCTAssertEqual(builds, 4, "only the most recent previous scene is kept")
+        #expect(builds == 4, "only the most recent previous scene is kept")
     }
 
-    func testSnapTargetsComeBackWithTheirScene() {
+    @Test func testSnapTargetsComeBackWithTheirScene() {
         let cache = HorizontalCanvasSelectableSceneCache<Int>()
         var snapBuilds = 0
         func snapTargets(_ key: Int) -> [HorizontalPoint] {
@@ -38,9 +39,9 @@ final class HorizontalCanvasSelectableSceneCacheTests: XCTestCase {
             }
         }
 
-        XCTAssertEqual(snapTargets(1), [HorizontalPoint(x: 1, y: 0)])
-        XCTAssertEqual(snapTargets(2), [HorizontalPoint(x: 2, y: 0)])
-        XCTAssertEqual(snapTargets(1), [HorizontalPoint(x: 1, y: 0)])
-        XCTAssertEqual(snapBuilds, 2)
+        #expect(snapTargets(1) == [HorizontalPoint(x: 1, y: 0)])
+        #expect(snapTargets(2) == [HorizontalPoint(x: 2, y: 0)])
+        #expect(snapTargets(1) == [HorizontalPoint(x: 1, y: 0)])
+        #expect(snapBuilds == 2)
     }
 }

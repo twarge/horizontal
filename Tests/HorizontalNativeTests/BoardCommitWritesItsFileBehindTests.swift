@@ -8,7 +8,7 @@ import HorizontalProjectIO
 /// A canvas says which boards it made and which it put back: a commit is
 /// always an edit, an undo or a redo may leave its host nothing to write.
 @MainActor
-@Suite(.serialized(on: .appKit, .standardDefaults)) struct BoardCanvasPutsABoardBackTests {
+@Suite(.serialized(on: .appKit, .standardDefaults, .dispatchSessions)) struct BoardCanvasPutsABoardBackTests {
     @Test func testUndoAndRedoPublishTheirBoardsAsPutBack() async throws {
         let canvas = ManyPackageCanvas(ManyPackageBoard.board(packages: 4, columns: 2, padPairs: 1))
         canvas.hearsRestores = true
@@ -45,7 +45,7 @@ import HorizontalProjectIO
 /// archive still finds the edit there, the live channel too, and an undo and
 /// a redo put the file back and forth with the board.
 @MainActor
-@Suite(.serialized(on: .appKit, .standardDefaults)) struct BoardCommitWritesItsFileBehindTests {
+@Suite(.serialized(on: .appKit, .standardDefaults, .dispatchSessions)) struct BoardCommitWritesItsFileBehindTests {
     @MainActor private final class Spot: ObservableObject {
         @Published var document: HorizontalProjectContents
         @Published var panes: Set<HorizontalPane> = [.board]

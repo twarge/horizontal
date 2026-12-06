@@ -10,7 +10,7 @@ import Testing
 /// during the move, only the instance it was made in changes. The inspector
 /// says which instance a part is in, and Select Instance selects it.
 @MainActor
-@Suite(.serialized(on: .appKit)) final class BoardBlockLayoutSyncCanvasTests {
+@Suite(.serialized(on: .appKit, .dispatchSessions)) final class BoardBlockLayoutSyncCanvasTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         @Published var options = BoardDisplayOptions()

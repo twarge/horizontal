@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The leading pane's canvas runs under the sidebar, and its event monitor sees
@@ -15,7 +15,7 @@ import XCTest
 /// one up on screen and waits for a click to close it, which stalled a run
 /// with nobody at the Mac.
 @MainActor
-final class CanvasSidebarMouseTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct CanvasSidebarMouseTests {
     @MainActor private final class State {
         var actions: HorizontalCanvasCommandActions?
         var focusRequests = 0
@@ -67,8 +67,7 @@ final class CanvasSidebarMouseTests: XCTestCase {
         return view.subviews.lazy.compactMap { self.monitor(in: $0) }.first
     }
 
-    func testAClickOverTheSidebarIsTheSidebarsAndOneOverTheCanvasIsTheCanvass() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testAClickOverTheSidebarIsTheSidebarsAndOneOverTheCanvasIsTheCanvass() async throws {
         _ = NSApplication.shared
         let state = State()
         let hosted = NSHostingView(rootView: Canvas(state: state)
@@ -84,27 +83,27 @@ final class CanvasSidebarMouseTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let monitorView = try XCTUnwrap(monitor(in: hosted))
+        #expect(mounted)
+        let monitorView = try #require(monitor(in: hosted))
         let handle = monitorView.makeEventHandler()
         let ready = await settle { monitorView.mouseExclusionInsets.leading == Self.sidebarWidth }
-        XCTAssertTrue(ready, "the canvas leaves the sidebar's strip alone")
+        #expect(ready, "the canvas leaves the sidebar's strip alone")
 
         func click(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent? {
-            let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 300), modifierFlags: [],
+            let event = try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 300), modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
             return handle(event)
         }
 
-        XCTAssertNotNil(try click(.rightMouseDown, x: Self.sidebarWidth / 2), "a right-click over the sidebar reaches its row")
-        XCTAssertEqual(state.menus, [], "and opens no menu of the canvas's")
-        XCTAssertNotNil(try click(.leftMouseDown, x: Self.sidebarWidth / 2))
-        XCTAssertEqual(state.focusRequests, 0, "a click over the sidebar does not give the canvas the keyboard")
+        #expect(try click(.rightMouseDown, x: Self.sidebarWidth / 2) != nil, "a right-click over the sidebar reaches its row")
+        #expect(state.menus == [], "and opens no menu of the canvas's")
+        #expect(try click(.leftMouseDown, x: Self.sidebarWidth / 2) != nil)
+        #expect(state.focusRequests == 0, "a click over the sidebar does not give the canvas the keyboard")
 
-        XCTAssertNil(try click(.rightMouseDown, x: Self.sidebarWidth + 300), "the canvas takes its own right-click")
-        XCTAssertEqual(state.focusRequests, 1)
-        XCTAssertEqual(state.menus.count, 1, "and opens its own menu, over nothing: \(state.menus)")
-        XCTAssertTrue(state.menus.first?.contains("Select All") == true, "\(state.menus)")
+        #expect(try click(.rightMouseDown, x: Self.sidebarWidth + 300) == nil, "the canvas takes its own right-click")
+        #expect(state.focusRequests == 1)
+        #expect(state.menus.count == 1, "and opens its own menu, over nothing: \(state.menus)")
+        #expect(state.menus.first?.contains("Select All") == true, "\(state.menus)")
     }
 }
 #endif

@@ -9,7 +9,7 @@ import HorizontalProjectIO
 /// component under the board's flat uuid, whichever sheet the schematic
 /// pane shows. The design is `BlockLayoutFixture`'s: Channel's R1, R2 and
 /// R3, used as I1 and I2.
-@Suite final class BoardRefdesOfInstancePartTests {
+@Suite(.serialized(on: .dispatchSessions)) final class BoardRefdesOfInstancePartTests {
     private var fixture: BlockLayoutFixture!
 
     deinit {

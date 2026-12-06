@@ -7,6 +7,14 @@ struct SharedResource: Sendable, Hashable, Comparable, CustomStringConvertible {
     /// Locks are taken in this order, so two tests never wait on each other.
     let rank: Int
     let description: String
+    /// How many tests may hold it at once.
+    let capacity: Int
+
+    init(rank: Int, description: String, capacity: Int = 1) {
+        self.rank = rank
+        self.description = description
+        self.capacity = capacity
+    }
     fileprivate var lock: ResourceLock { ResourceLock.locks[rank] }
 
     /// Windows, the key window and first responder, events, the document
@@ -17,36 +25,50 @@ struct SharedResource: Sendable, Hashable, Comparable, CustomStringConvertible {
     static let poolRegistry = SharedResource(rank: 1, description: "pool registry")
     /// Keys tests set in `UserDefaults.standard`, read-only operation first.
     static let standardDefaults = SharedResource(rank: 2, description: "standard defaults")
+    /// The dispatch layer's open project contexts, of which it keeps at most
+    /// 64 (`HorizontalDispatchSession`). A test opens a few, so a few tests
+    /// that open projects run at once and no more.
+    static let dispatchSessions = SharedResource(rank: 3, description: "dispatch sessions", capacity: 4)
 
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
 }
 
-/// A first-come, first-served lock a test waits on without holding a thread.
+/// A first-come, first-served lock, held by up to `capacity` tests at once,
+/// that a test waits on without holding a thread.
 private actor ResourceLock {
-    static let locks = (0..<3).map { _ in ResourceLock() }
+    static let locks = [SharedResource.appKit, .poolRegistry, .standardDefaults, .dispatchSessions]
+        .sorted()
+        .map { ResourceLock(capacity: $0.capacity) }
 
-    private var held = false
+    private let capacity: Int
+    private var holders = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
+    init(capacity: Int) {
+        self.capacity = capacity
+    }
+
     func acquire() async {
-        if held {
-            await withCheckedContinuation { waiting.append($0) }
+        if holders < capacity {
+            holders += 1
         } else {
-            held = true
+            await withCheckedContinuation { waiting.append($0) }
         }
     }
 
     func release() {
         if waiting.isEmpty {
-            held = false
+            holders -= 1
         } else {
+            // The place passes straight to the next in line.
             waiting.removeFirst().resume()
         }
     }
 }
 
 /// Runs each test with its resources held: no two tests serialized on the
-/// same resource run at the same time, whichever suites they are in. The
+/// same resource run at the same time (no more than its capacity, for one
+/// that allows several), whichever suites they are in. The
 /// suite's `init` and `deinit` run inside, as they are part of the test.
 struct SerializedOnTrait: TestTrait, SuiteTrait, TestScoping {
     let resources: Set<SharedResource>

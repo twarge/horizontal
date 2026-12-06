@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A pad's label frame must travel with the pad.
@@ -10,7 +11,7 @@ import XCTest
 ///
 /// The frame is what positions the label; nothing re-derives it from the moved
 /// polygon, so a stale centre is simply wrong on screen rather than degraded.
-final class PadLabelFrameTransformTests: XCTestCase {
+@Suite struct PadLabelFrameTransformTests {
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
     private func pad(labelCenter: HorizontalPoint, angle: Int = 0) -> HorizontalPolygon {
@@ -25,46 +26,46 @@ final class PadLabelFrameTransformTests: XCTestCase {
         return polygon
     }
 
-    func testShiftingAPadMovesItsLabelFrame() {
+    @Test func testShiftingAPadMovesItsLabelFrame() {
         let moved = HorizontalCanvasModeSupport.shifted(
             pad(labelCenter: p(0, 0)), by: p(3_000, -2_000))
 
-        let frame = try? XCTUnwrap(moved.padLabelFrame)
-        XCTAssertEqual(frame?.center.x, 3_000)
-        XCTAssertEqual(frame?.center.y, -2_000)
+        let frame = try? #require(moved.padLabelFrame)
+        #expect(frame?.center.x == 3_000)
+        #expect(frame?.center.y == -2_000)
     }
 
     /// The half-extents are intrinsic to the pad, so a translation must not
     /// touch them — only where the frame sits.
-    func testShiftingLeavesTheFramesOwnDimensionsAlone() throws {
+    @Test func testShiftingLeavesTheFramesOwnDimensionsAlone() throws {
         let original = pad(labelCenter: p(0, 0), angle: 16_384)
         let moved = HorizontalCanvasModeSupport.shifted(original, by: p(1_000, 1_000))
-        let frame = try XCTUnwrap(moved.padLabelFrame)
+        let frame = try #require(moved.padLabelFrame)
 
-        XCTAssertEqual(frame.halfWidth, 500)
-        XCTAssertEqual(frame.halfHeight, 250)
-        XCTAssertEqual(frame.angle, 16_384, "a translation does not turn the label")
+        #expect(frame.halfWidth == 500)
+        #expect(frame.halfHeight == 250)
+        #expect(frame.angle == 16_384, "a translation does not turn the label")
     }
 
     /// Rotation orbits the centre AND turns the label; positioning it correctly
     /// while leaving it facing the old way would be its own bug.
-    func testRotatingAPadOrbitsAndTurnsItsLabelFrame() throws {
+    @Test func testRotatingAPadOrbitsAndTurnsItsLabelFrame() throws {
         let quarterTurn = 16_384
         let rotated = HorizontalCanvasModeSupport.rotated(
             pad(labelCenter: p(1_000, 0)), around: p(0, 0), by: quarterTurn)
-        let frame = try XCTUnwrap(rotated.padLabelFrame)
+        let frame = try #require(rotated.padLabelFrame)
 
-        XCTAssertEqual(frame.center.x, 0, accuracy: 1)
-        XCTAssertEqual(frame.center.y, 1_000, accuracy: 1)
-        XCTAssertEqual(frame.angle, quarterTurn)
+        expectEqual(frame.center.x, 0, accuracy: 1)
+        expectEqual(frame.center.y, 1_000, accuracy: 1)
+        #expect(frame.angle == quarterTurn)
     }
 
     /// A pad with no intrinsic frame falls back to the polygon-edge derivation,
     /// and must not acquire one from a transform.
-    func testAPadWithoutAFrameStaysWithoutOne() {
+    @Test func testAPadWithoutAFrameStaysWithoutOne() {
         var plain = pad(labelCenter: p(0, 0))
         plain.padLabelFrame = nil
 
-        XCTAssertNil(HorizontalCanvasModeSupport.shifted(plain, by: p(10, 10)).padLabelFrame)
+        #expect(HorizontalCanvasModeSupport.shifted(plain, by: p(10, 10)).padLabelFrame == nil)
     }
 }

@@ -1,19 +1,20 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The library browser's previews: standalone symbol, frame, package,
 /// padstack and decal geometry built from pool JSON, and the tables for
 /// units, entities and parts.
-final class HorizontalPoolPreviewTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalPoolPreviewTests {
     private var temporaryRoot: URL!
 
-    override func setUpWithError() throws {
+    init() throws {
         temporaryRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalPoolPreviewTests-\(UUID().uuidString)", isDirectory: true)
         HorizontalPoolLibrary.invalidateCache()
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         HorizontalPoolLibrary.invalidateCache()
         try? FileManager.default.removeItem(at: temporaryRoot)
     }
@@ -82,7 +83,7 @@ final class HorizontalPoolPreviewTests: XCTestCase {
 
     // MARK: - Symbols and frames
 
-    func testSymbolPreviewDrawsBodyPinsAndUnitPinNames() throws {
+    @Test func testSymbolPreviewDrawsBodyPinsAndUnitPinNames() throws {
         let symbol: JSONDictionary = [
             "type": "symbol", "uuid": "sym1", "name": "Test symbol", "unit": "u1",
             "junctions": ["j1": ["position": [0, 0]], "j2": ["position": [5_000_000, 0]]],
@@ -100,14 +101,14 @@ final class HorizontalPoolPreviewTests: XCTestCase {
         ]
 
         let artwork = HorizontalSchematic.symbolPreviewArtwork(symbolJSON: symbol, unitJSON: unit, poolURL: poolURL)
-        XCTAssertEqual(artwork.lines.count, 1)
-        XCTAssertFalse(artwork.pins.isEmpty, "the pin's stem should be drawn")
-        XCTAssertTrue(artwork.texts.contains { $0.text == "IN" }, "pin names come from the unit")
-        XCTAssertTrue(artwork.texts.contains { $0.text == "$REFDES" }, "no component, so placeholders stay")
-        XCTAssertFalse(artwork.points.isEmpty)
+        #expect(artwork.lines.count == 1)
+        #expect(!artwork.pins.isEmpty, "the pin's stem should be drawn")
+        #expect(artwork.texts.contains { $0.text == "IN" }, "pin names come from the unit")
+        #expect(artwork.texts.contains { $0.text == "$REFDES" }, "no component, so placeholders stay")
+        #expect(!artwork.points.isEmpty)
     }
 
-    func testSymbolPreviewHonorsTheRequestedOrientation() throws {
+    @Test func testSymbolPreviewHonorsTheRequestedOrientation() throws {
         let symbol: JSONDictionary = [
             "type": "symbol", "uuid": "sym1", "name": "Test symbol",
             "junctions": ["j1": ["position": [0, 0]], "j2": ["position": [5_000_000, 0]]],
@@ -119,27 +120,27 @@ final class HorizontalPoolPreviewTests: XCTestCase {
             poolURL: poolURL,
             transform: HorizontalPlacementTransform(shift: .zero, angle: 16_384, mirrored: false)
         )
-        let line = try XCTUnwrap(rotated.lines.first)
-        XCTAssertEqual(abs(line.to.x - line.from.x), 0, accuracy: 1, "a quarter turn makes the line vertical")
-        XCTAssertEqual(abs(line.to.y - line.from.y), 5_000_000, accuracy: 1)
+        let line = try #require(rotated.lines.first)
+        expectEqual(abs(line.to.x - line.from.x), 0, accuracy: 1, "a quarter turn makes the line vertical")
+        expectEqual(abs(line.to.y - line.from.y), 5_000_000, accuracy: 1)
     }
 
-    func testFramePreviewAddsThePageBorder() throws {
+    @Test func testFramePreviewAddsThePageBorder() throws {
         let frame: JSONDictionary = [
             "type": "frame", "uuid": "f1", "name": "A4", "width": 297_000_000, "height": 210_000_000,
             "junctions": JSONDictionary(), "lines": JSONDictionary(), "arcs": JSONDictionary(),
             "polygons": JSONDictionary(), "texts": JSONDictionary(),
         ]
         let artwork = HorizontalSchematic.framePreviewArtwork(frameJSON: frame)
-        XCTAssertEqual(artwork.lines.count, 4)
+        #expect(artwork.lines.count == 4)
         let rect = bounds(artwork.points)
-        XCTAssertEqual(rect.width, 297_000_000, accuracy: 1)
-        XCTAssertEqual(rect.height, 210_000_000, accuracy: 1)
+        expectEqual(rect.width, 297_000_000, accuracy: 1)
+        expectEqual(rect.height, 210_000_000, accuracy: 1)
     }
 
     // MARK: - Packages, padstacks, decals
 
-    func testPackagePreviewResolvesPadstacksThroughTheResolverAndAppliesPadParameters() throws {
+    @Test func testPackagePreviewResolvesPadstacksThroughTheResolverAndAppliesPadParameters() throws {
         var resolvedIDs = [String]()
         let geometry = HorizontalBoard.packagePreviewGeometry(
             packageJSON: testPackage,
@@ -150,33 +151,33 @@ final class HorizontalPoolPreviewTests: XCTestCase {
             return throughHolePadstack
         }
 
-        XCTAssertEqual(resolvedIDs, ["PS1"])
+        #expect(resolvedIDs == ["PS1"])
         let topCopper = geometry.pads.filter { $0.layer == HorizontalBoardLayers.topCopper }
-        XCTAssertFalse(topCopper.isEmpty, "the padstack's copper shape becomes a pad polygon")
+        #expect(!topCopper.isEmpty, "the padstack's copper shape becomes a pad polygon")
         let padBounds = bounds(topCopper.flatMap { $0.renderVertices(arcPrecision: 32) })
-        XCTAssertEqual(padBounds.width, 1_200_000, accuracy: 20_000, "the pad's own pad_diameter drives the parameter program")
-        XCTAssertEqual(geometry.holes.count, 1)
-        XCTAssertEqual(geometry.holes.first?.diameter ?? 0, 400_000, accuracy: 1)
-        XCTAssertEqual(geometry.polygons.filter { $0.layer == HorizontalBoardLayers.topCourtyard }.count, 1)
-        XCTAssertEqual(geometry.lines.count, 1)
-        XCTAssertEqual(geometry.lines.first?.layer, HorizontalBoardLayers.topSilkscreen)
-        XCTAssertEqual(geometry.texts.map(\.text), ["$REFDES"], "no component, so the placeholder stays")
+        expectEqual(padBounds.width, 1_200_000, accuracy: 20_000, "the pad's own pad_diameter drives the parameter program")
+        #expect(geometry.holes.count == 1)
+        expectEqual(geometry.holes.first?.diameter ?? 0, 400_000, accuracy: 1)
+        #expect(geometry.polygons.filter { $0.layer == HorizontalBoardLayers.topCourtyard }.count == 1)
+        #expect(geometry.lines.count == 1)
+        #expect(geometry.lines.first?.layer == HorizontalBoardLayers.topSilkscreen)
+        #expect(geometry.texts.map(\.text) == ["$REFDES"], "no component, so the placeholder stays")
     }
 
-    func testPadstackPreviewStandsAloneAtTheOrigin() throws {
+    @Test func testPadstackPreviewStandsAloneAtTheOrigin() throws {
         let geometry = HorizontalBoard.padstackPreviewGeometry(padstackJSON: throughHolePadstack, poolURL: poolURL)
-        XCTAssertEqual(geometry.holes.count, 1)
-        XCTAssertEqual(geometry.holes.first?.position, .zero)
+        #expect(geometry.holes.count == 1)
+        #expect(geometry.holes.first?.position == .zero)
         let layers = Set(geometry.pads.compactMap(\.layer))
-        XCTAssertTrue(layers.contains(HorizontalBoardLayers.topCopper))
-        XCTAssertTrue(layers.contains(HorizontalBoardLayers.bottomCopper))
-        XCTAssertTrue(layers.contains(HorizontalBoardLayers.topMask), "the padstack preview keeps its mask opening")
+        #expect(layers.contains(HorizontalBoardLayers.topCopper))
+        #expect(layers.contains(HorizontalBoardLayers.bottomCopper))
+        #expect(layers.contains(HorizontalBoardLayers.topMask), "the padstack preview keeps its mask opening")
         let copper = geometry.pads.filter { $0.layer == HorizontalBoardLayers.topCopper }
         let copperBounds = bounds(copper.flatMap { $0.renderVertices(arcPrecision: 32) })
-        XCTAssertEqual(copperBounds.width, 600_000, accuracy: 10_000, "default parameters apply")
+        expectEqual(copperBounds.width, 600_000, accuracy: 10_000, "default parameters apply")
     }
 
-    func testDecalPreviewDrawsItsOwnGraphics() throws {
+    @Test func testDecalPreviewDrawsItsOwnGraphics() throws {
         let decal: JSONDictionary = [
             "type": "decal", "uuid": "d1", "name": "Logo",
             "junctions": ["j1": ["position": [0, 0]], "j2": ["position": [3_000_000, 0]]],
@@ -186,9 +187,9 @@ final class HorizontalPoolPreviewTests: XCTestCase {
             "texts": JSONDictionary(),
         ]
         let geometry = HorizontalBoard.packagePreviewGeometry(packageJSON: decal, packageID: "d1", poolURL: poolURL) { _ in nil }
-        XCTAssertEqual(geometry.lines.count, 1)
-        XCTAssertEqual(geometry.polygons.count, 1)
-        XCTAssertTrue(geometry.pads.isEmpty)
+        #expect(geometry.lines.count == 1)
+        #expect(geometry.polygons.count == 1)
+        #expect(geometry.pads.isEmpty)
     }
 
     // MARK: - Builder over a scanned pool
@@ -224,81 +225,81 @@ final class HorizontalPoolPreviewTests: XCTestCase {
     }
 
     private func item(_ category: HorizontalPoolItemCategory, _ uuid: String, in items: [HorizontalPoolLibraryItem]) throws -> HorizontalPoolLibraryItem {
-        try XCTUnwrap(items.first { $0.category == category && $0.uuid == uuid })
+        try #require(items.first { $0.category == category && $0.uuid == uuid })
     }
 
-    func testIndexResolvesItemsAcrossKinds() throws {
+    @Test func testIndexResolvesItemsAcrossKinds() throws {
         let (_, index) = try scannedIndex()
-        XCTAssertEqual(index.name(.unit, uuid: "U1"), "Test unit", "lookups are case-insensitive")
-        XCTAssertEqual(index.json(.padstack, uuid: "ps1")?.string("name"), "TH round")
-        XCTAssertNil(index.item(.symbol, uuid: "u1"))
+        #expect(index.name(.unit, uuid: "U1") == "Test unit", "lookups are case-insensitive")
+        #expect(index.json(.padstack, uuid: "ps1")?.string("name") == "TH round")
+        #expect(index.item(.symbol, uuid: "u1") == nil)
     }
 
-    func testItemsCarryTheirPoolRoot() throws {
+    @Test func testItemsCarryTheirPoolRoot() throws {
         let (items, _) = try scannedIndex()
-        XCTAssertEqual(Set(items.map(\.poolURL.path)), [poolURL.standardizedFileURL.path])
+        #expect(Set(items.map(\.poolURL.path)) == [poolURL.standardizedFileURL.path])
     }
 
-    func testPackagePreviewFindsPadstacksInTheBrowsedPools() throws {
+    @Test func testPackagePreviewFindsPadstacksInTheBrowsedPools() throws {
         let (items, index) = try scannedIndex()
         let package = try item(.package, "pkg1", in: items)
         guard case .board(let geometry, let hidden) = HorizontalPoolPreviewBuilder.preview(for: package, index: index) else {
-            return XCTFail("a package previews as board geometry")
+            Issue.record("a package previews as board geometry"); return
         }
-        XCTAssertFalse(geometry.pads.isEmpty)
-        XCTAssertEqual(geometry.holes.count, 1)
-        XCTAssertTrue(hidden.contains(HorizontalBoardLayers.topMask), "footprints hide mask and paste")
+        #expect(!geometry.pads.isEmpty)
+        #expect(geometry.holes.count == 1)
+        #expect(hidden.contains(HorizontalBoardLayers.topMask), "footprints hide mask and paste")
     }
 
-    func testUnitAndEntityPreviewAsTables() throws {
+    @Test func testUnitAndEntityPreviewAsTables() throws {
         let (items, index) = try scannedIndex()
 
         guard case .table(let unitTable) = HorizontalPoolPreviewBuilder.preview(for: try item(.unit, "u1", in: items), index: index) else {
-            return XCTFail("a unit previews as a table")
+            Issue.record("a unit previews as a table"); return
         }
-        XCTAssertEqual(unitTable.sections.first?.rows, [["IN", "Power input", "VIN", "2"]])
+        #expect(unitTable.sections.first?.rows == [["IN", "Power input", "VIN", "2"]])
 
         guard case .table(let entityTable) = HorizontalPoolPreviewBuilder.preview(for: try item(.entity, "e1", in: items), index: index) else {
-            return XCTFail("an entity previews as a table")
+            Issue.record("an entity previews as a table"); return
         }
-        XCTAssertEqual(entityTable.sections.first?.rows, [["Main", "", "Test unit", ""]])
-        XCTAssertEqual(entityTable.fields.first { $0.label == "Prefix" }?.value, "U")
+        #expect(entityTable.sections.first?.rows == [["Main", "", "Test unit", ""]])
+        #expect(entityTable.fields.first { $0.label == "Prefix" }?.value == "U")
     }
 
-    func testPartPreviewInheritsFromItsBaseAndShowsItsPackage() throws {
+    @Test func testPartPreviewInheritsFromItsBaseAndShowsItsPackage() throws {
         let (items, index) = try scannedIndex()
         guard case .part(let part) = HorizontalPoolPreviewBuilder.preview(for: try item(.part, "derived1", in: items), index: index) else {
-            return XCTFail("a part previews as attributes plus package")
+            Issue.record("a part previews as attributes plus package"); return
         }
         let table = part.table
         func value(_ label: String) -> String? { table.fields.first { $0.label == label }?.value }
         func links(_ label: String) -> [HorizontalPoolItemLink] { table.fields.first { $0.label == label }?.links ?? [] }
-        XCTAssertEqual(value("MPN"), "BASE-1", "an inherited attribute reads through the base part")
-        XCTAssertEqual(value("Manufacturer"), "ACME")
-        XCTAssertEqual(value("Value"), "10k", "an own attribute wins")
-        XCTAssertEqual(value("Package"), "Test package", "the package reference comes from the base")
-        XCTAssertEqual(value("Entity"), "Test entity")
-        XCTAssertEqual(value("Base part"), "BASE-1")
-        XCTAssertEqual(value("Tags"), "derived, base")
-        XCTAssertNotNil(part.package, "the part's package draws beside its attributes")
-        XCTAssertFalse(part.package?.pads.isEmpty ?? true)
+        #expect(value("MPN") == "BASE-1", "an inherited attribute reads through the base part")
+        #expect(value("Manufacturer") == "ACME")
+        #expect(value("Value") == "10k", "an own attribute wins")
+        #expect(value("Package") == "Test package", "the package reference comes from the base")
+        #expect(value("Entity") == "Test entity")
+        #expect(value("Base part") == "BASE-1")
+        #expect(value("Tags") == "derived, base")
+        #expect(part.package != nil, "the part's package draws beside its attributes")
+        #expect(!(part.package?.pads.isEmpty ?? true))
 
         // The data, then what the part leads to, each a link to the item.
-        XCTAssertEqual(table.fields.map(\.label), [
+        #expect(table.fields.map(\.label) == [
             "MPN", "Value", "Manufacturer", "Description", "Tags", "Base part", "Entity", "Unit", "Package", "Padstack",
         ])
-        XCTAssertTrue(links("MPN").isEmpty, "the part's own data isn't a link")
-        XCTAssertEqual(links("Base part").map { "\($0.category.rawValue)|\($0.uuid)" }, ["part|base1"])
-        XCTAssertEqual(links("Entity").map { "\($0.category.rawValue)|\($0.uuid)" }, ["entity|e1"], "inherited through the base")
-        XCTAssertEqual(links("Unit").map(\.name), ["Test unit"])
-        XCTAssertEqual(links("Unit").first?.note, "", "one gate needs no gate names")
-        XCTAssertEqual(links("Package").map(\.uuid), ["pkg1"])
-        XCTAssertEqual(links("Padstack").map(\.name), ["TH round"], "the package's padstacks, found though its pad says PS1")
-        XCTAssertTrue(table.fields.flatMap(\.links).allSatisfy(\.isResolved))
+        #expect(links("MPN").isEmpty, "the part's own data isn't a link")
+        #expect(links("Base part").map { "\($0.category.rawValue)|\($0.uuid)" } == ["part|base1"])
+        #expect(links("Entity").map { "\($0.category.rawValue)|\($0.uuid)" } == ["entity|e1"], "inherited through the base")
+        #expect(links("Unit").map(\.name) == ["Test unit"])
+        #expect(links("Unit").first?.note == "", "one gate needs no gate names")
+        #expect(links("Package").map(\.uuid) == ["pkg1"])
+        #expect(links("Padstack").map(\.name) == ["TH round"], "the package's padstacks, found though its pad says PS1")
+        #expect(table.fields.flatMap(\.links).allSatisfy { $0.isResolved })
 
         // Its one gate, whose unit no browsed pool has a symbol for.
-        XCTAssertEqual(part.gates.map(\.title), ["Test unit"], "a gate without a suffix is its unit's name")
-        XCTAssertEqual(part.gates.first?.symbols.count, 0)
+        #expect(part.gates.map(\.title) == ["Test unit"], "a gate without a suffix is its unit's name")
+        #expect(part.gates.first?.symbols.count == 0)
     }
 
     /// A quad op-amp: four gates on one unit, a power gate on another, the
@@ -334,45 +335,45 @@ final class HorizontalPoolPreviewTests: XCTestCase {
         )
     }
 
-    func testPartPreviewDrawsEachGatesSymbolsAndLinksEveryUnitAndSymbol() throws {
+    @Test func testPartPreviewDrawsEachGatesSymbolsAndLinksEveryUnitAndSymbol() throws {
         try writeQuadOpampFixture()
         let (items, index) = try scannedIndex()
-        XCTAssertEqual(index.symbols(forUnit: "U-OP").map(\.name), ["Opamp", "Opamp, small"], "a unit's symbols, by name")
-        XCTAssertEqual(index.symbols(forUnit: "u1").count, 0)
+        #expect(index.symbols(forUnit: "U-OP").map(\.name) == ["Opamp", "Opamp, small"], "a unit's symbols, by name")
+        #expect(index.symbols(forUnit: "u1").count == 0)
 
         guard case .part(let part) = HorizontalPoolPreviewBuilder.preview(for: try item(.part, "quad1", in: items), index: index) else {
-            return XCTFail("a part previews as a part")
+            Issue.record("a part previews as a part"); return
         }
-        XCTAssertEqual(part.gates.map(\.title), ["A: Opamp", "B: Opamp", "C: Opamp", "P: Power"], "Horizon's gate menu, by suffix")
-        XCTAssertEqual(part.gates.first?.symbols.map(\.name), ["Opamp", "Opamp, small"])
-        XCTAssertEqual(part.gates.last?.symbols.map(\.name), ["Power pins"])
-        XCTAssertTrue(part.gates.flatMap(\.symbols).allSatisfy { !($0.artwork?.lines.isEmpty ?? true) }, "every symbol is drawn")
+        #expect(part.gates.map(\.title) == ["A: Opamp", "B: Opamp", "C: Opamp", "P: Power"], "Horizon's gate menu, by suffix")
+        #expect(part.gates.first?.symbols.map(\.name) == ["Opamp", "Opamp, small"])
+        #expect(part.gates.last?.symbols.map(\.name) == ["Power pins"])
+        #expect(part.gates.flatMap(\.symbols).allSatisfy { !($0.artwork?.lines.isEmpty ?? true) }, "every symbol is drawn")
 
         func links(_ label: String) -> [HorizontalPoolItemLink] { part.table.fields.first { $0.label == label }?.links ?? [] }
-        XCTAssertEqual(links("Units").map(\.name), ["Opamp", "Power"], "each unit once, in gate order")
-        XCTAssertEqual(links("Units").map(\.note), ["gates A, B, C", "gate P"], "with the gates it is used for")
-        XCTAssertEqual(links("Symbols").map(\.name), ["Opamp", "Opamp, small", "Power pins"])
-        XCTAssertEqual(links("Symbols").map(\.note), ["for Opamp", "for Opamp", "for Power"], "with several units, each symbol names its own")
-        XCTAssertEqual(links("Symbols").map(\.uuid), ["s-op1", "s-op2", "s-pwr"])
+        #expect(links("Units").map(\.name) == ["Opamp", "Power"], "each unit once, in gate order")
+        #expect(links("Units").map(\.note) == ["gates A, B, C", "gate P"], "with the gates it is used for")
+        #expect(links("Symbols").map(\.name) == ["Opamp", "Opamp, small", "Power pins"])
+        #expect(links("Symbols").map(\.note) == ["for Opamp", "for Opamp", "for Power"], "with several units, each symbol names its own")
+        #expect(links("Symbols").map(\.uuid) == ["s-op1", "s-op2", "s-pwr"])
 
         // The context menu's "Show …" entries come from the same links.
         let entity = try item(.entity, "e-quad", in: items)
         let entityLinks = HorizontalPoolPreviewBuilder.links(for: entity, json: try JSONHelper.loadDictionary(from: entity.url), index: index)
         // What an item names comes first, then what names it (Where Used).
-        XCTAssertEqual(entityLinks.map(\.role), [.unit, .unit, .symbol, .symbol, .symbol, .part])
+        #expect(entityLinks.map(\.role) == [.unit, .unit, .symbol, .symbol, .symbol, .part])
         let symbol = try item(.symbol, "s-op1", in: items)
-        XCTAssertEqual(
-            HorizontalPoolPreviewBuilder.links(for: symbol, json: try JSONHelper.loadDictionary(from: symbol.url), index: index).map(\.uuid),
-            ["u-op", "e-quad"], "a symbol leads to its unit, however its file spells the uuid, and to the entities that can draw it"
+        #expect(
+            HorizontalPoolPreviewBuilder.links(for: symbol, json: try JSONHelper.loadDictionary(from: symbol.url), index: index).map(\.uuid)
+            == ["u-op", "e-quad"], "a symbol leads to its unit, however its file spells the uuid, and to the entities that can draw it"
         )
         let package = try item(.package, "pkg1", in: items)
-        XCTAssertEqual(
-            HorizontalPoolPreviewBuilder.links(for: package, json: try JSONHelper.loadDictionary(from: package.url), index: index).map(\.name),
-            ["TH round", "BASE-1", "QUAD-1"], "its padstacks, then its parts"
+        #expect(
+            HorizontalPoolPreviewBuilder.links(for: package, json: try JSONHelper.loadDictionary(from: package.url), index: index).map(\.name)
+            == ["TH round", "BASE-1", "QUAD-1"], "its padstacks, then its parts"
         )
     }
 
-    func testPartLinksToWhatNoBrowsedPoolHasAsPlainNames() throws {
+    @Test func testPartLinksToWhatNoBrowsedPoolHasAsPlainNames() throws {
         try write(
             ["type": "part", "uuid": "orphan1", "MPN": [false, "ORPHAN"], "manufacturer": [false, ""],
              "value": [false, ""], "description": [false, ""], "datasheet": [false, ""],
@@ -381,36 +382,36 @@ final class HorizontalPoolPreviewTests: XCTestCase {
         )
         let (items, index) = try scannedIndex()
         guard case .part(let part) = HorizontalPoolPreviewBuilder.preview(for: try item(.part, "orphan1", in: items), index: index) else {
-            return XCTFail("a part previews as a part")
+            Issue.record("a part previews as a part"); return
         }
-        let package = try XCTUnwrap(part.table.fields.first { $0.label == "Package" }?.links.first)
-        XCTAssertFalse(package.isResolved, "no browsed pool has the package, so there is nowhere to go")
-        XCTAssertEqual(package.name, "01234567", "it is named by the start of its uuid")
-        XCTAssertNil(part.package)
-        XCTAssertNil(part.table.fields.first { $0.label == "Padstack" }, "no package, no padstacks")
-        XCTAssertTrue(part.table.fields.first { $0.label == "Entity" }?.links.first?.isResolved ?? false)
+        let package = try #require(part.table.fields.first { $0.label == "Package" }?.links.first)
+        #expect(!package.isResolved, "no browsed pool has the package, so there is nowhere to go")
+        #expect(package.name == "01234567", "it is named by the start of its uuid")
+        #expect(part.package == nil)
+        #expect(part.table.fields.first { $0.label == "Padstack" } == nil, "no package, no padstacks")
+        #expect(part.table.fields.first { $0.label == "Entity" }?.links.first?.isResolved ?? false)
     }
 
     // MARK: - Real horizon-pool checkout
 
-    func testStockPoolItemsPreviewWithoutBeingEmpty() throws {
+    @Test(.requiresStockPool) func testStockPoolItemsPreviewWithoutBeingEmpty() throws {
         let stockPool = URL(fileURLWithPath: NSHomeDirectory() + "/Repositories/horizon-pool")
         guard FileManager.default.fileExists(atPath: stockPool.appendingPathComponent("pool.json").path) else {
-            throw XCTSkip("horizon-pool checkout not available")
+            try Test.cancel("horizon-pool checkout not available")
         }
         let items = HorizontalPoolLibrary.items(inPool: stockPool, poolName: "Horizon pool")
         let index = HorizontalPoolLibraryIndex(items: items)
 
-        let symbol = try XCTUnwrap(items.first { $0.category == .symbol && $0.name.localizedCaseInsensitiveContains("resistor") })
+        let symbol = try #require(items.first { $0.category == .symbol && $0.name.localizedCaseInsensitiveContains("resistor") })
         guard case .symbol(let artwork) = HorizontalPoolPreviewBuilder.preview(for: symbol, index: index) else {
-            return XCTFail("symbol")
+            Issue.record("symbol"); return
         }
-        XCTAssertFalse(artwork.lines.isEmpty)
-        XCTAssertFalse(artwork.pins.isEmpty)
+        #expect(!artwork.lines.isEmpty)
+        #expect(!artwork.pins.isEmpty)
 
-        let package = try XCTUnwrap(items.first { $0.category == .package && $0.name.hasPrefix("0603") })
+        let package = try #require(items.first { $0.category == .package && $0.name.hasPrefix("0603") })
         guard case .board(let geometry, _) = HorizontalPoolPreviewBuilder.preview(for: package, index: index) else {
-            return XCTFail("package")
+            Issue.record("package"); return
         }
         // A pad renders as several polygons (shape pieces, label fragments);
         // count the pads they belong to — ids are "preview/pad/<pad>/…".
@@ -419,13 +420,13 @@ final class HorizontalPoolPreviewTests: XCTestCase {
                 .filter { $0.layer == HorizontalBoardLayers.topCopper }
                 .compactMap { $0.id.split(separator: "/").dropFirst(2).first }
         )
-        XCTAssertEqual(topCopperPads.count, 2, "\(package.name)")
+        #expect(topCopperPads.count == 2, "\(package.name)")
 
-        let via = try XCTUnwrap(items.first { $0.category == .padstack && $0.name == "Circular via" })
+        let via = try #require(items.first { $0.category == .padstack && $0.name == "Circular via" })
         guard case .board(let viaGeometry, _) = HorizontalPoolPreviewBuilder.preview(for: via, index: index) else {
-            return XCTFail("padstack")
+            Issue.record("padstack"); return
         }
-        XCTAssertFalse(viaGeometry.pads.isEmpty)
-        XCTAssertEqual(viaGeometry.holes.count, 1)
+        #expect(!viaGeometry.pads.isEmpty)
+        #expect(viaGeometry.holes.count == 1)
     }
 }

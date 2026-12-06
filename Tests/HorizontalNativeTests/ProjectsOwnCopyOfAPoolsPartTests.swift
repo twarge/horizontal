@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
@@ -17,24 +18,24 @@ import HorizontalProjectIO
 /// its own padstack and a 3D model, and the part. The project caches the
 /// entity's side from Stock, and keeps the part, the package and the model
 /// as its own files under the paths Stock files them.
-final class ProjectsOwnCopyOfAPoolsPartTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) final class ProjectsOwnCopyOfAPoolsPartTests {
     private var root: URL!
     private var stock: URL { root.appendingPathComponent("stock", isDirectory: true) }
     private var projectPool: URL { root.appendingPathComponent("project/pool", isDirectory: true) }
     private let ownFiles = ["parts/mcu.json", "packages/lqfp/package.json", "packages/lqfp/padstacks/pad.json", "3d_models/own/lqfp.step"]
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("ProjectsOwnCopyOfAPoolsPartTests-\(UUID().uuidString)", isDirectory: true)
-        HorizontalPoolRegistryStore.defaults = try XCTUnwrap(UserDefaults(suiteName: "ProjectsOwnCopyOfAPoolsPartTests-\(UUID().uuidString)"))
+        HorizontalPoolRegistryStore.defaults = try #require(UserDefaults(suiteName: "ProjectsOwnCopyOfAPoolsPartTests-\(UUID().uuidString)"))
         HorizontalPoolLibrary.invalidateCache()
         try writeStock()
         try write(["type": "pool", "uuid": "proj-pool", "name": "Project", "pools_included": ["stock-pool"]], to: "project/pool/pool.json")
-        XCTAssertTrue(HorizontalPoolRegistryStore.addPool(at: stock))
+        #expect(HorizontalPoolRegistryStore.addPool(at: stock))
         try keepThePartAsTheProjectsOwn()
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         HorizontalPoolRegistryStore.defaults = .standard
         HorizontalPoolLibrary.invalidateCache()
         try? FileManager.default.removeItem(at: root)
@@ -91,7 +92,7 @@ final class ProjectsOwnCopyOfAPoolsPartTests: XCTestCase {
     /// part, its package and the model are the project's own files, the same
     /// as Stock's and under the same paths.
     private func keepThePartAsTheProjectsOwn() throws {
-        let part = try XCTUnwrap(HorizontalPoolLibrary.items(inPool: stock, poolName: "Stock").first { $0.category == .part })
+        let part = try #require(HorizontalPoolLibrary.items(inPool: stock, poolName: "Stock").first { $0.category == .part })
         _ = try HorizontalPoolCacheImporter.cachePart(part, into: projectPool)
         let fileManager = FileManager.default
         let cached = ["parts/cache/part-mcu.json", "packages/cache/pkg-lqfp", "3d_models/cache/stock-pool"]
@@ -124,7 +125,7 @@ final class ProjectsOwnCopyOfAPoolsPartTests: XCTestCase {
     private func row(_ id: String = "part-mcu", files: [String: Data]? = nil) throws -> HorizontalPartLibraryReview {
         let review = try HorizontalPoolCacheUpdater.review(poolURL: projectPool, files: try files ?? self.files(in: projectPool),
                                                            sourcePools: [stock], references: ["part-mcu": ["U1"]])
-        return try XCTUnwrap(review.parts.first { $0.id == id })
+        return try #require(review.parts.first { $0.id == id })
     }
 
     private func edit(_ url: URL, _ change: (inout JSONDictionary) -> Void) throws {
@@ -138,26 +139,26 @@ final class ProjectsOwnCopyOfAPoolsPartTests: XCTestCase {
 
     /// The pool that has the part is named, and the part is not one no
     /// attached pool has. A part only the project has is Project-only still.
-    func testAPartAnAttachedPoolHasTooIsTheProjectsOwnCopyOfIt() throws {
+    @Test func testAPartAnAttachedPoolHasTooIsTheProjectsOwnCopyOfIt() throws {
         let mcu = try row()
-        XCTAssertEqual(mcu.status, .projectCopy)
-        XCTAssertEqual(mcu.statusTitle, "Project’s own copy")
-        XCTAssertEqual(mcu.sourcePool, "Stock")
-        XCTAssertFalse(mcu.isInNoAttachedPool, "Stock is attached and has it")
-        XCTAssertFalse(mcu.canUpdate, "nothing updates the project's own file")
-        XCTAssertTrue(mcu.message.hasPrefix("Stock has this part too, but the project keeps its own copy"), mcu.message)
-        XCTAssertEqual(mcu.poolsHoldingOwnCopy.map(\.name), ["Stock"])
-        XCTAssertEqual(mcu.poolsHoldingOwnCopy.map(\.url.path), [HorizontalPoolLibrary.canonicalURL(stock).path])
+        #expect(mcu.status == .projectCopy)
+        #expect(mcu.statusTitle == "Project’s own copy")
+        #expect(mcu.sourcePool == "Stock")
+        #expect(!mcu.isInNoAttachedPool, "Stock is attached and has it")
+        #expect(!mcu.canUpdate, "nothing updates the project's own file")
+        #expect(mcu.message.hasPrefix("Stock has this part too, but the project keeps its own copy"), Comment(rawValue: mcu.message))
+        #expect(mcu.poolsHoldingOwnCopy.map(\.name) == ["Stock"])
+        #expect(mcu.poolsHoldingOwnCopy.map(\.url.path) == [HorizontalPoolLibrary.canonicalURL(stock).path])
 
         var alone = try JSONHelper.loadDictionary(from: projectPool.appendingPathComponent("parts/mcu.json"))
         alone["uuid"] = "part-only-here"
         alone["MPN"] = [false, "ONLY-HERE"]
         try write(alone, to: "project/pool/parts/only-here.json")
         let only = try row("part-only-here")
-        XCTAssertEqual(only.status, .projectOnly)
-        XCTAssertNil(only.sourcePool)
-        XCTAssertTrue(only.isInNoAttachedPool)
-        XCTAssertEqual(only.poolsHoldingOwnCopy, [])
+        #expect(only.status == .projectOnly)
+        #expect(only.sourcePool == nil)
+        #expect(only.isInNoAttachedPool)
+        #expect(only.poolsHoldingOwnCopy == [])
     }
 
     // MARK: - Taking the pool's copy
@@ -166,127 +167,127 @@ final class ProjectsOwnCopyOfAPoolsPartTests: XCTestCase {
     /// copy writes nothing to Stock. The project's own part and package give
     /// way to cached copies with Stock as their origin, and a later change in
     /// Stock is an update.
-    func testUsingThePoolsCopyWritesNothingToThePoolWhichThenKeepsThePartUpToDate() throws {
+    @Test func testUsingThePoolsCopyWritesNothingToThePoolWhichThenKeepsThePartUpToDate() throws {
         let stockBefore = try files(in: stock)
         let copy = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: try files(in: projectPool),
                                                      projectPoolURL: projectPool, into: stock)
-        XCTAssertTrue(copy.copiesNothing)
-        XCTAssertEqual(copy.poolFiles.map(\.path), [])
-        XCTAssertEqual(copy.copied, [])
-        XCTAssertEqual(copy.recached, ["parts/mcu.json", "packages/lqfp/package.json", "packages/lqfp/padstacks/pad.json"])
-        XCTAssertEqual(copy.existing.map(\.kind), ["Part", "Entity", "Unit", "Symbol", "Package", "Padstack"])
-        XCTAssertEqual(copy.title, "Use Stock’s copy of MCU-1?")
-        XCTAssertEqual(copy.confirmLabel, "Use Pool’s Copy")
-        XCTAssertEqual(copy.actionName, "Use Stock’s Copy")
-        XCTAssertTrue(copy.summary.hasPrefix("Stock has the part already, and what it needs:\n• Part: MCU-1\n• Entity: MCU\n"), copy.summary)
-        XCTAssertTrue(copy.summary.contains("Nothing is written to Stock."), copy.summary)
-        XCTAssertFalse(copy.summary.contains("Copies into"), copy.summary)
+        #expect(copy.copiesNothing)
+        #expect(copy.poolFiles.map(\.path) == [])
+        #expect(copy.copied == [])
+        #expect(copy.recached == ["parts/mcu.json", "packages/lqfp/package.json", "packages/lqfp/padstacks/pad.json"])
+        #expect(copy.existing.map(\.kind) == ["Part", "Entity", "Unit", "Symbol", "Package", "Padstack"])
+        #expect(copy.title == "Use Stock’s copy of MCU-1?")
+        #expect(copy.confirmLabel == "Use Pool’s Copy")
+        #expect(copy.actionName == "Use Stock’s Copy")
+        #expect(copy.summary.hasPrefix("Stock has the part already, and what it needs:\n• Part: MCU-1\n• Entity: MCU\n"), Comment(rawValue: copy.summary))
+        #expect(copy.summary.contains("Nothing is written to Stock."), Comment(rawValue: copy.summary))
+        #expect(!copy.summary.contains("Copies into"), Comment(rawValue: copy.summary))
 
         try HorizontalPoolPartCopier.writePoolFiles(copy)
-        XCTAssertEqual(try files(in: stock), stockBefore, "the pool is as it was")
+        #expect(try files(in: stock) == stockBefore, "the pool is as it was")
 
         var archive = try HorizontalProjectArchive.snapshot(from: root.appendingPathComponent("project"))
         try HorizontalPoolPartCopier.track(copy, in: &archive, poolDirectory: "pool", projectPoolURL: projectPool)
-        XCTAssertNil(archive.regularFileData(relativePath: "pool/parts/mcu.json"), "the project's own part is gone")
-        XCTAssertNil(archive.regularFileData(relativePath: "pool/packages/lqfp/package.json"))
-        XCTAssertNil(archive.regularFileData(relativePath: "pool/packages/lqfp/padstacks/pad.json"))
-        XCTAssertNotNil(archive.regularFileData(relativePath: "pool/parts/cache/part-mcu.json"), "cached from the pool in its place")
-        XCTAssertNotNil(archive.regularFileData(relativePath: "pool/packages/cache/pkg-lqfp/package.json"))
-        XCTAssertNotNil(archive.regularFileData(relativePath: "pool/3d_models/cache/stock-pool/3d_models/own/lqfp.step"))
+        #expect(archive.regularFileData(relativePath: "pool/parts/mcu.json") == nil, "the project's own part is gone")
+        #expect(archive.regularFileData(relativePath: "pool/packages/lqfp/package.json") == nil)
+        #expect(archive.regularFileData(relativePath: "pool/packages/lqfp/padstacks/pad.json") == nil)
+        #expect(archive.regularFileData(relativePath: "pool/parts/cache/part-mcu.json") != nil, "cached from the pool in its place")
+        #expect(archive.regularFileData(relativePath: "pool/packages/cache/pkg-lqfp/package.json") != nil)
+        #expect(archive.regularFileData(relativePath: "pool/3d_models/cache/stock-pool/3d_models/own/lqfp.step") != nil)
         // The project's own model file is no package's now. It stays, for
         // Clean Up Project Pool to offer.
-        XCTAssertNotNil(archive.regularFileData(relativePath: "pool/3d_models/own/lqfp.step"))
+        #expect(archive.regularFileData(relativePath: "pool/3d_models/own/lqfp.step") != nil)
 
         let taken = HorizontalPoolCacheUpdater.files(in: archive, poolDirectory: "pool")
         let manifest = try HorizontalPoolCacheProvenance.load(taken[HorizontalPoolCacheProvenance.path])
-        XCTAssertEqual(manifest.files["parts/cache/part-mcu.json"]?.poolUUID, "stock-pool")
-        XCTAssertEqual(manifest.files["parts/cache/part-mcu.json"]?.sourcePath, "parts/mcu.json")
+        #expect(manifest.files["parts/cache/part-mcu.json"]?.poolUUID == "stock-pool")
+        #expect(manifest.files["parts/cache/part-mcu.json"]?.sourcePath == "parts/mcu.json")
         let current = try row(files: taken)
-        XCTAssertEqual(current.status, .current, current.message)
-        XCTAssertEqual(current.sourcePool, "Stock")
-        XCTAssertEqual(current.poolsHoldingOwnCopy, [])
+        #expect(current.status == .current, Comment(rawValue: current.message))
+        #expect(current.sourcePool == "Stock")
+        #expect(current.poolsHoldingOwnCopy == [])
 
         try edit(stock.appendingPathComponent("parts/mcu.json")) { $0["description"] = [false, "A better microcontroller"] }
-        XCTAssertEqual(try row(files: taken).status, .updateAvailable, "Stock's change reaches the project as an update")
+        #expect(try row(files: taken).status == .updateAvailable, "Stock's change reaches the project as an update")
 
         // Cached from the pool, it is the pool's to update: a copy offered
         // again finds nothing to write, and doesn't put the project's older
         // part over Stock's newer one.
         let review = try HorizontalPoolCacheUpdater.review(poolURL: projectPool, files: taken, sourcePools: [stock],
                                                            references: ["part-mcu": ["U1"]])
-        XCTAssertEqual(Array(review.newerInPool.keys), ["parts/cache/part-mcu.json"])
+        #expect(Array(review.newerInPool.keys) == ["parts/cache/part-mcu.json"])
         let again = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: taken, projectPoolURL: projectPool, into: stock,
                                                       newerInPool: review.newerInPool)
-        XCTAssertTrue(again.isUpToDate)
-        XCTAssertFalse(again.changesProject)
-        XCTAssertEqual(again.title, "Stock has MCU-1 already")
-        XCTAssertEqual(again.rows.map(\.state), Array(repeating: .unchanged, count: 6))
-        XCTAssertEqual(again.existing.first, HorizontalPoolCopyItem(kind: "Part", name: "MCU-1", note: "newer than the project’s; not replaced"))
+        #expect(again.isUpToDate)
+        #expect(!again.changesProject)
+        #expect(again.title == "Stock has MCU-1 already")
+        #expect(again.rows.map(\.state) == Array(repeating: .unchanged, count: 6))
+        #expect(again.existing.first == HorizontalPoolCopyItem(kind: "Part", name: "MCU-1", note: "newer than the project’s; not replaced"))
     }
 
     /// Edited in the project since, the part is not the pool's any more:
     /// the review says they differ, and nothing replaces either unasked.
-    func testACopyThatDiffersFromThePoolsStaysTheProjectsOwn() throws {
+    @Test func testACopyThatDiffersFromThePoolsStaysTheProjectsOwn() throws {
         try edit(projectPool.appendingPathComponent("parts/mcu.json")) { $0["value"] = [false, "edited here"] }
         let mcu = try row()
-        XCTAssertEqual(mcu.status, .projectCopy)
-        XCTAssertEqual(mcu.sourcePool, "Stock")
-        XCTAssertEqual(mcu.message, "Stock has this part too, with other contents than the project’s own copy.")
+        #expect(mcu.status == .projectCopy)
+        #expect(mcu.sourcePool == "Stock")
+        #expect(mcu.message == "Stock has this part too, with other contents than the project’s own copy.")
 
         // A copy to the pool is the way to make them agree: its dialog
         // lists the part as replaced there, and the rest as there already.
         let copy = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: try files(in: projectPool),
                                                      projectPoolURL: projectPool, into: stock)
-        XCTAssertEqual(copy.title, "Copy MCU-1 to Stock?")
-        XCTAssertEqual(copy.poolFiles.map(\.path), [])
-        XCTAssertEqual(copy.updated, [HorizontalPoolCopyItem(kind: "Part", name: "MCU-1")])
-        XCTAssertEqual(copy.rows.map { "\(HorizontalPoolCopySheet.title($0.state)) \($0.item.kind)" },
-                       ["Update Part", "In pool Entity", "In pool Unit", "In pool Symbol", "In pool Package", "In pool Padstack"])
-        XCTAssertTrue(copy.summary.hasPrefix("Replaces in Stock:\n• Part: MCU-1"), copy.summary)
-        XCTAssertTrue(copy.changesProject)
+        #expect(copy.title == "Copy MCU-1 to Stock?")
+        #expect(copy.poolFiles.map(\.path) == [])
+        #expect(copy.updated == [HorizontalPoolCopyItem(kind: "Part", name: "MCU-1")])
+        #expect(copy.rows.map { "\(HorizontalPoolCopySheet.title($0.state)) \($0.item.kind)" }
+                == ["Update Part", "In pool Entity", "In pool Unit", "In pool Symbol", "In pool Package", "In pool Padstack"])
+        #expect(copy.summary.hasPrefix("Replaces in Stock:\n• Part: MCU-1"), Comment(rawValue: copy.summary))
+        #expect(copy.changesProject)
 
         // Stock changing meanwhile stops the copy with nothing written.
         let stockPart = stock.appendingPathComponent("parts/mcu.json")
         let before = try Data(contentsOf: stockPart)
         try edit(stockPart) { $0["datasheet"] = [false, "https://example.com"] }
-        XCTAssertThrowsError(try HorizontalPoolPartCopier.writePoolFiles(copy))
+        #expect(throws: (any Error).self) { try HorizontalPoolPartCopier.writePoolFiles(copy) }
         try before.write(to: stockPart)
         HorizontalPoolLibrary.invalidateCache()
 
         try HorizontalPoolPartCopier.writePoolFiles(copy)
-        XCTAssertEqual((try JSONHelper.loadDictionary(from: stockPart)["value"] as? [Any])?.last as? String, "edited here")
+        #expect(((try JSONHelper.loadDictionary(from: stockPart)["value"] as? [Any])?.last as? String) == "edited here")
         var archive = try HorizontalProjectArchive.snapshot(from: root.appendingPathComponent("project"))
         try HorizontalPoolPartCopier.track(copy, in: &archive, poolDirectory: "pool", projectPoolURL: projectPool)
         let current = try row(files: HorizontalPoolCacheUpdater.files(in: archive, poolDirectory: "pool"))
-        XCTAssertEqual(current.status, .current, current.message)
-        XCTAssertEqual(current.sourcePool, "Stock")
+        #expect(current.status == .current, Comment(rawValue: current.message))
+        #expect(current.sourcePool == "Stock")
     }
 
     /// A package edited here goes over the pool's with its own padstack.
-    func testAPackageThatDiffersIsReplacedWithItsPadstacks() throws {
+    @Test func testAPackageThatDiffersIsReplacedWithItsPadstacks() throws {
         try edit(projectPool.appendingPathComponent("packages/lqfp/padstacks/pad.json")) { $0["name"] = "Pad 2, wider" }
         let copy = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: try files(in: projectPool),
                                                      projectPoolURL: projectPool, into: stock)
-        XCTAssertEqual(copy.updated, [HorizontalPoolCopyItem(kind: "Package", name: "LQFP", note: "with 1 padstack")])
-        XCTAssertEqual(copy.poolFiles.map(\.path), [])
+        #expect(copy.updated == [HorizontalPoolCopyItem(kind: "Package", name: "LQFP", note: "with 1 padstack")])
+        #expect(copy.poolFiles.map(\.path) == [])
         try HorizontalPoolPartCopier.writePoolFiles(copy)
-        XCTAssertEqual(try JSONHelper.loadDictionary(from: stock.appendingPathComponent("packages/lqfp/padstacks/pad.json")).string("name"), "Pad 2, wider")
+        #expect(try JSONHelper.loadDictionary(from: stock.appendingPathComponent("packages/lqfp/padstacks/pad.json")).string("name") == "Pad 2, wider")
     }
 
     /// A package the pool lacks goes into it as before, with the part
     /// already there listed as not copied.
-    func testWhatThePoolLacksIsStillCopiedWhenItHasThePart() throws {
+    @Test func testWhatThePoolLacksIsStillCopiedWhenItHasThePart() throws {
         try FileManager.default.removeItem(at: stock.appendingPathComponent("packages/lqfp"))
         // Stock's part names a package Stock no longer has.
         HorizontalPoolLibrary.invalidateCache()
         let copy = try HorizontalPoolPartCopier.plan(partID: "part-mcu", projectFiles: try files(in: projectPool),
                                                      projectPoolURL: projectPool, into: stock)
-        XCTAssertFalse(copy.copiesNothing)
-        XCTAssertEqual(Set(copy.poolFiles.map(\.path)), ["packages/lqfp/package.json", "packages/lqfp/padstacks/pad.json"])
-        XCTAssertEqual(copy.title, "Copy MCU-1 to Stock?")
-        XCTAssertEqual(copy.confirmLabel, "Copy")
-        XCTAssertTrue(copy.summary.hasPrefix("Copies into Stock:\n• Package: LQFP"), copy.summary)
-        XCTAssertTrue(copy.summary.contains("Already in Stock, not copied:\n• Part: MCU-1"), copy.summary)
-        XCTAssertTrue(copy.recached.contains("parts/mcu.json"))
+        #expect(!copy.copiesNothing)
+        #expect(Set(copy.poolFiles.map(\.path)) == ["packages/lqfp/package.json", "packages/lqfp/padstacks/pad.json"])
+        #expect(copy.title == "Copy MCU-1 to Stock?")
+        #expect(copy.confirmLabel == "Copy")
+        #expect(copy.summary.hasPrefix("Copies into Stock:\n• Package: LQFP"), Comment(rawValue: copy.summary))
+        #expect(copy.summary.contains("Already in Stock, not copied:\n• Part: MCU-1"), Comment(rawValue: copy.summary))
+        #expect(copy.recached.contains("parts/mcu.json"))
     }
 }

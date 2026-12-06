@@ -1,13 +1,13 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// MCP field findings 47: where `pool_write` puts what it writes (item 151
 /// in board a's notes). Board A's DAC80504, written in October 21's Rotating Field
 /// session, went into the project pool's cache, where it read as a copy whose
 /// source pool was missing. A part the MCP makes is the project's own.
-final class HorizontalMCPPoolWriteLocationTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalMCPPoolWriteLocationTests {
     private struct Part {
         var items: [JSONDictionary]
         var part: String
@@ -55,10 +55,10 @@ final class HorizontalMCPPoolWriteLocationTests: XCTestCase {
     /// A resistor in Stock, a pool the project draws from.
     private var resistor: Part!
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("field47-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        HorizontalPoolRegistryStore.defaults = try XCTUnwrap(UserDefaults(suiteName: "HorizontalMCPPoolWriteLocationTests-\(UUID().uuidString)"))
+        HorizontalPoolRegistryStore.defaults = try #require(UserDefaults(suiteName: "HorizontalMCPPoolWriteLocationTests-\(UUID().uuidString)"))
         HorizontalPoolLibrary.invalidateCache()
         HorizontalPoolPadstacks.invalidateCaches()
 
@@ -69,7 +69,7 @@ final class HorizontalMCPPoolWriteLocationTests: XCTestCase {
                                                  "padstacks/smd.json", "packages/r0603/package.json", "parts/res-10k.json"]) {
             try write(json, to: stock.appendingPathComponent(path))
         }
-        XCTAssertTrue(HorizontalPoolRegistryStore.addPool(at: stock))
+        #expect(HorizontalPoolRegistryStore.addPool(at: stock))
 
         let project = root.appendingPathComponent("Project.horizontal")
         try HorizontalProjectArchive.newProject().write(to: project)
@@ -77,7 +77,7 @@ final class HorizontalMCPPoolWriteLocationTests: XCTestCase {
         handle = try session.open(url: project).handle
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         HorizontalPoolRegistryStore.defaults = .standard
         HorizontalPoolLibrary.invalidateCache()
         HorizontalPoolPadstacks.invalidateCaches()
@@ -98,14 +98,14 @@ final class HorizontalMCPPoolWriteLocationTests: XCTestCase {
         }
         let response = try JSONHelper.loadDictionary(from: Data(HorizontalDispatch.serialize(HorizontalDispatch.call(
             ["jsonrpc": "2.0", "id": 1, "method": method, "params": params], in: session), pretty: false).utf8))
-        XCTAssertNil(response["error"], "\(method): \(response)")
-        return try XCTUnwrap(response["result"])
+        #expect(response["error"] == nil, "\(method): \(response)")
+        return try #require(response["result"])
     }
 
     /// The files a `pool_write` wrote, by their path in the project pool,
     /// sorted as the reply sorts them.
     private func poolWrite(_ items: [JSONDictionary]) throws -> [String] {
-        let reply = try XCTUnwrap(try result("pool_write", ["items": items]) as? JSONDictionary)
+        let reply = try #require(try result("pool_write", ["items": items]) as? JSONDictionary)
         return (reply["written"] as? [String] ?? []).map { $0.hasPrefix("pool/") ? String($0.dropFirst("pool/".count)) : $0 }
     }
 
@@ -113,71 +113,71 @@ final class HorizontalMCPPoolWriteLocationTests: XCTestCase {
         try session.entry(handle: handle).project.baseURL.appendingPathComponent("pool").appendingPathComponent(path)
     }
 
-    func testAPartNoPoolHasIsWrittenWhereTheAppSavesANewOne() throws {
+    @MainActor @Test func testAPartNoPoolHasIsWrittenWhereTheAppSavesANewOne() throws {
         let widget = part("Widget-1")
-        XCTAssertEqual(try poolWrite(widget.items), [
+        #expect(try poolWrite(widget.items) == [
             "entities/widget-1.json", "packages/widget-1-pkg/package.json", "padstacks/widget-1-pad.json",
             "parts/widget-1.json", "symbols/widget-1.json", "units/widget-1.json",
         ])
-        XCTAssertTrue(FileManager.default.fileExists(atPath: try poolFile("parts/widget-1.json").path))
+        #expect(FileManager.default.fileExists(atPath: try poolFile("parts/widget-1.json").path))
 
         // The project's own, not a cached copy of something missing.
-        let review = try XCTUnwrap(try result("list_part_updates") as? JSONDictionary)
-        let row = try XCTUnwrap(review.dictionaryArray("parts").first { $0.string("uuid") == widget.part }, "\(review)")
-        XCTAssertEqual(row.string("status"), "projectOnly")
-        XCTAssertEqual(row["in_attached_pool"] as? Bool, false)
+        let review = try #require(try result("list_part_updates") as? JSONDictionary)
+        let row = try #require(review.dictionaryArray("parts").first { $0.string("uuid") == widget.part }, "\(review)")
+        #expect(row.string("status") == "projectOnly")
+        #expect((row["in_attached_pool"] as? Bool) == false)
 
         // It places like any other part, its package and padstack found.
         _ = try result("apply", ["ops": [["op": "ensure_component", "refdes": "U1", "part": widget.part],
                                          ["op": "place_component", "component": "U1", "x_mm": 10, "y_mm": 10]]])
-        let component = try XCTUnwrap(try result("get_component", ["refdes": "U1"]) as? JSONDictionary)
-        XCTAssertEqual(component.dictionaryArray("pins").count, 2, "\(component)")
-        let board = try XCTUnwrap(component["board"] as? JSONDictionary, "\(component)")
-        XCTAssertEqual(board.string("package_id"), widget.package)
-        XCTAssertEqual((component["physical_terminals"] as? [Any])?.count, 2, "\(component)")
+        let component = try #require(try result("get_component", ["refdes": "U1"]) as? JSONDictionary)
+        #expect(component.dictionaryArray("pins").count == 2, "\(component)")
+        let board = try #require(component["board"] as? JSONDictionary, "\(component)")
+        #expect(board.string("package_id") == widget.package)
+        #expect((component["physical_terminals"] as? [Any])?.count == 2, "\(component)")
 
         // Sent again, every item is found where it went, the same bytes.
-        XCTAssertEqual(try poolWrite(widget.items), [])
+        #expect(try poolWrite(widget.items) == [])
     }
 
-    func testApplysPoolItemsGoTheSameWay() throws {
+    @MainActor @Test func testApplysPoolItemsGoTheSameWay() throws {
         let widget = part("Widget-2")
         _ = try result("apply", ["ops": [["op": "ensure_component", "refdes": "U1", "part": widget.part]], "pool_items": widget.items])
-        XCTAssertTrue(FileManager.default.fileExists(atPath: try poolFile("parts/widget-2.json").path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: try poolFile("parts/cache/\(widget.part).json").path))
+        #expect(FileManager.default.fileExists(atPath: try poolFile("parts/widget-2.json").path))
+        #expect(!FileManager.default.fileExists(atPath: try poolFile("parts/cache/\(widget.part).json").path))
     }
 
-    func testAnItemTheProjectHasIsWrittenOverWhereItIs() throws {
+    @MainActor @Test func testAnItemTheProjectHasIsWrittenOverWhereItIs() throws {
         // Imported, the resistor is a cached copy of Stock's, and an edit to
         // it stays one.
         _ = try result("import_pool_part", ["part": resistor.part])
-        XCTAssertEqual(try poolWrite([["from": resistor.part, "patch": ["value": [false, "4k7"]]]]),
-                       ["parts/cache/\(resistor.part).json"])
+        #expect(try poolWrite([["from": resistor.part, "patch": ["value": [false, "4k7"]]]])
+                == ["parts/cache/\(resistor.part).json"])
 
         // The project's own unit keeps its file when it is renamed.
         let widget = part("Widget-1")
         _ = try poolWrite(widget.items)
-        XCTAssertEqual(try poolWrite([["from": widget.unit, "patch": ["name": "Gadget"]]]), ["units/widget-1.json"])
+        #expect(try poolWrite([["from": widget.unit, "patch": ["name": "Gadget"]]]) == ["units/widget-1.json"])
     }
 
-    func testACopyOfAnAttachedPoolsItemIsCachedAndOneDerivedFromItIsTheProjects() throws {
-        XCTAssertEqual(try poolWrite([["from": resistor.unit, "patch": ["manufacturer": "Stock"]]]),
-                       ["units/cache/\(resistor.unit).json"])
+    @MainActor @Test func testACopyOfAnAttachedPoolsItemIsCachedAndOneDerivedFromItIsTheProjects() throws {
+        #expect(try poolWrite([["from": resistor.unit, "patch": ["manufacturer": "Stock"]]])
+                == ["units/cache/\(resistor.unit).json"])
         let derived = UUID().uuidString.lowercased()
-        XCTAssertEqual(try poolWrite([["from": resistor.part, "uuid": derived, "patch": ["MPN": [false, "RC0603FR-074K7L"]]]]),
-                       ["parts/rc0603fr-074k7l.json"])
+        #expect(try poolWrite([["from": resistor.part, "uuid": derived, "patch": ["MPN": [false, "RC0603FR-074K7L"]]]])
+                == ["parts/rc0603fr-074k7l.json"])
     }
 
-    func testANewItemKeepsClearOfTheFilesThereAndOfItsBatch() throws {
+    @MainActor @Test func testANewItemKeepsClearOfTheFilesThereAndOfItsBatch() throws {
         _ = try poolWrite(part("Widget-1").items)
         // The same name in capitals is the same file on a Mac disk.
         let shouted = part("WIDGET-1")
         let twin = part("Widget-1")
         let written = try poolWrite(shouted.items + twin.items)
-        XCTAssertEqual(written.filter { $0.hasPrefix("parts/") }, ["parts/widget-1-2.json", "parts/widget-1-3.json"])
-        XCTAssertEqual(written.filter { $0.hasPrefix("packages/") },
-                       ["packages/widget-1-pkg-2/package.json", "packages/widget-1-pkg-3/package.json"])
+        #expect(written.filter { $0.hasPrefix("parts/") } == ["parts/widget-1-2.json", "parts/widget-1-3.json"])
+        #expect(written.filter { $0.hasPrefix("packages/") }
+                == ["packages/widget-1-pkg-2/package.json", "packages/widget-1-pkg-3/package.json"])
         // Each symbol beside its own unit.
-        XCTAssertEqual(written.filter { $0.hasPrefix("symbols/") }, ["symbols/widget-1-2.json", "symbols/widget-1-3.json"])
+        #expect(written.filter { $0.hasPrefix("symbols/") } == ["symbols/widget-1-2.json", "symbols/widget-1-3.json"])
     }
 }

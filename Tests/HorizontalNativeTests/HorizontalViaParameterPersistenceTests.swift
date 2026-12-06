@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Guards the byte-faithful on-disk round-trip for via and board-hole
@@ -8,7 +9,7 @@ import XCTest
 /// board hole as `{ placement, padstack, parameter_set, net }`
 /// (board/board_hole.cpp) — geometry lives in parameter_set for both, so the
 /// applicator must write parameters there and never invent direct keys.
-final class HorizontalViaParameterPersistenceTests: XCTestCase {
+@Suite struct HorizontalViaParameterPersistenceTests {
 
     private func via(
         size: Double = 500_000,
@@ -35,7 +36,7 @@ final class HorizontalViaParameterPersistenceTests: XCTestCase {
 
     // MARK: - Via parameter set
 
-    func testViaEntryWritesFullParameterSetWithModelGeometryAuthoritative() {
+    @Test func testViaEntryWritesFullParameterSetWithModelGeometryAuthoritative() {
         let existing: JSONDictionary = [
             "padstack": "pad-uuid",
             "parameter_set": [
@@ -53,12 +54,12 @@ final class HorizontalViaParameterPersistenceTests: XCTestCase {
             existing: existing
         )
         let parameters = entry["parameter_set"] as? JSONDictionary
-        XCTAssertEqual(parameters?["via_diameter"] as? Int, 600_000)
-        XCTAssertEqual(parameters?["hole_diameter"] as? Int, 300_000)
-        XCTAssertEqual(parameters?["solder_mask_expansion"] as? Int, 75_000)
+        #expect((parameters?["via_diameter"] as? Int) == 600_000)
+        #expect((parameters?["hole_diameter"] as? Int) == 300_000)
+        #expect((parameters?["solder_mask_expansion"] as? Int) == 75_000)
     }
 
-    func testUnknownNumericParametersRoundTripThroughTheModel() {
+    @Test func testUnknownNumericParametersRoundTripThroughTheModel() {
         // The parse lifts every numeric entry into the model's parameterSet, so
         // an unknown-but-numeric parameter survives by riding the model — not
         // by the applicator merging the old entry back in.
@@ -70,12 +71,12 @@ final class HorizontalViaParameterPersistenceTests: XCTestCase {
             existing: existing
         )
         let parameters = entry["parameter_set"] as? JSONDictionary
-        XCTAssertEqual(parameters?["future_parameter"] as? Int, 12_345)
-        XCTAssertEqual(parameters?["via_diameter"] as? Int, 500_000)
-        XCTAssertEqual(parameters?["hole_diameter"] as? Int, 250_000)
+        #expect((parameters?["future_parameter"] as? Int) == 12_345)
+        #expect((parameters?["via_diameter"] as? Int) == 500_000)
+        #expect((parameters?["hole_diameter"] as? Int) == 250_000)
     }
 
-    func testRemovedParameterIsDeletedFromDisk() {
+    @Test func testRemovedParameterIsDeletedFromDisk() {
         // The inspector's (X) removes the key from the model's parameterSet;
         // the entry must not resurrect it from the existing JSON.
         let existing: JSONDictionary = [
@@ -90,11 +91,11 @@ final class HorizontalViaParameterPersistenceTests: XCTestCase {
             existing: existing
         )
         let parameters = entry["parameter_set"] as? JSONDictionary
-        XCTAssertNil(parameters?["solder_mask_expansion"], "a removed parameter must stay removed on save")
-        XCTAssertEqual(parameters?["via_diameter"] as? Int, 500_000)
+        #expect(parameters?["solder_mask_expansion"] == nil, "a removed parameter must stay removed on save")
+        #expect((parameters?["via_diameter"] as? Int) == 500_000)
     }
 
-    func testNonNumericForeignParameterEntriesSurviveVerbatim() {
+    @Test func testNonNumericForeignParameterEntriesSurviveVerbatim() {
         // Horizon parameters are int64, so a non-numeric value is foreign data
         // the model can't carry — the entry keeps it untouched.
         let existing: JSONDictionary = [
@@ -102,77 +103,77 @@ final class HorizontalViaParameterPersistenceTests: XCTestCase {
         ]
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(via(), existing: existing)
         let parameters = entry["parameter_set"] as? JSONDictionary
-        XCTAssertEqual(parameters?["future_flag"] as? String, "experimental")
+        #expect((parameters?["future_flag"] as? String) == "experimental")
     }
 
     // MARK: - Padstack reference
 
-    func testViaEntryKeepsPadstackCasingWhenUnchanged() {
+    @Test func testViaEntryKeepsPadstackCasingWhenUnchanged() {
         let existing: JSONDictionary = ["padstack": "ABCD-EF"]
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(
             via(padstackID: "abcd-ef"),
             existing: existing
         )
-        XCTAssertEqual(entry["padstack"] as? String, "ABCD-EF")
+        #expect((entry["padstack"] as? String) == "ABCD-EF")
     }
 
-    func testViaEntryRewritesPadstackWhenChanged() {
+    @Test func testViaEntryRewritesPadstackWhenChanged() {
         let existing: JSONDictionary = ["padstack": "old-uuid"]
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(
             via(padstackID: "new-uuid"),
             existing: existing
         )
-        XCTAssertEqual(entry["padstack"] as? String, "new-uuid")
+        #expect((entry["padstack"] as? String) == "new-uuid")
     }
 
     // MARK: - from_rules / source / definition
 
-    func testAbsentFromRulesStaysAbsentWhenModelMatchesTheDefault() {
+    @Test func testAbsentFromRulesStaysAbsentWhenModelMatchesTheDefault() {
         // Horizon treats a missing from_rules as true; an untouched rules via
         // must not grow the key on an unrelated save.
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(via(fromRules: true), existing: [:])
-        XCTAssertNil(entry["from_rules"])
-        XCTAssertNil(entry["source"])
+        #expect(entry["from_rules"] == nil)
+        #expect(entry["source"] == nil)
     }
 
-    func testAbsentFromRulesIsMaterializedWhenTheViaGoesLocal() {
+    @Test func testAbsentFromRulesIsMaterializedWhenTheViaGoesLocal() {
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(via(fromRules: false), existing: [:])
-        XCTAssertEqual(entry["from_rules"] as? Bool, false)
+        #expect((entry["from_rules"] as? Bool) == false)
     }
 
-    func testPresentFromRulesFollowsTheModel() {
+    @Test func testPresentFromRulesFollowsTheModel() {
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(
             via(fromRules: false),
             existing: ["from_rules": true]
         )
-        XCTAssertEqual(entry["from_rules"] as? Bool, false)
+        #expect((entry["from_rules"] as? Bool) == false)
     }
 
-    func testSourceIsKeptInSyncWhenTheFileSpeaksIt() {
+    @Test func testSourceIsKeptInSyncWhenTheFileSpeaksIt() {
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(
             via(fromRules: false),
             existing: ["source": "rules", "from_rules": true]
         )
-        XCTAssertEqual(entry["source"] as? String, "local")
-        XCTAssertEqual(entry["from_rules"] as? Bool, false)
+        #expect((entry["source"] as? String) == "local")
+        #expect((entry["from_rules"] as? Bool) == false)
     }
 
-    func testChoosingADefinitionWritesDefinitionAndSource() {
+    @Test func testChoosingADefinitionWritesDefinitionAndSource() {
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(
             via(definitionID: "def-uuid"),
             existing: [:]
         )
-        XCTAssertEqual(entry["definition"] as? String, "def-uuid")
-        XCTAssertEqual(entry["source"] as? String, "definition")
+        #expect((entry["definition"] as? String) == "def-uuid")
+        #expect((entry["source"] as? String) == "definition")
     }
 
-    func testClearingADefinitionRemovesTheKey() {
+    @Test func testClearingADefinitionRemovesTheKey() {
         let entry = HorizontalProjectJSONApplicator.viaJSONEntry(
             via(definitionID: nil),
             existing: ["definition": "def-uuid", "source": "definition"]
         )
-        XCTAssertNil(entry["definition"])
-        XCTAssertEqual(entry["source"] as? String, "local")
+        #expect(entry["definition"] == nil)
+        #expect((entry["source"] as? String) == "local")
     }
 
     // MARK: - Board holes
@@ -196,7 +197,7 @@ final class HorizontalViaParameterPersistenceTests: XCTestCase {
         )
     }
 
-    func testPadstackHoleWritesParametersNotDirectKeys() {
+    @Test func testPadstackHoleWritesParametersNotDirectKeys() {
         let existing: JSONDictionary = [
             "padstack": "hole-padstack",
             "parameter_set": ["hole_diameter": 900_000] as JSONDictionary,
@@ -206,26 +207,26 @@ final class HorizontalViaParameterPersistenceTests: XCTestCase {
             existing: existing
         )
         let parameters = entry["parameter_set"] as? JSONDictionary
-        XCTAssertEqual(parameters?["hole_diameter"] as? Int, 1_100_000)
-        XCTAssertNil(parameters?["hole_length"], "a round hole must not grow hole_length")
-        XCTAssertNil(entry["diameter"], "BoardHole entries carry no direct geometry keys")
-        XCTAssertNil(entry["shape"])
-        XCTAssertNil(entry["plated"])
+        #expect((parameters?["hole_diameter"] as? Int) == 1_100_000)
+        #expect(parameters?["hole_length"] == nil, "a round hole must not grow hole_length")
+        #expect(entry["diameter"] == nil, "BoardHole entries carry no direct geometry keys")
+        #expect(entry["shape"] == nil)
+        #expect(entry["plated"] == nil)
     }
 
-    func testSlotPadstackHoleWritesHoleLength() {
+    @Test func testSlotPadstackHoleWritesHoleLength() {
         var slot = hole(diameter: 500_000, shape: .slot, padstackID: "hole-padstack")
         slot.length = 900_000
         let entry = HorizontalProjectJSONApplicator.holeJSONEntry(slot, existing: ["padstack": "hole-padstack"])
         let parameters = entry["parameter_set"] as? JSONDictionary
-        XCTAssertEqual(parameters?["hole_length"] as? Int, 900_000)
+        #expect((parameters?["hole_length"] as? Int) == 900_000)
     }
 
-    func testPlainHoleKeepsDirectGeometryKeys() {
+    @Test func testPlainHoleKeepsDirectGeometryKeys() {
         let entry = HorizontalProjectJSONApplicator.holeJSONEntry(hole(), existing: [:])
-        XCTAssertEqual(entry["diameter"] as? Int, 1_000_000)
-        XCTAssertEqual(entry["shape"] as? String, "round")
-        XCTAssertEqual(entry["plated"] as? Bool, false)
-        XCTAssertNil(entry["parameter_set"])
+        #expect((entry["diameter"] as? Int) == 1_000_000)
+        #expect((entry["shape"] as? String) == "round")
+        #expect((entry["plated"] as? Bool) == false)
+        #expect(entry["parameter_set"] == nil)
     }
 }

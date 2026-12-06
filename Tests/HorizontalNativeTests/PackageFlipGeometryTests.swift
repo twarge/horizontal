@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Guards `BoardCanvasView.flipBoardPackage`, the in-place package flip behind the
@@ -19,7 +20,7 @@ import XCTest
 /// that composition reproduces a fresh load of the mirrored placement at every
 /// angle — orthogonal and arbitrary — which a naive mirror-tool (`-angle`) flip
 /// does not.
-final class PackageFlipGeometryTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct PackageFlipGeometryTests {
     /// Applies the exact point transform `flipBoardPackage` uses (the same statics
     /// its `mirrored`/`rotated` helpers delegate to).
     private func inPlaceFlip(_ point: HorizontalPoint, center: HorizontalPoint, angle: Int) -> HorizontalPoint {
@@ -30,7 +31,7 @@ final class PackageFlipGeometryTests: XCTestCase {
         )
     }
 
-    func testInPlaceFlipMatchesFreshlyLoadedMirroredPlacement() {
+    @Test func testInPlaceFlipMatchesFreshlyLoadedMirroredPlacement() {
         let centers = [
             HorizontalPoint(x: 0, y: 0),
             HorizontalPoint(x: 3_000_000, y: -1_500_000),
@@ -54,11 +55,11 @@ final class PackageFlipGeometryTests: XCTestCase {
                     let baked = unflipped.applying(to: local)        // current cached geometry
                     let expected = flipped.applying(to: local)       // a fresh load with flip on
                     let actual = inPlaceFlip(baked, center: center, angle: angle)
-                    XCTAssertEqual(
+                    expectEqual(
                         actual.x, expected.x, accuracy: 5.0,
                         "x mismatch angle=\(angle) local=\(local) center=\(center)"
                     )
-                    XCTAssertEqual(
+                    expectEqual(
                         actual.y, expected.y, accuracy: 5.0,
                         "y mismatch angle=\(angle) local=\(local) center=\(center)"
                     )
@@ -68,7 +69,7 @@ final class PackageFlipGeometryTests: XCTestCase {
     }
 
     /// Flipping twice is the identity (an involution) — geometry returns home.
-    func testInPlaceFlipIsItsOwnInverse() {
+    @Test func testInPlaceFlipIsItsOwnInverse() {
         let center = HorizontalPoint(x: 2_000_000, y: 500_000)
         let angle = 12_345
         let local = HorizontalPoint(x: 600_000, y: -400_000)
@@ -76,21 +77,21 @@ final class PackageFlipGeometryTests: XCTestCase {
         let once = inPlaceFlip(baked, center: center, angle: angle)
         // angle is preserved across a flip, so the second flip uses the same angle.
         let twice = inPlaceFlip(once, center: center, angle: angle)
-        XCTAssertEqual(twice.x, baked.x, accuracy: 5.0)
-        XCTAssertEqual(twice.y, baked.y, accuracy: 5.0)
+        expectEqual(twice.x, baked.x, accuracy: 5.0)
+        expectEqual(twice.y, baked.y, accuracy: 5.0)
     }
 
     /// Sanity: the mirror-tool flip (`-angle`, the two readers' recommendation)
     /// genuinely diverges from Horizon's flip at non-zero angles — documenting why
     /// `flipBoardPackage` keeps the angle instead of negating it.
-    func testMirrorToolFlipDivergesAtRightAngle() {
+    @Test func testMirrorToolFlipDivergesAtRightAngle() {
         let center = HorizontalPoint(x: 0, y: 0)
         let local = HorizontalPoint(x: 1_000_000, y: 0)
         let angle = 16_384 // 90°
         let horizonFlip = HorizontalPlacementTransform(shift: center, angle: angle, mirrored: true).applying(to: local)
         // mirror tool: negate angle, mirror geometry about the origin, mirror=true.
         let mirrorToolGeometry = HorizontalPlacementTransform(shift: center, angle: -angle, mirrored: true).applying(to: local)
-        XCTAssertNotEqual(horizonFlip.y, mirrorToolGeometry.y, accuracy: 0.0,
-                          "expected the mirror-tool flip to land the pad on the wrong side at 90°")
+        expectNotEqual(horizonFlip.y, mirrorToolGeometry.y, accuracy: 0.0,
+                       "expected the mirror-tool flip to land the pad on the wrong side at 90°")
     }
 }

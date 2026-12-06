@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 #if canImport(HorizontalStepImporter)
 import HorizontalStepImporter
 #endif
@@ -10,8 +10,8 @@ import HorizontalStepImporter
 /// (REMEDIATION A3). These golden matrices were captured from the implementation
 /// it replaced, so the rewrite is held to the geometry that shipped before it —
 /// not merely to itself.
-final class StepModelPlacementTests: XCTestCase {
-    func testPlacementMatchesGoldenTransforms() throws {
+@Suite struct StepModelPlacementTests {
+    @Test func testPlacementMatchesGoldenTransforms() throws {
         #if canImport(HorizontalStepImporter)
         var checked = 0
         for line in StepModelPlacementGoldenData.rows.split(separator: "\n") {
@@ -35,17 +35,17 @@ final class StepModelPlacementTests: XCTestCase {
             )
 
             for index in 0..<12 {
-                XCTAssertEqual(
+                expectEqual(
                     actual[index], expected[index], accuracy: 1e-6,
-                    "matrix[\(index)] for bottom=\(bottomFlag) rot=\(rotation) "
-                    + "roll=\(roll) pitch=\(pitch) yaw=\(yaw) t=\(thickness)"
+                    Comment(rawValue: "matrix[\(index)] for bottom=\(bottomFlag) rot=\(rotation) "
+                    + "roll=\(roll) pitch=\(pitch) yaw=\(yaw) t=\(thickness)")
                 )
             }
             checked += 1
         }
-        XCTAssertEqual(checked, 224, "every placement combination is covered")
+        #expect(checked == 224, "every placement combination is covered")
         #else
-        throw XCTSkip("HorizontalStepImporter unavailable")
+        try Test.cancel("HorizontalStepImporter unavailable")
         #endif
     }
 
@@ -56,7 +56,7 @@ final class StepModelPlacementTests: XCTestCase {
     /// board thickness plus the surface clearance. A bottom part is turned over,
     /// and that half turn about X negates the offset — so its clearance carries
     /// it BELOW z = 0, onto the underside, rather than above it.
-    func testTopStandsOnTheSubstrateAndBottomHangsBeneathIt() throws {
+    @Test func testTopStandsOnTheSubstrateAndBottomHangsBeneathIt() throws {
         #if canImport(HorizontalStepImporter)
         var top = [Double](repeating: 0, count: 12)
         var bottom = [Double](repeating: 0, count: 12)
@@ -64,10 +64,10 @@ final class StepModelPlacementTests: XCTestCase {
         HNStepModelPlacement(true, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.6, &bottom)
 
         // Row-major 3x4: translation z is index 11.
-        XCTAssertEqual(top[11], 1.6 + 0.05, accuracy: 1e-9, "top lifts by thickness + clearance")
-        XCTAssertEqual(bottom[11], -0.05, accuracy: 1e-9, "bottom sits clearance BELOW z = 0")
+        expectEqual(top[11], 1.6 + 0.05, accuracy: 1e-9, "top lifts by thickness + clearance")
+        expectEqual(bottom[11], -0.05, accuracy: 1e-9, "bottom sits clearance BELOW z = 0")
         #else
-        throw XCTSkip("HorizontalStepImporter unavailable")
+        try Test.cancel("HorizontalStepImporter unavailable")
         #endif
     }
 }

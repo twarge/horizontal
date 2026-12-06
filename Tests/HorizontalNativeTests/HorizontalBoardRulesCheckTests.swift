@@ -1,12 +1,13 @@
 import HorizontalProjectIO
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Horizon's board rules checks beyond copper clearance, on boards built here:
 /// track width, hole size, copper to keepout, same net, silkscreen to exposed
 /// copper, connectivity, preflight, plane fill order, net ties and height
 /// restrictions; Horizontal's own copper checks; and where they surface.
-final class HorizontalBoardRulesCheckTests: XCTestCase {
+@Suite struct HorizontalBoardRulesCheckTests {
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
 
@@ -128,7 +129,7 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
 
     // MARK: Track width
 
-    func testATrackOutsideItsRulesWidthsIsAnError() {
+    @MainActor @Test func testATrackOutsideItsRulesWidthsIsAnError() {
         let rules = only([
             "track_width": [
                 "a-only": ["enabled": true, "order": 0, "match": ["mode": "net", "net": "net-a"],
@@ -147,18 +148,18 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
         ], rules: rules)
 
         let found = findings(board, .trackWidth)
-        XCTAssertEqual(Set(found.flatMap(\.objectIDs)), ["narrow-a", "wide-b", "bottom-b"], found.map(\.message).joined(separator: "\n"))
+        #expect(Set(found.flatMap(\.objectIDs)) == ["narrow-a", "wide-b", "bottom-b"], Comment(rawValue: found.map(\.message).joined(separator: "\n")))
         let narrow = found.first { $0.objectIDs == ["narrow-a"] }
-        XCTAssertEqual(narrow?.message, "Track width 0.200 mm is less than 0.300 mm")
-        XCTAssertEqual(narrow?.ruleID, "a-only", "the first rule by order that takes the net")
-        XCTAssertEqual(narrow?.level, .error)
-        XCTAssertEqual(narrow?.location, p(3, 1))
-        XCTAssertEqual(found.first { $0.objectIDs == ["wide-b"] }?.message, "Track width 1.500 mm is greater than 1.000 mm")
+        #expect(narrow?.message == "Track width 0.200 mm is less than 0.300 mm")
+        #expect(narrow?.ruleID == "a-only", "the first rule by order that takes the net")
+        #expect(narrow?.level == .error)
+        #expect(narrow?.location == p(3, 1))
+        #expect(found.first { $0.objectIDs == ["wide-b"] }?.message == "Track width 1.500 mm is greater than 1.000 mm")
     }
 
     // MARK: Hole size
 
-    func testHolesOutsideTheirRulesDiametersAreErrors() {
+    @MainActor @Test func testHolesOutsideTheirRulesDiametersAreErrors() {
         let rules = only([
             "hole_size": [
                 "all": ["enabled": true, "order": 0, "match": matchAll,
@@ -174,11 +175,11 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             rules: rules)
 
         let found = findings(board, .holeSize)
-        XCTAssertEqual(found.map(\.message).sorted(), [
+        #expect(found.map(\.message).sorted() == [
             "Hole diameter 3.200 mm is greater than 3.000 mm",
             "Via diameter 0.200 mm is less than 0.250 mm",
         ])
-        XCTAssertEqual(found.first { $0.objectIDs == ["v1/hole"] }?.netIDs, ["net-b"], "a via's hole is on its net")
+        #expect(found.first { $0.objectIDs == ["v1/hole"] }?.netIDs == ["net-b"], "a via's hole is on its net")
     }
 
     // MARK: Keepouts
@@ -191,7 +192,7 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
                           copperPatchTypes: types)
     }
 
-    func testCopperNearOrInAKeepoutIsAnErrorByTheKeepoutRule() {
+    @MainActor @Test func testCopperNearOrInAKeepoutIsAnErrorByTheKeepoutRule() {
         // Keepout from x 10 to 14, y 10 to 14 on the top.
         let ring = [p(10, 10), p(14, 10), p(14, 14), p(10, 14)]
         let rules = only([
@@ -222,19 +223,19 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             rules: rules)
 
         let found = findings(board, .clearanceCopperKeepout).compactMap(\.clearance)
-        XCTAssertEqual(Set(found.map(\.first.id)), ["near", "through", "pkg/pad/p1"], found.map(\.title).joined(separator: "\n"))
+        #expect(Set(found.map(\.first.id)) == ["near", "through", "pkg/pad/p1"], Comment(rawValue: found.map(\.title).joined(separator: "\n")))
         let near = found.first { $0.first.id == "near" }
-        XCTAssertEqual(near?.distance ?? 0, mm(0.2), accuracy: 1)
-        XCTAssertEqual(near?.clearance, mm(0.3))
-        XCTAssertEqual(near?.ruleID, "rule")
-        XCTAssertEqual(near?.check, .keepout)
-        XCTAssertEqual(found.first { $0.first.id == "through" }?.distance, 0)
+        expectEqual(near?.distance ?? 0, mm(0.2), accuracy: 1)
+        #expect(near?.clearance == mm(0.3))
+        #expect(near?.ruleID == "rule")
+        #expect(near?.check == .keepout)
+        #expect(found.first { $0.first.id == "through" }?.distance == 0)
         let padFinding = found.first { $0.first.id == "pkg/pad/p1" }
-        XCTAssertEqual(padFinding?.distance, 0, "the pad crosses the edge")
-        XCTAssertEqual(padFinding?.clearance, 0)
+        #expect(padFinding?.distance == 0, "the pad crosses the edge")
+        #expect(padFinding?.clearance == 0)
     }
 
-    func testAKeepoutRuleTakesOnlyItsKeepoutClass() {
+    @MainActor @Test func testAKeepoutRuleTakesOnlyItsKeepoutClass() {
         let ring = [p(10, 10), p(14, 10), p(14, 14), p(10, 14)]
         let rules = only([
             "clearance_copper_keepout": [
@@ -245,14 +246,14 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
         ])
         let near = track("near", p(9.5, 11), p(9.5, 13), net: "net-a")
         let classed = makeBoard(tracks: [near], keepouts: [keepout("k", ring, allLayers: true, keepoutClass: "rf")], rules: rules)
-        XCTAssertEqual(findings(classed, .clearanceCopperKeepout).count, 1)
+        #expect(findings(classed, .clearanceCopperKeepout).count == 1)
         let other = makeBoard(tracks: [near], keepouts: [keepout("k", ring, allLayers: true, keepoutClass: "")], rules: rules)
-        XCTAssertEqual(findings(other, .clearanceCopperKeepout).count, 0, "no rule takes it, so none is asked")
+        #expect(findings(other, .clearanceCopperKeepout).count == 0, "no rule takes it, so none is asked")
     }
 
     // MARK: Same net
 
-    func testSameNetCopperOfTwoKindsMustKeepWhatTheRuleNames() {
+    @MainActor @Test func testSameNetCopperOfTwoKindsMustKeepWhatTheRuleNames() {
         let rules = only([
             "clearance_same_net": [
                 "rule": ["enabled": true, "order": 0, "match": matchAll, "layer": 10000,
@@ -276,13 +277,13 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             rules: rules)
 
         let found = findings(board, .clearanceSameNet).compactMap(\.clearance)
-        XCTAssertEqual(Set(found.map { "\($0.first.id)|\($0.second.id)" }), ["pkg/pad/p1|near", "pkg/pad/p2|in-pad"],
-                       found.map(\.title).joined(separator: "\n"))
+        #expect(Set(found.map { "\($0.first.id)|\($0.second.id)" }) == ["pkg/pad/p1|near", "pkg/pad/p2|in-pad"],
+                Comment(rawValue: found.map(\.title).joined(separator: "\n")))
         let near = found.first { $0.second.id == "near" }
-        XCTAssertEqual(near?.distance ?? 0, mm(0.2), accuracy: 1)
-        XCTAssertEqual(near?.clearance, mm(0.3))
-        XCTAssertEqual(near?.check, .sameNet)
-        XCTAssertEqual(found.first { $0.second.id == "in-pad" }?.distance, 0)
+        expectEqual(near?.distance ?? 0, mm(0.2), accuracy: 1)
+        #expect(near?.clearance == mm(0.3))
+        #expect(near?.check == .sameNet)
+        #expect(found.first { $0.second.id == "in-pad" }?.distance == 0)
 
         // Pairs the rule doesn't name aren't checked at all.
         var unnamed = rules
@@ -290,12 +291,12 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
                                                   "clearances": [["types": ["pad", "pad_th"], "clearance": 300_000]]] as JSONDictionary]
         var quiet = board
         quiet.takeRules(unnamed)
-        XCTAssertEqual(findings(quiet, .clearanceSameNet).count, 0)
+        #expect(findings(quiet, .clearanceSameNet).count == 0)
     }
 
     // MARK: Silkscreen
 
-    func testSilkscreenMustKeepClearOfCopperTheMaskLeavesBare() {
+    @MainActor @Test func testSilkscreenMustKeepClearOfCopperTheMaskLeavesBare() {
         let rules = only([
             "clearance_silkscreen_exposed_copper": ["enabled": true, "pads_only": true,
                                                     "clearance_top": 150_000, "clearance_bottom": 400_000] as JSONDictionary,
@@ -323,20 +324,20 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             rules: rules)
 
         let found = findings(board, .clearanceSilkscreenExposedCopper).compactMap(\.clearance)
-        XCTAssertEqual(Set(found.map { "\($0.first.id)|\($0.second.id)" }),
-                       ["near|pkg/pad/p1", "on-pad|pkg/pad/p1", "bottom|pkg/pad/p3"], found.map(\.title).joined(separator: "\n"))
+        #expect(Set(found.map { "\($0.first.id)|\($0.second.id)" })
+                == ["near|pkg/pad/p1", "on-pad|pkg/pad/p1", "bottom|pkg/pad/p3"], Comment(rawValue: found.map(\.title).joined(separator: "\n")))
         let near = found.first { $0.first.id == "near" }
-        XCTAssertEqual(near?.distance ?? 0, mm(0.1), accuracy: 2)
-        XCTAssertEqual(near?.clearance, mm(0.15))
-        XCTAssertEqual(near?.layer, HorizontalBoardLayers.topSilkscreen)
-        XCTAssertEqual(found.first { $0.first.id == "bottom" }?.clearance, mm(0.4), "the bottom's own clearance")
-        XCTAssertEqual(found.first { $0.first.id == "on-pad" }?.distance, 0)
-        XCTAssertEqual(found.first { $0.first.id == "on-pad" }?.first.type, .text)
+        expectEqual(near?.distance ?? 0, mm(0.1), accuracy: 2)
+        #expect(near?.clearance == mm(0.15))
+        #expect(near?.layer == HorizontalBoardLayers.topSilkscreen)
+        #expect(found.first { $0.first.id == "bottom" }?.clearance == mm(0.4), "the bottom's own clearance")
+        #expect(found.first { $0.first.id == "on-pad" }?.distance == 0)
+        #expect(found.first { $0.first.id == "on-pad" }?.first.type == .text)
     }
 
     /// A package told to omit its silkscreen draws none, so none of it is
     /// near anything.
-    func testAPackagesOmittedSilkscreenIsNotChecked() {
+    @MainActor @Test func testAPackagesOmittedSilkscreenIsNotChecked() {
         let rules = only([
             "clearance_silkscreen_exposed_copper": ["enabled": true, "pads_only": true,
                                                     "clearance_top": 150_000, "clearance_bottom": 150_000] as JSONDictionary,
@@ -347,12 +348,12 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             rules: rules)
         board.packageLines = [HorizontalSegment(id: "pkg/line/l1", from: p(9, 10), to: p(11, 10), width: mm(0.1),
                                                 layer: HorizontalBoardLayers.topSilkscreen)]
-        XCTAssertEqual(findings(board, .clearanceSilkscreenExposedCopper).compactMap(\.clearance?.first.label), ["Line of U1"])
+        #expect(findings(board, .clearanceSilkscreenExposedCopper).compactMap(\.clearance?.first.label) == ["Line of U1"])
         board.packages[0].omitSilkscreen = true
-        XCTAssertEqual(findings(board, .clearanceSilkscreenExposedCopper).count, 0)
+        #expect(findings(board, .clearanceSilkscreenExposedCopper).count == 0)
     }
 
-    func testSilkscreenNearExposedTrackCountsUnlessPadsOnly() {
+    @MainActor @Test func testSilkscreenNearExposedTrackCountsUnlessPadsOnly() {
         var rules = only([
             "clearance_silkscreen_exposed_copper": ["enabled": true, "pads_only": false,
                                                     "clearance_top": 150_000, "clearance_bottom": 150_000] as JSONDictionary,
@@ -363,18 +364,18 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             // A mask opening drawn over the track.
             polygons: [outline, polygon("opening", square(p(7, 5), 2), layer: HorizontalBoardLayers.topMask)],
             rules: rules)
-        XCTAssertEqual(findings(board, .clearanceSilkscreenExposedCopper).compactMap(\.clearance?.second.id), ["t"])
+        #expect(findings(board, .clearanceSilkscreenExposedCopper).compactMap(\.clearance?.second.id) == ["t"])
 
         rules["clearance_silkscreen_exposed_copper"] = ["enabled": true, "pads_only": true,
                                                         "clearance_top": 150_000, "clearance_bottom": 150_000] as JSONDictionary
         var padsOnly = board
         padsOnly.takeRules(rules)
-        XCTAssertEqual(findings(padsOnly, .clearanceSilkscreenExposedCopper).count, 0)
+        #expect(findings(padsOnly, .clearanceSilkscreenExposedCopper).count == 0)
     }
 
     // MARK: Connectivity
 
-    func testANetInMoreThanOnePieceOfCopperIsAnError() {
+    @MainActor @Test func testANetInMoreThanOnePieceOfCopperIsAnError() {
         let rules = only(["board_connectivity": ["enabled": true]])
         let joined = makeBoard(
             tracks: [
@@ -389,43 +390,43 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             ],
             vias: [via("v", at: p(18, 14), net: "net-a")],
             rules: rules)
-        XCTAssertEqual(findings(joined, .boardConnectivity).map(\.message), [])
+        #expect(findings(joined, .boardConnectivity).map(\.message) == [])
 
         var apart = joined
         apart.packagePads.append(pad("pkg/pad/p3/shape/s1", at: p(30, 30), net: "net-a"))
         let found = findings(apart, .boardConnectivity)
-        XCTAssertEqual(found.map(\.message), ["Net A has 2 unconnected groups"])
-        XCTAssertEqual(found.first?.location, square(p(30, 30), 1)[0], "it points at the smaller group")
+        #expect(found.map(\.message) == ["Net A has 2 unconnected groups"])
+        #expect(found.first?.location == square(p(30, 30), 1)[0], "it points at the smaller group")
 
         // A fill joins what is inside it.
         var filled = apart
         filled.planes = [plane("gnd", net: "net-a", outline: square(p(20, 20), 30))]
-        XCTAssertEqual(findings(filled, .boardConnectivity).map(\.message), [])
+        #expect(findings(filled, .boardConnectivity).map(\.message) == [])
 
         // A fill of two fragments is two pieces unless something joins them.
         var split = joined
         split.planes = [plane("gnd", net: "net-a", outline: square(p(30, 30), 8),
                               fragments: [[square(p(28, 30), 1)], [square(p(32, 30), 1)]])]
-        XCTAssertEqual(findings(split, .boardConnectivity).map(\.message), ["Net A has 3 unconnected groups"])
+        #expect(findings(split, .boardConnectivity).map(\.message) == ["Net A has 3 unconnected groups"])
     }
 
-    func testAShortedPadsRuleJoinsAPackagesPadsOfItsNet() {
+    @MainActor @Test func testAShortedPadsRuleJoinsAPackagesPadsOfItsNet() {
         let pads = [pad("pkg/pad/p1/shape/s1", at: p(10, 10), net: "net-a"),
                     pad("pkg/pad/p2/shape/s1", at: p(12, 10), net: "net-a")]
         let apart = makeBoard(pads: pads, rules: only(["board_connectivity": ["enabled": true]]))
-        XCTAssertEqual(findings(apart, .boardConnectivity).count, 1)
+        #expect(findings(apart, .boardConnectivity).count == 1)
 
         let shorted = makeBoard(pads: pads, rules: only([
             "board_connectivity": ["enabled": true],
             "shorted_pads": ["rule": ["enabled": true, "order": 0, "match": matchAll,
                                       "match_component": ["mode": "component", "component": "comp-u1"]] as JSONDictionary] as JSONDictionary,
         ]))
-        XCTAssertEqual(findings(shorted, .boardConnectivity).count, 0)
+        #expect(findings(shorted, .boardConnectivity).count == 0)
     }
 
     // MARK: Preflight
 
-    func testPreflightFindsWhatHorizonsDoes() {
+    @MainActor @Test func testPreflightFindsWhatHorizonsDoes() {
         var board = makeBoard(
             tracks: [track("orphan", p(1, 1), p(2, 1), net: nil)],
             lines: [HorizontalSegment(id: "edge-line", from: p(0, 0), to: p(5, 0), width: 0, layer: HorizontalBoardLayers.outline)],
@@ -443,7 +444,7 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
         board.checkFacts.componentsWithoutPart = [.init(id: "comp-x1", label: "X1")]
 
         let found = findings(board, .preflightChecks)
-        XCTAssertEqual(Set(found.map(\.message)), [
+        #expect(Set(found.map(\.message)) == [
             "2 airwires of net A",
             "Zero length airwire of net B",
             "Plane of net C on layer \(HorizontalBoardLayers.name(for: top)) has no fragments",
@@ -454,13 +455,13 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             "Track on layer \(HorizontalBoardLayers.name(for: top)) has no net",
             "Polygon on layer \(HorizontalBoardLayers.name(for: top)) is not a keepout or a plane",
             "Line on outline layer. Use polygons to define board outline.",
-        ], found.map(\.message).joined(separator: "\n"))
-        XCTAssertEqual(found.first { $0.check == "text_layer" }?.level, .warning)
-        XCTAssertTrue(found.filter { $0.check != "text_layer" }.allSatisfy { $0.level == .error })
+        ], Comment(rawValue: found.map(\.message).joined(separator: "\n")))
+        #expect(found.first { $0.check == "text_layer" }?.level == .warning)
+        #expect(found.filter { $0.check != "text_layer" }.allSatisfy { $0.level == .error })
 
         var off = board
         off.takeRules(["preflight_checks": ["enabled": false]])
-        XCTAssertEqual(findings(off, .preflightChecks).count, 0)
+        #expect(findings(off, .preflightChecks).count == 0)
     }
 
     /// A plane keeps only fill that joins copper of its net: on a net with
@@ -468,7 +469,7 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
     /// the finding says so rather than asking for a pour. Board K's N12V Raw
     /// and P12V Filtered planes, whose nets lost their pins, read "pour the
     /// planes" after every Update All Planes.
-    func testAnEmptyPlaneOnANetWithNoCopperSaysAPourWontFillIt() {
+    @MainActor @Test func testAnEmptyPlaneOnANetWithNoCopperSaysAPourWontFillIt() {
         let board = makeBoard(
             pads: [pad("pkg/pad/p1/shape/s", at: p(10, 10), net: "net-a")],
             planes: [
@@ -477,60 +478,60 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             ],
             rules: [:])
         let found = findings(board, .preflightChecks).filter { $0.check == "plane_no_fragments" }
-        XCTAssertEqual(found.count, 2)
-        XCTAssertEqual(found.first { $0.objectIDs == ["unpinned"] }?.detail,
-                       "Its net has no pads, tracks or vias on the board, so all the plane pours is orphaned copper, which it doesn't keep; pouring again changes nothing.")
-        XCTAssertEqual(found.first { $0.objectIDs == ["unpoured"] }?.detail,
-                       "Nothing of it is poured: pour the planes, or the plane's outline holds no copper.")
+        #expect(found.count == 2)
+        #expect(found.first { $0.objectIDs == ["unpinned"] }?.detail
+                == "Its net has no pads, tracks or vias on the board, so all the plane pours is orphaned copper, which it doesn't keep; pouring again changes nothing.")
+        #expect(found.first { $0.objectIDs == ["unpoured"] }?.detail
+                == "Nothing of it is poured: pour the planes, or the plane's outline holds no copper.")
     }
 
-    func testPreflightChecksTheBoardOutline() {
+    @MainActor @Test func testPreflightChecksTheBoardOutline() {
         func outlineFindings(_ polygons: [HorizontalPolygon]) -> [String] {
             findings(makeBoard(polygons: polygons), .preflightChecks).map(\.message)
         }
-        XCTAssertEqual(outlineFindings([]), ["Found no outline polygons"])
-        XCTAssertEqual(outlineFindings([outline]), [])
+        #expect(outlineFindings([]) == ["Found no outline polygons"])
+        #expect(outlineFindings([outline]) == [])
         let cutout = polygon("cutout", square(p(20, 20), 4), layer: HorizontalBoardLayers.outline)
-        XCTAssertEqual(outlineFindings([outline, cutout]), [], "a cutout inside the outline")
+        #expect(outlineFindings([outline, cutout]) == [], "a cutout inside the outline")
         let apart = polygon("apart", square(p(60, 60), 4), layer: HorizontalBoardLayers.outline)
-        XCTAssertEqual(outlineFindings([outline, apart]), ["No outline polygon encloses all others"])
+        #expect(outlineFindings([outline, apart]) == ["No outline polygon encloses all others"])
         let crossing = polygon("crossing", square(p(22, 20), 4), layer: HorizontalBoardLayers.outline)
-        XCTAssertEqual(outlineFindings([outline, cutout, crossing]), ["Hole intersects other hole"])
+        #expect(outlineFindings([outline, cutout, crossing]) == ["Hole intersects other hole"])
         var doubled = outline
         doubled.vertices = outline.vertices + [outline.vertices[3]]
-        XCTAssertEqual(outlineFindings([doubled]), ["Zero-length edge"])
+        #expect(outlineFindings([doubled]) == ["Zero-length edge"])
     }
 
     // MARK: Plane fill order
 
-    func testOverlappingPlanesMustFillInAnOrderThatKeepsEach() {
+    @MainActor @Test func testOverlappingPlanesMustFillInAnOrderThatKeepsEach() {
         let big = square(p(20, 20), 20), small = square(p(20, 20), 4)
         func messages(_ planes: [HorizontalPlane]) -> [String] {
             findings(makeBoard(planes: planes), .plane).map(\.message)
         }
         let layer = HorizontalBoardLayers.name(for: top)
         // The one inside fills first: a lower number.
-        XCTAssertEqual(messages([plane("big", net: "net-a", outline: big, priority: 1),
-                                 plane("small", net: "net-b", outline: small, priority: 0)]), [])
-        XCTAssertEqual(messages([plane("big", net: "net-a", outline: big, priority: 0),
-                                 plane("small", net: "net-b", outline: small, priority: 0)]),
-                       ["Plane A enclosing plane B on layer \(layer) needs higher fill order than enclosed plane"])
+        #expect(messages([plane("big", net: "net-a", outline: big, priority: 1),
+                                 plane("small", net: "net-b", outline: small, priority: 0)]) == [])
+        #expect(messages([plane("big", net: "net-a", outline: big, priority: 0),
+                                 plane("small", net: "net-b", outline: small, priority: 0)])
+                == ["Plane A enclosing plane B on layer \(layer) needs higher fill order than enclosed plane"])
         let left = square(p(15, 20), 10), right = square(p(22, 20), 10)
-        XCTAssertEqual(messages([plane("l", net: "net-a", outline: left, priority: 2),
-                                 plane("r", net: "net-b", outline: right, priority: 2)]),
-                       ["Plane A overlapping plane B of fill order 2 on layer \(layer)"])
-        XCTAssertEqual(messages([plane("l", net: "net-a", outline: left, priority: 1),
-                                 plane("r", net: "net-b", outline: right, priority: 2)]), [])
+        #expect(messages([plane("l", net: "net-a", outline: left, priority: 2),
+                                 plane("r", net: "net-b", outline: right, priority: 2)])
+                == ["Plane A overlapping plane B of fill order 2 on layer \(layer)"])
+        #expect(messages([plane("l", net: "net-a", outline: left, priority: 1),
+                                 plane("r", net: "net-b", outline: right, priority: 2)]) == [])
         let same = findings(makeBoard(planes: [plane("one", net: "net-a", outline: big), plane("two", net: "net-b", outline: big)]), .plane)
-        XCTAssertEqual(same.map(\.message), ["Plane outline A is identical to plane outline B on layer \(layer)"])
-        XCTAssertEqual(same.first?.level, .warning)
+        #expect(same.map(\.message) == ["Plane outline A is identical to plane outline B on layer \(layer)"])
+        #expect(same.first?.level == .warning)
         // Planes on different layers never meet.
-        XCTAssertEqual(messages([plane("t", net: "net-a", outline: big), plane("b", net: "net-b", outline: big, layer: bottom)]), [])
+        #expect(messages([plane("t", net: "net-a", outline: big), plane("b", net: "net-b", outline: big, layer: bottom)]) == [])
     }
 
     // MARK: Net ties
 
-    func testANetTieMustBeDrawnAndMeetBothItsNets() {
+    @MainActor @Test func testANetTieMustBeDrawnAndMeetBothItsNets() {
         let tieRules = only(["net_ties": ["enabled": true]])
         let pads = [pad("pkg/pad/p1/shape/s1", at: p(10, 10), net: "net-a"),
                     pad("pkg/pad/p2/shape/s1", at: p(12, 10), net: "net-b")]
@@ -548,31 +549,31 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
 
         var good = makeBoard(netTies: [tie("t", p(10, 10), p(12, 10))], pads: pads, rules: tieRules)
         facts(&good, drawn: ["t"])
-        XCTAssertEqual(findings(good, .netTies).map(\.message), ["Net tie for nets A and C not present on board"])
+        #expect(findings(good, .netTies).map(\.message) == ["Net tie for nets A and C not present on board"])
 
         // One end short of B's pad (which starts at 11.5).
         var short = makeBoard(netTies: [tie("t", p(10, 10), p(11, 10))], pads: pads, rules: tieRules)
         facts(&short, drawn: ["t"])
-        XCTAssertEqual(findings(short, .netTies).filter { $0.check != "not_on_board" }.map(\.message),
-                       ["Net tie for nets A and B does not connect net B"])
+        #expect(findings(short, .netTies).filter { $0.check != "not_on_board" }.map(\.message)
+                == ["Net tie for nets A and B does not connect net B"])
 
         // Its end only grazing B's pad.
         var grazing = makeBoard(netTies: [tie("t", p(10, 10), p(11.4, 10))], pads: pads, rules: tieRules)
         facts(&grazing, drawn: ["t"])
         let grazed = findings(grazing, .netTies).filter { $0.check != "not_on_board" }
-        XCTAssertEqual(grazed.map(\.message), ["Net tie for nets A and B connects net B with insufficient area"])
-        XCTAssertEqual(grazed.first?.level, .warning)
+        #expect(grazed.map(\.message) == ["Net tie for nets A and B connects net B with insufficient area"])
+        #expect(grazed.first?.level == .warning)
 
         // Across B's copper twice.
         var twice = makeBoard(netTies: [tie("t", p(10, 10), p(12, 10))],
                               pads: pads + [pad("pkg/pad/p4/shape/s1", at: p(11.2, 10), size: 0.2, net: "net-b")], rules: tieRules)
         facts(&twice, drawn: ["t"])
-        XCTAssertEqual(findings(twice, .netTies).filter { $0.check == "connects_more_than_once" }.count, 2)
+        #expect(findings(twice, .netTies).filter { $0.check == "connects_more_than_once" }.count == 2)
     }
 
     // MARK: Height restrictions
 
-    func testAPackageTallerThanItsHeightRestrictionIsAnError() {
+    @MainActor @Test func testAPackageTallerThanItsHeightRestrictionIsAnError() {
         func package(_ id: String, at center: HorizontalPoint, height: Double?) -> HorizontalPlacement {
             var placement = HorizontalPlacement(id: id, position: center, angle: 0, mirrored: false, label: id.uppercased(),
                                                 componentID: "comp-\(id)")
@@ -597,19 +598,19 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
         ]
 
         let found = findings(board, .heightRestrictions)
-        XCTAssertEqual(Set(found.map(\.message)), [
+        #expect(Set(found.map(\.message)) == [
             "package U1 top height (5 mm) exceeds height restriction of 3 mm",
             "package U3 has no 3D model",
             "package U5 has no package outlines",
             "ignored height restriction not in package layer",
-        ], found.map(\.message).joined(separator: "\n"))
-        XCTAssertEqual(found.first { $0.check == "too_tall" }?.level, .error)
-        XCTAssertEqual(found.first { $0.check == "too_tall" }?.componentIDs, ["comp-u1"])
+        ], Comment(rawValue: found.map(\.message).joined(separator: "\n")))
+        #expect(found.first { $0.check == "too_tall" }?.level == .error)
+        #expect(found.first { $0.check == "too_tall" }?.componentIDs == ["comp-u1"])
     }
 
     // MARK: Copper
 
-    func testCopperJoiningTwoNetsAndAPlaneOverAPadAreReported() {
+    @MainActor @Test func testCopperJoiningTwoNetsAndAPlaneOverAPadAreReported() {
         let board = makeBoard(
             tracks: [track("bridge", p(10, 10), p(14, 10), net: nil)],
             pads: [pad("pkg/pad/p1/shape/s1", at: p(10, 10), net: "net-a"),
@@ -617,30 +618,30 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
                    pad("pkg/pad/p3/shape/s1", at: p(30, 30), net: "net-b")],
             planes: [plane("gnd", net: "net-a", outline: square(p(30, 30), 6))])
         let found = findings(board, nil)
-        XCTAssertEqual(Set(found.map(\.check)), ["short", "plane_over_pad"], found.map(\.message).joined(separator: "\n"))
-        XCTAssertEqual(found.first { $0.check == "short" }?.message, "Copper joins A and B")
-        XCTAssertEqual(found.first { $0.check == "plane_over_pad" }?.message,
-                       "The A plane on \(HorizontalBoardLayers.name(for: top)) covers U1.1 (B)")
+        #expect(Set(found.map(\.check)) == ["short", "plane_over_pad"], Comment(rawValue: found.map(\.message).joined(separator: "\n")))
+        #expect(found.first { $0.check == "short" }?.message == "Copper joins A and B")
+        #expect(found.first { $0.check == "plane_over_pad" }?.message
+                == "The A plane on \(HorizontalBoardLayers.name(for: top)) covers U1.1 (B)")
     }
 
     // MARK: Where they surface
 
     /// Every kind the rules window marks "Check" has a check here, and none
     /// it doesn't mark does.
-    func testTheRulesWindowSaysCheckOnlyOfKindsHorizontalChecks() {
+    @MainActor @Test func testTheRulesWindowSaysCheckOnlyOfKindsHorizontalChecks() {
         let checked: Set<HorizontalBoardRuleKind> = [
             .clearanceCopper, .clearanceCopperOther, .clearanceCopperKeepout, .clearanceSameNet,
             .clearanceSilkscreenExposedCopper, .heightRestrictions, .trackWidth, .holeSize, .plane,
             .shortedPads, .netTies, .preflightChecks, .boardConnectivity,
         ]
-        XCTAssertEqual(Set(HorizontalBoardRuleKind.allCases.filter(\.checksInHorizontal)), checked)
-        XCTAssertTrue(HorizontalBoardRuleKind.visibleCases.contains(.heightRestrictions), "it has a check, so it is listed")
+        #expect(Set(HorizontalBoardRuleKind.allCases.filter(\.checksInHorizontal)) == checked)
+        #expect(HorizontalBoardRuleKind.visibleCases.contains(.heightRestrictions), "it has a check, so it is listed")
         for kind in HorizontalBoardRuleKind.allCases where kind.checksInHorizontal {
-            XCTAssertTrue(kind.canCheck, "\(kind) is one Horizon checks too")
+            #expect(kind.canCheck, "\(kind) is one Horizon checks too")
         }
     }
 
-    func testTheResultsSidebarListsEveryFindingByKindAndBadgesErrorsRed() {
+    @MainActor @Test func testTheResultsSidebarListsEveryFindingByKindAndBadgesErrorsRed() {
         let warning = HorizontalBoardRuleFinding(kind: .plane, level: .warning, check: "identical", title: "t", message: "w",
                                                  location: p(1, 1), region: HorizontalRect(points: [p(0, 0), p(2, 2)]))
         let error = HorizontalBoardRuleFinding(kind: .trackWidth, level: .error, check: "too_narrow", title: "t", message: "e",
@@ -648,29 +649,29 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
         let unplaced = HorizontalBoardRuleFinding(kind: .preflightChecks, level: .error, check: "not_placed", title: "t", message: "u")
         var state = HorizontalBoardRulesResultState(ruleTitle: "Design Rules", messages: [], clearanceFindings: [],
                                                     boardFindings: [warning], schematicFindings: [])
-        XCTAssertFalse(state.hasNoIssues)
-        XCTAssertEqual(state.badgeCount, 1)
-        XCTAssertEqual(state.badgeColor, .orange)
+        #expect(!state.hasNoIssues)
+        #expect(state.badgeCount == 1)
+        #expect(state.badgeColor == .orange)
         state.boardFindings = [warning, unplaced, error]
-        XCTAssertEqual(state.badgeColor, .red)
-        XCTAssertEqual(state.errorCount, 2)
-        XCTAssertEqual(state.warningCount, 1)
+        #expect(state.badgeColor == .red)
+        #expect(state.errorCount == 2)
+        #expect(state.warningCount == 1)
         // Sections in the rules window's order of kinds.
-        XCTAssertEqual(state.boardFindingSections.map(\.title), [
+        #expect(state.boardFindingSections.map(\.title) == [
             HorizontalBoardRuleKind.trackWidth.title, HorizontalBoardRuleKind.plane.title, HorizontalBoardRuleKind.preflightChecks.title,
         ])
         // A marker where each one with a place is, red for an error.
         let markers = HorizontalCanvasWarning.markers(boardFindings: state.allBoardFindings)
-        XCTAssertEqual(markers.count, 2)
-        XCTAssertEqual(markers.first { $0.position == p(3, 3) }?.isError, true)
-        XCTAssertEqual(markers.first { $0.position == p(1, 1) }?.isError, false)
+        #expect(markers.count == 2)
+        #expect(markers.first { $0.position == p(3, 3) }?.isError == true)
+        #expect(markers.first { $0.position == p(1, 1) }?.isError == false)
         state.boardFindings = []
-        XCTAssertTrue(state.hasNoIssues)
+        #expect(state.hasNoIssues)
     }
 
     // MARK: Rules and the loader
 
-    func testTheRulesOfTheNewKindsParseAsHorizonsDo() {
+    @MainActor @Test func testTheRulesOfTheNewKindsParseAsHorizonsDo() {
         let rules = HorizontalBoardRules(rules: [
             "hole_size": ["h": ["enabled": true, "order": 3, "match": matchAll, "diameter_min": 1, "diameter_max": 2] as JSONDictionary] as JSONDictionary,
             "clearance_same_net": ["s": ["enabled": true, "order": 0, "match": matchAll, "layer": 0,
@@ -680,23 +681,23 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             "clearance_silkscreen_exposed_copper": ["enabled": true, "clearance_top": 7, "clearance_bottom": 9] as JSONDictionary,
             "net_ties": ["enabled": false],
         ], netDetails: [:])
-        XCTAssertEqual(rules.holeSize(net: "x")?.diameterMin, 1)
-        XCTAssertEqual(rules.clearanceSameNet(net: nil, layer: 0).clearance(.pad, .via), 5, "either way round")
-        XCTAssertNil(rules.clearanceSameNet(net: nil, layer: 0).clearance(.pad, .padTH), "a pair it doesn't name")
-        XCTAssertNil(rules.clearanceSameNet(net: nil, layer: -100).clearance(.pad, .via), "another layer's rule: none")
-        XCTAssertNotNil(rules.shortedPads(componentID: "c", partID: "part-1", net: nil))
-        XCTAssertNil(rules.shortedPads(componentID: "c", partID: "part-2", net: nil))
-        XCTAssertEqual(rules.clearanceSilkscreenExposedCopper.clearanceBottom, 9)
-        XCTAssertFalse(rules.clearanceSilkscreenExposedCopper.padsOnly, "Horizon's default")
-        XCTAssertFalse(rules.checksNetTies)
-        XCTAssertTrue(rules.checksPreflight, "on where the file says nothing, as Horizon never reads it")
-        XCTAssertTrue(rules.checksBoardConnectivity)
+        #expect(rules.holeSize(net: "x")?.diameterMin == 1)
+        #expect(rules.clearanceSameNet(net: nil, layer: 0).clearance(.pad, .via) == 5, "either way round")
+        #expect(rules.clearanceSameNet(net: nil, layer: 0).clearance(.pad, .padTH) == nil, "a pair it doesn't name")
+        #expect(rules.clearanceSameNet(net: nil, layer: -100).clearance(.pad, .via) == nil, "another layer's rule: none")
+        #expect(rules.shortedPads(componentID: "c", partID: "part-1", net: nil) != nil)
+        #expect(rules.shortedPads(componentID: "c", partID: "part-2", net: nil) == nil)
+        #expect(rules.clearanceSilkscreenExposedCopper.clearanceBottom == 9)
+        #expect(!rules.clearanceSilkscreenExposedCopper.padsOnly, "Horizon's default")
+        #expect(!rules.checksNetTies)
+        #expect(rules.checksPreflight, "on where the file says nothing, as Horizon never reads it")
+        #expect(rules.checksBoardConnectivity)
     }
 
-    func testTheLoaderKeepsWhatTheChecksReadOfTheBlockAndTheFile() throws {
+    @MainActor @Test func testTheLoaderKeepsWhatTheChecksReadOfTheBlockAndTheFile() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("rules-check-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         func vertex(_ x: Int, _ y: Int) -> JSONDictionary { ["type": "line", "position": [x, y]] }
         let board: JSONDictionary = [
             "type": "board", "uuid": "b", "name": "b",
@@ -718,17 +719,17 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
         let loaded = try HorizontalBoard.load(from: boardURL, blockURL: blockURL, planesURL: nil, poolURL: nil, diagnostics: &diagnostics)
 
         let facts = loaded.checkFacts
-        XCTAssertTrue(facts.hasBlock)
-        XCTAssertEqual(facts.componentsWithoutPart, [.init(id: "c1", label: "R1")])
-        XCTAssertEqual(facts.blockNetTies, [HorizontalNetTieDetails(id: "nt1", primaryID: "n1", secondaryID: "n2",
+        #expect(facts.hasBlock)
+        #expect(facts.componentsWithoutPart == [.init(id: "c1", label: "R1")])
+        #expect(facts.blockNetTies == [HorizontalNetTieDetails(id: "nt1", primaryID: "n1", secondaryID: "n2",
                                                                      primaryName: "VIN", secondaryName: "VOUT")])
-        XCTAssertEqual(facts.netTieBlockIDs, ["t1": "nt1"])
-        XCTAssertEqual(facts.heightRestrictions, [HorizontalHeightRestriction(id: "HR1", polygonID: "p1", height: 3_000_000)])
+        #expect(facts.netTieBlockIDs == ["t1": "nt1"])
+        #expect(facts.heightRestrictions == [HorizontalHeightRestriction(id: "HR1", polygonID: "p1", height: 3_000_000)])
     }
 
     /// MCP `check` reports each kind under its rule, at Horizon's level, and
     /// leaves out the preflight findings it already states its own way.
-    func testMCPCheckGivesEachKindItsCategory() {
+    @MainActor @Test func testMCPCheckGivesEachKindItsCategory() {
         let findings = [
             HorizontalBoardRuleFinding(kind: .trackWidth, level: .error, check: "too_narrow", title: "Track narrower than its rule allows",
                                        message: "Track width 0.100 mm is less than 0.200 mm", location: p(1, 2), objectIDs: ["t"], ruleID: "r"),
@@ -738,30 +739,30 @@ final class HorizontalBoardRulesCheckTests: XCTestCase {
             HorizontalBoardRuleFinding(kind: nil, level: .error, check: "short", title: "Copper joins two nets", message: "s"),
         ]
         let messages = HorizontalDispatchChecks.ruleMessages(findings)
-        XCTAssertEqual(messages.map(\.category), ["track_width", "plane", "preflight_checks"])
-        XCTAssertEqual(messages.map(\.level), ["error", "warning", "error"])
+        #expect(messages.map(\.category) == ["track_width", "plane", "preflight_checks"])
+        #expect(messages.map(\.level) == ["error", "warning", "error"])
         let width = messages[0].json
-        XCTAssertEqual(width["check"] as? String, "too_narrow")
-        XCTAssertEqual(width["x_mm"] as? Double, 1)
-        XCTAssertEqual((width["rule"] as? JSONDictionary)?["id"] as? String, "r")
-        XCTAssertTrue((width["detail"] as? String)?.hasPrefix("Track width 0.100 mm is less than 0.200 mm.") ?? false)
+        #expect((width["check"] as? String) == "too_narrow")
+        #expect((width["x_mm"] as? Double) == 1)
+        #expect(((width["rule"] as? JSONDictionary)?["id"] as? String) == "r")
+        #expect((width["detail"] as? String)?.hasPrefix("Track width 0.100 mm is less than 0.200 mm.") ?? false)
     }
 
     /// The whole pipeline on the new-document template: its GND via gives
     /// its GND planes copper to keep, they come poured, and MCP `check`
     /// finds nothing wrong with it.
-    func testMCPCheckRunsTheBoardChecksOnARealProject() throws {
+    @MainActor @Test func testMCPCheckRunsTheBoardChecksOnARealProject() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("rules-check-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        defer { try? FileManager.default.removeItem(at: root) }
         let packageURL = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newPouredProject().write(to: packageURL)
         let project = try HorizontalProject.load(from: packageURL)
 
         let report = HorizontalDispatchChecks.run(entry: HorizontalDispatchProjectEntry(handle: 1, url: project.baseURL, project: project), full: true)
         let messages = report["messages"] as? [JSONDictionary] ?? []
-        XCTAssertEqual(messages.filter { $0.string("level") == "error" }.map { $0.string("title") }, [], "\(messages)")
-        XCTAssertEqual(messages.filter { $0.string("category") == "preflight_checks" }.map { $0.string("title") }, [], "\(messages)")
+        #expect(messages.filter { $0.string("level") == "error" }.map { $0.string("title") } == [], "\(messages)")
+        #expect(messages.filter { $0.string("category") == "preflight_checks" }.map { $0.string("title") } == [], "\(messages)")
     }
 }
 

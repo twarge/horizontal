@@ -1,15 +1,15 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The blue box round a part another view selected sits where that part's
 /// selection box does: along its outline, pushed out as far, a few points
 /// whatever the zoom, rather than a fixed distance in millimetres that looked
 /// wider or tighter than the selection box as the view zoomed.
-final class HorizontalCrossSelectionOutlineTests: XCTestCase {
+@Suite struct HorizontalCrossSelectionOutlineTests {
     private let mm = 1_000_000.0
 
-    func testTheBlueBoxIsTheSelectionBoxsOutlinePushedOutAsFar() throws {
+    @Test func testTheBlueBoxIsTheSelectionBoxsOutlinePushedOutAsFar() throws {
         let rgba = { (value: Float) in HorizontalMetalRGBA(red: value, green: value, blue: value, alpha: 1) }
         for type in [HorizontalObjectType.boardPackage, .schematicSymbol] {
             let ref = HorizontalSelectableRef(id: "part", type: type)
@@ -28,12 +28,12 @@ final class HorizontalCrossSelectionOutlineTests: XCTestCase {
             ).lines.filter { $0.color == style.selectedOuterColor }
             let blue = HorizontalCanvasModeSupport.crossSelectionLines(for: [selectable]).lines
 
-            XCTAssertEqual(blue.count, 4, "\(type): a closed box")
-            XCTAssertEqual(blue.map(\.from), selection.map(\.from), "\(type): along the selection box's outline")
-            XCTAssertEqual(blue.map(\.to), selection.map(\.to))
-            XCTAssertEqual(blue.map { $0.normalOffset }, selection.map { $0.normalOffset }, "\(type): pushed out as far")
-            XCTAssertEqual(blue.first?.normalOffset, -HorizontalSelectable.selectionOutlineScreenMargin)
-            XCTAssertEqual(blue.first?.dashLength, 0, "solid, where the selection box is dashed")
+            #expect(blue.count == 4, "\(type): a closed box")
+            #expect(blue.map(\.from) == selection.map(\.from), "\(type): along the selection box's outline")
+            #expect(blue.map(\.to) == selection.map(\.to))
+            #expect(blue.map { $0.normalOffset } == selection.map { $0.normalOffset }, "\(type): pushed out as far")
+            #expect(blue.first?.normalOffset == -HorizontalSelectable.selectionOutlineScreenMargin)
+            #expect(blue.first?.dashLength == 0, "solid, where the selection box is dashed")
         }
     }
 }

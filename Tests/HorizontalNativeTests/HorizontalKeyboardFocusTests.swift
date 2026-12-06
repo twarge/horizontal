@@ -2,7 +2,7 @@
 import AppKit
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The keyboard goes to a text field or to a canvas, never both: a click on the
@@ -10,7 +10,7 @@ import XCTest
 /// canvas's keyboard-focus badge stands down (Board A, 2026-10-13). A list with
 /// the keyboard, such as the Pools pane's table, is treated the same (128).
 @MainActor
-final class HorizontalKeyboardFocusTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct HorizontalKeyboardFocusTests {
     private func window(with views: [NSView]) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -22,12 +22,12 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
     }
 
     private func click(at point: NSPoint, in window: NSWindow) throws -> NSEvent {
-        try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+        try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
             eventNumber: 0, clickCount: 1, pressure: 1))
     }
 
-    func testClickOnTheCanvasTakesTheKeyboardFromATextField() throws {
+    @Test func testClickOnTheCanvasTakesTheKeyboardFromATextField() throws {
         _ = NSApplication.shared
         let canvas = TrackpadCanvasMonitor.MonitorView(frame: NSRect(x: 0, y: 0, width: 200, height: 300))
         let field = NSTextField(frame: NSRect(x: 220, y: 130, width: 160, height: 24))
@@ -37,22 +37,22 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         canvas.onRequestKeyboardFocus = { focusRequests += 1 }
         let handle = canvas.makeEventHandler()
 
-        XCTAssertTrue(window.makeFirstResponder(field))
-        XCTAssertTrue(window.firstResponder is NSTextView, "the field editor has the keyboard")
+        #expect(window.makeFirstResponder(field))
+        #expect(window.firstResponder is NSTextView, "the field editor has the keyboard")
         _ = handle(try click(at: NSPoint(x: 100, y: 150), in: window))
-        XCTAssertTrue(window.firstResponder === canvas)
-        XCTAssertEqual(focusRequests, 1)
+        #expect(window.firstResponder === canvas)
+        #expect(focusRequests == 1)
 
         // A text view drawn over the canvas keeps the keyboard when clicked.
         let overlay = NSTextView(frame: NSRect(x: 20, y: 20, width: 80, height: 40))
         canvas.addSubview(overlay)
-        XCTAssertTrue(window.makeFirstResponder(overlay))
+        #expect(window.makeFirstResponder(overlay))
         _ = handle(try click(at: NSPoint(x: 40, y: 40), in: window))
-        XCTAssertTrue(window.firstResponder === overlay)
+        #expect(window.firstResponder === overlay)
     }
 
     private func key(_ characters: String, keyCode: UInt16, in window: NSWindow) throws -> NSEvent {
-        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
             windowNumber: window.windowNumber, context: nil, characters: characters,
             charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
     }
@@ -84,7 +84,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
     /// table, takes its arrows, letters and Delete, even while a canvas pane
     /// holds the keyboard focus. Before, the canvas's monitor took them first:
     /// Down nudged the canvas's selection and the table never moved.
-    func testAListWithTheKeyboardTakesItsOwnKeysFromAFocusedCanvas() throws {
+    @Test func testAListWithTheKeyboardTakesItsOwnKeysFromAFocusedCanvas() throws {
         _ = NSApplication.shared
         let canvas = TrackpadCanvasMonitor.MonitorView(frame: NSRect(x: 0, y: 0, width: 200, height: 300))
         let (scroll, table) = table(rows: 5, frame: NSRect(x: 220, y: 20, width: 160, height: 260))
@@ -98,26 +98,26 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         let handle = canvas.makeEventHandler()
 
         // With nothing else holding the keyboard, the canvas takes Down.
-        XCTAssertNil(handle(try downArrow(in: window)))
-        XCTAssertEqual(nudges, 1)
+        #expect(handle(try downArrow(in: window)) == nil)
+        #expect(nudges == 1)
 
-        XCTAssertTrue(window.makeFirstResponder(table))
+        #expect(window.makeFirstResponder(table))
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         let down = try downArrow(in: window)
-        XCTAssertNotNil(handle(down), "the table's Down is the table's")
-        XCTAssertNotNil(handle(try key("r", keyCode: 15, in: window)), "and so are its letters")
-        XCTAssertNotNil(handle(try key(String(UnicodeScalar(NSDeleteCharacter)!), keyCode: 51, in: window)), "and Delete")
-        XCTAssertEqual(nudges, 1)
-        XCTAssertTrue(commands.isEmpty)
+        #expect(handle(down) != nil, "the table's Down is the table's")
+        #expect(handle(try key("r", keyCode: 15, in: window)) != nil, "and so are its letters")
+        #expect(handle(try key(String(UnicodeScalar(NSDeleteCharacter)!), keyCode: 51, in: window)) != nil, "and Delete")
+        #expect(nudges == 1)
+        #expect(commands.isEmpty)
         window.sendEvent(down)
-        XCTAssertEqual(table.selectedRow, 1, "the arrow moved the table's selection")
+        #expect(table.selectedRow == 1, "the arrow moved the table's selection")
 
         // An interaction in progress still takes its own keys.
         canvas.handlesInteractionKeys = true
-        XCTAssertNil(handle(try key("\u{1b}", keyCode: 53, in: window)))
-        XCTAssertEqual(commands.count, 1)
+        #expect(handle(try key("\u{1b}", keyCode: 53, in: window)) == nil)
+        #expect(commands.count == 1)
         guard case .cancelInteraction? = commands.first else {
-            return XCTFail("Escape cancels the interaction: \(commands)")
+            Issue.record("Escape cancels the interaction: \(commands)"); return
         }
     }
 
@@ -126,7 +126,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
     }
 
     private func rightClick(at point: NSPoint, in window: NSWindow) throws -> NSEvent {
-        try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [],
+        try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
             eventNumber: 0, clickCount: 1, pressure: 1))
     }
@@ -137,7 +137,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
     /// field, or Tab made it. Up moved the board's selection: the board's
     /// monitor took every key while its canvas was first responder, whichever
     /// pane had the keyboard. The pane with the keyboard takes them now.
-    func testTheKeyboardFocusedPaneTakesTheArrowsFromACanvasLeftFirstResponder() throws {
+    @Test func testTheKeyboardFocusedPaneTakesTheArrowsFromACanvasLeftFirstResponder() throws {
         _ = NSApplication.shared
         let board = TrackpadCanvasMonitor.MonitorView(frame: NSRect(x: 0, y: 0, width: 200, height: 300))
         let schematic = TrackpadCanvasMonitor.MonitorView(frame: NSRect(x: 200, y: 0, width: 200, height: 300))
@@ -163,26 +163,26 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
 
         update()
         send(try rightClick(at: NSPoint(x: 100, y: 150), in: window))
-        XCTAssertTrue(window.firstResponder === board)
+        #expect(window.firstResponder === board)
         update()
         send(try click(at: NSPoint(x: 300, y: 150), in: window))
-        XCTAssertEqual(focused, .schematic)
-        XCTAssertTrue(window.firstResponder === board, "a click on a canvas takes the keyboard only from a field or list")
+        #expect(focused == .schematic)
+        #expect(window.firstResponder === board, "a click on a canvas takes the keyboard only from a field or list")
         update()
         send(try upArrow(in: window))
-        XCTAssertEqual(nudged, [.schematic], "Up is the schematic's")
+        #expect(nudged == [.schematic], "Up is the schematic's")
 
         // A right-click on the board gives it the keys at once, before its
         // pane's focus comes back round.
         send(try rightClick(at: NSPoint(x: 100, y: 150), in: window))
-        XCTAssertEqual(focused, .board)
+        #expect(focused == .board)
         send(try upArrow(in: window))
-        XCTAssertEqual(nudged, [.schematic, .board])
+        #expect(nudged == [.schematic, .board])
     }
 
     /// The same for a SwiftUI `Table`, which is what the Pools pane shows: it
     /// is an `NSTableView` underneath, so the canvas leaves it its keys.
-    func testASwiftUITableIsAListThatTakesItsOwnKeys() async throws {
+    @Test func testASwiftUITableIsAListThatTakesItsOwnKeys() async throws {
         _ = NSApplication.shared
         struct Rows: View {
             struct Row: Identifiable { var id: Int }
@@ -208,24 +208,24 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(30))
             swiftUITable = find(hosted)
         }
-        let table = try XCTUnwrap(swiftUITable)
-        XCTAssertTrue(table.isKeyboardList)
+        let table = try #require(swiftUITable)
+        #expect(table.isKeyboardList)
         var nudges = 0
         canvas.onMoveSelectionByGrid = { _, _ in nudges += 1 }
-        XCTAssertTrue(window.makeFirstResponder(table))
+        #expect(window.makeFirstResponder(table))
         let down = try downArrow(in: window)
-        XCTAssertNotNil(canvas.makeEventHandler()(down))
-        XCTAssertEqual(nudges, 0)
+        #expect(canvas.makeEventHandler()(down) != nil)
+        #expect(nudges == 0)
         window.sendEvent(down)
         try await Task.sleep(for: .milliseconds(50))
-        XCTAssertEqual(table.selectedRow, 1, "the SwiftUI table's selection moved")
+        #expect(table.selectedRow == 1, "the SwiftUI table's selection moved")
     }
 
     /// A click on the canvas takes the keyboard back from a list, as it does
     /// from a field, so the canvas's keys work again; a click on the list
     /// leaves it there. An interaction started from the list, as Place's
     /// double-click starts one, takes the keyboard as it does from a field.
-    func testTheCanvasTakesTheKeyboardBackFromAList() async throws {
+    @Test func testTheCanvasTakesTheKeyboardBackFromAList() async throws {
         _ = NSApplication.shared
         let canvas = TrackpadCanvasMonitor.MonitorView(frame: NSRect(x: 0, y: 0, width: 200, height: 300))
         let (scroll, table) = table(rows: 5, frame: NSRect(x: 220, y: 20, width: 160, height: 260))
@@ -233,16 +233,16 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         defer { window.close() }
         let handle = canvas.makeEventHandler()
 
-        XCTAssertTrue(window.makeFirstResponder(table))
+        #expect(window.makeFirstResponder(table))
         _ = handle(try click(at: NSPoint(x: 300, y: 150), in: window))
-        XCTAssertTrue(window.firstResponder === table, "a click on the list is the list's")
+        #expect(window.firstResponder === table, "a click on the list is the list's")
         _ = handle(try click(at: NSPoint(x: 100, y: 150), in: window))
-        XCTAssertTrue(window.firstResponder === canvas)
+        #expect(window.firstResponder === canvas)
 
-        XCTAssertTrue(window.makeFirstResponder(table))
+        #expect(window.makeFirstResponder(table))
         canvas.handlesInteractionKeys = true
         try await Task.sleep(for: .milliseconds(50))
-        XCTAssertTrue(window.firstResponder === canvas, "the interaction has the keyboard")
+        #expect(window.firstResponder === canvas, "the interaction has the keyboard")
     }
 
     private final class DocumentState: ObservableObject {
@@ -270,8 +270,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
     /// keeps it when the window becomes key rather than passing it to the
     /// navigator's outline, and the outline is in the key view loop only with
     /// Keyboard Navigation on. Without it the loop holds just the canvases.
-    func testAProjectWindowOpensWithNoListHoldingTheKeyboard() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for the canvases") }
+    @Test(.requiresMetal) func testAProjectWindowOpensWithNoListHoldingTheKeyboard() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("initial-focus-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
@@ -279,7 +278,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         let state = DocumentState()
         state.document.archive = try HorizontalProjectArchive.snapshot(from: root)
         let project = try HorizontalProject.load(from: root)
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "initial-focus-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults(suiteName: "initial-focus-\(UUID().uuidString)"))
         let hosted = NSHostingView(rootView: Workspace(state: state, project: project)
             .environment(HorizontalAppearanceSettings(defaults: defaults)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 700),
@@ -291,7 +290,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         func lists(_ view: NSView) -> [NSTableView] { ((view as? NSTableView).map { [$0] } ?? []) + view.subviews.flatMap(lists) }
         let deadline = Date().addingTimeInterval(10)
         while lists(hosted).isEmpty, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
-        let navigator = try XCTUnwrap(lists(hosted).first, "the navigator's outline")
+        let navigator = try #require(lists(hosted).first, "the navigator's outline")
         // The canvases come up after the navigator, once their sheet and board
         // load; a slow machine probes the key-view loop before they are there,
         // and finds it empty.
@@ -301,23 +300,23 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         while !canvases(hosted).contains(where: { !$0.visibleRect.isEmpty && !$0.isHiddenOrHasHiddenAncestor }), Date() < deadline {
             try await Task.sleep(for: .milliseconds(50))
         }
-        XCTAssertFalse(canvases(hosted).isEmpty, "the canvases are up")
+        #expect(!canvases(hosted).isEmpty, "the canvases are up")
 
         // What the window does when it first becomes key: its initial first
         // responder takes the keyboard, and SwiftUI hears the window is key.
-        let initial = try XCTUnwrap(window.initialFirstResponder)
-        XCTAssertTrue(initial === hosted)
-        XCTAssertTrue(window.makeFirstResponder(initial))
+        let initial = try #require(window.initialFirstResponder)
+        #expect(initial === hosted)
+        #expect(window.makeFirstResponder(initial))
         window.becomeKey()
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         try await Task.sleep(for: .milliseconds(500))
-        XCTAssertFalse(window.firstResponder?.isKeyboardList ?? false,
-                       "the window opens with \(String(describing: window.firstResponder)) holding the keyboard")
-        XCTAssertFalse(window.firstResponder === navigator)
+        #expect(!(window.firstResponder?.isKeyboardList ?? false),
+                "the window opens with \(String(describing: window.firstResponder)) holding the keyboard")
+        #expect(!(window.firstResponder === navigator))
 
         if !NSApp.isFullKeyboardAccessEnabled {
-            XCTAssertFalse(navigator.canBecomeKeyView, "without Keyboard Navigation the outline takes the keyboard only from a click")
-            XCTAssertTrue(window.makeFirstResponder(nil))
+            #expect(!navigator.canBecomeKeyView, "without Keyboard Navigation the outline takes the keyboard only from a click")
+            #expect(window.makeFirstResponder(nil))
             window.selectNextKeyView(nil)
             // What the loop holds, so a failure on a machine this passes
             // elsewhere on says what came first instead.
@@ -327,12 +326,12 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
                 chain.append(view.map { NSStringFromClass(type(of: $0)) } ?? "nil")
                 view = view?.nextValidKeyView
             }
-            XCTAssertTrue(window.firstResponder is TrackpadCanvasMonitor.MonitorView,
-                          "the first key view is a canvas, not \(String(describing: window.firstResponder)); loop \(chain), sheet \(String(describing: window.attachedSheet))")
+            #expect(window.firstResponder is TrackpadCanvasMonitor.MonitorView,
+                    "the first key view is a canvas, not \(String(describing: window.firstResponder)); loop \(chain), sheet \(String(describing: window.attachedSheet))")
         }
     }
 
-    func testWorkspaceReportsWhenATextFieldHasTheKeyboard() throws {
+    @Test func testWorkspaceReportsWhenATextFieldHasTheKeyboard() async throws {
         _ = NSApplication.shared
         let monitor = WorkspaceKeyCommandMonitor.KeyCommandMonitorView(frame: .zero)
         let field = NSTextField(frame: NSRect(x: 20, y: 130, width: 160, height: 24))
@@ -340,23 +339,25 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
         monitor.onControlKeyboardFocusChange = { reports.append($0) }
         let window = window(with: [monitor, field])
         defer { window.close() }
-        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        // The focus reports come on the main queue, which runs while the test
+        // waits and frees the main actor.
+        func settle() async { try? await Task.sleep(for: .milliseconds(50)) }
 
-        settle()
-        XCTAssertEqual(reports, [false])
-        XCTAssertTrue(window.makeFirstResponder(field))
-        settle()
-        XCTAssertEqual(reports, [false, true])
-        XCTAssertTrue(window.makeFirstResponder(nil))
-        settle()
-        XCTAssertEqual(reports, [false, true, false])
+        await settle()
+        #expect(reports == [false])
+        #expect(window.makeFirstResponder(field))
+        await settle()
+        #expect(reports == [false, true])
+        #expect(window.makeFirstResponder(nil))
+        await settle()
+        #expect(reports == [false, true, false])
 
         // A list with the keyboard stands the canvas's badge down too (128).
         let (scroll, table) = table(rows: 3, frame: NSRect(x: 200, y: 20, width: 160, height: 100))
         window.contentView?.addSubview(scroll)
-        XCTAssertTrue(window.makeFirstResponder(table))
-        settle()
-        XCTAssertEqual(reports, [false, true, false, true])
+        #expect(window.makeFirstResponder(table))
+        await settle()
+        #expect(reports == [false, true, false, true])
     }
 }
 #endif

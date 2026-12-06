@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
@@ -11,7 +11,13 @@ import HorizontalProjectIO
 /// HORIZONTAL_SPOTLIGHT_RENDERS to a folder for a picture of the Parts pane's
 /// marks.
 @MainActor
-final class HorizontalSpotlightFramingTests: XCTestCase {
+@Suite(.serialized(on: .appKit, .standardDefaults, .dispatchSessions)) final class HorizontalSpotlightFramingTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     private let mm = 1_000_000.0
 
     // MARK: - Where each view is framed
@@ -51,17 +57,17 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
     }
 
     private func assertRect(_ rect: HorizontalRect?, minX: Double, minY: Double, maxX: Double, maxY: Double,
-                            file: StaticString = #filePath, line: UInt = #line) {
+                            sourceLocation: SourceLocation = #_sourceLocation) {
         guard let rect else {
-            return XCTFail("no rectangle", file: file, line: line)
+            Issue.record("no rectangle", sourceLocation: sourceLocation); return
         }
-        XCTAssertEqual(rect.minX / mm, minX, accuracy: 0.001, "minX", file: file, line: line)
-        XCTAssertEqual(rect.minY / mm, minY, accuracy: 0.001, "minY", file: file, line: line)
-        XCTAssertEqual(rect.maxX / mm, maxX, accuracy: 0.001, "maxX", file: file, line: line)
-        XCTAssertEqual(rect.maxY / mm, maxY, accuracy: 0.001, "maxY", file: file, line: line)
+        expectEqual(rect.minX / mm, minX, accuracy: 0.001, "minX", sourceLocation: sourceLocation)
+        expectEqual(rect.minY / mm, minY, accuracy: 0.001, "minY", sourceLocation: sourceLocation)
+        expectEqual(rect.maxX / mm, maxX, accuracy: 0.001, "maxX", sourceLocation: sourceLocation)
+        expectEqual(rect.maxY / mm, maxY, accuracy: 0.001, "maxY", sourceLocation: sourceLocation)
     }
 
-    func testTheBoardIsFramedOnTheSpotlitPartsPadsAndTheNetsCopper() {
+    @Test func testTheBoardIsFramedOnTheSpotlitPartsPadsAndTheNetsCopper() {
         let board = board()
         // R1's pads span 8.5…11.5 × 9.5…10.5 mm, and the 3 mm margin.
         assertRect(HorizontalSpotlightFraming.boardRect(board, netIDs: [], componentIDs: ["c-r1"]),
@@ -73,15 +79,15 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
         // A net of a via alone still has somewhere to be.
         assertRect(HorizontalSpotlightFraming.boardRect(board, netIDs: ["N2"], componentIDs: []),
                    minX: 21, minY: -4, maxX: 29, maxY: 4)
-        XCTAssertNil(HorizontalSpotlightFraming.boardRect(board, netIDs: ["n3"], componentIDs: ["c-r9"]), "nothing of it on the board")
+        #expect(HorizontalSpotlightFraming.boardRect(board, netIDs: ["n3"], componentIDs: ["c-r9"]) == nil, "nothing of it on the board")
     }
 
-    func testASidedViewTurnsToTheSideEverySpotlitPartIsOn() {
+    @Test func testASidedViewTurnsToTheSideEverySpotlitPartIsOn() {
         let board = board()
-        XCTAssertEqual(HorizontalSpotlightFraming.boardSide(board, componentIDs: ["c-r1"]), .top)
-        XCTAssertEqual(HorizontalSpotlightFraming.boardSide(board, componentIDs: ["C-R2"]), .bottom)
-        XCTAssertNil(HorizontalSpotlightFraming.boardSide(board, componentIDs: ["c-r1", "c-r2"]), "one on each side: stay")
-        XCTAssertNil(HorizontalSpotlightFraming.boardSide(board, componentIDs: []))
+        #expect(HorizontalSpotlightFraming.boardSide(board, componentIDs: ["c-r1"]) == .top)
+        #expect(HorizontalSpotlightFraming.boardSide(board, componentIDs: ["C-R2"]) == .bottom)
+        #expect(HorizontalSpotlightFraming.boardSide(board, componentIDs: ["c-r1", "c-r2"]) == nil, "one on each side: stay")
+        #expect(HorizontalSpotlightFraming.boardSide(board, componentIDs: []) == nil)
     }
 
     /// The starter project's top block, its one sheet as page 1 with R1 on
@@ -89,10 +95,10 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
     private func project() throws -> HorizontalProject {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("spotlight-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        teardown.add { try? FileManager.default.removeItem(at: root) }
         var project = try HorizontalProject.load(from: root)
-        var schematic = try XCTUnwrap(project.schematics.first)
-        var first = try XCTUnwrap(schematic.schematic.sheets.first)
+        var schematic = try #require(project.schematics.first)
+        var first = try #require(schematic.schematic.sheets.first)
         var second = first
         second.id = "page-2"
         second.index = first.index + 1
@@ -108,43 +114,43 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
         return project
     }
 
-    func testTheSchematicTurnsToTheSheetThatDrawsTheMostOfIt() throws {
+    @Test func testTheSchematicTurnsToTheSheetThatDrawsTheMostOfIt() throws {
         let project = try project()
         let block = project.schematics[0].block.uuid
         let page1 = project.schematics[0].schematic.sheets[0].id
 
         let r1 = HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: ["C-R1"], currentSheetID: "page-2")
-        XCTAssertEqual(r1?.sheetID, page1)
-        XCTAssertEqual(r1?.blockID, block)
+        #expect(r1?.sheetID == page1)
+        #expect(r1?.blockID == block)
         // 20 mm about the symbol, as zoom_to frames one, and the margin.
         assertRect(r1?.rect, minX: 87, minY: 37, maxX: 113, maxY: 63)
 
-        XCTAssertEqual(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: ["c-r1", "c-r2", "c-r3"], currentSheetID: page1)?.sheetID,
-                       "page-2", "two of the three are on page 2")
+        #expect(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: ["c-r1", "c-r2", "c-r3"], currentSheetID: page1)?.sheetID
+                == "page-2", "two of the three are on page 2")
         // One each: the page showing keeps it.
-        XCTAssertEqual(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: ["c-r1", "c-r2"], currentSheetID: "page-2")?.sheetID, "page-2")
-        XCTAssertEqual(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: ["c-r1", "c-r2"], currentSheetID: page1)?.sheetID, page1)
+        #expect(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: ["c-r1", "c-r2"], currentSheetID: "page-2")?.sheetID == "page-2")
+        #expect(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: ["c-r1", "c-r2"], currentSheetID: page1)?.sheetID == page1)
         // A net alone: where its wire is.
         let net = HorizontalSpotlightFraming.sheetTarget(project, netIDs: ["N1"], componentIDs: [], currentSheetID: page1)
-        XCTAssertEqual(net?.sheetID, "page-2")
+        #expect(net?.sheetID == "page-2")
         assertRect(net?.rect, minX: 37, minY: 57, maxX: 123, maxY: 63)
-        XCTAssertNil(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: [], currentSheetID: page1))
-        XCTAssertNil(HorizontalSpotlightFraming.sheetTarget(project, netIDs: ["n9"], componentIDs: ["c-r9"], currentSheetID: page1))
+        #expect(HorizontalSpotlightFraming.sheetTarget(project, netIDs: [], componentIDs: [], currentSheetID: page1) == nil)
+        #expect(HorizontalSpotlightFraming.sheetTarget(project, netIDs: ["n9"], componentIDs: ["c-r9"], currentSheetID: page1) == nil)
     }
 
     // MARK: - The Parts pane
 
-    func testAPartsRowShowsTheSelectionAndTheSpotlight() {
+    @Test func testAPartsRowShowsTheSelectionAndTheSpotlight() {
         func mark(_ id: String, selected: Set<String> = [], spotlit: Set<String>? = nil, dims: Bool = true) -> HorizontalPartBrowserView.RowMark {
             HorizontalPartBrowserView.rowMark(partID: id, selected: selected, spotlit: spotlit, dimsOthers: dims)
         }
-        XCTAssertEqual(mark("P-A"), .none)
-        XCTAssertEqual(mark("P-A", selected: ["p-a"]), .selected, "ids match whatever their case")
-        XCTAssertEqual(mark("P-A", spotlit: ["p-b"]), .dimmed, "Spotlight leaves it out")
-        XCTAssertEqual(mark("P-B", spotlit: ["p-b"]), .none)
-        XCTAssertEqual(mark("P-A", spotlit: ["p-b"], dims: false), .none, "As Is dims nothing")
-        XCTAssertEqual(mark("P-A", selected: ["p-a"], spotlit: ["p-b"]), .selected, "the selection shows through a spotlight")
-        XCTAssertEqual(mark("P-A", spotlit: []), .dimmed, "spotlit components fitted with nothing listed")
+        #expect(mark("P-A") == .none)
+        #expect(mark("P-A", selected: ["p-a"]) == .selected, "ids match whatever their case")
+        #expect(mark("P-A", spotlit: ["p-b"]) == .dimmed, "Spotlight leaves it out")
+        #expect(mark("P-B", spotlit: ["p-b"]) == .none)
+        #expect(mark("P-A", spotlit: ["p-b"], dims: false) == .none, "As Is dims nothing")
+        #expect(mark("P-A", selected: ["p-a"], spotlit: ["p-b"]) == .selected, "the selection shows through a spotlight")
+        #expect(mark("P-A", spotlit: []) == .dimmed, "spotlit components fitted with nothing listed")
     }
 
     @MainActor private final class PartsState: ObservableObject {
@@ -176,7 +182,7 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
         return predicate()
     }
 
-    func testTheSpotlightScrollsThePartsListToItsFirstPart() async throws {
+    @Test func testTheSpotlightScrollsThePartsListToItsFirstPart() async throws {
         _ = NSApplication.shared
         let parts = (0..<80).map { index in
             HorizontalPoolPart(id: String(format: "p-%02d", index), mpn: String(format: "PART-%02d", index), manufacturer: "", partDescription: "",
@@ -192,25 +198,25 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { self.table(in: hosted)?.numberOfRows == 80 }
-        XCTAssertTrue(mounted, "the list is up")
-        let table = try XCTUnwrap(table(in: hosted))
+        #expect(mounted, "the list is up")
+        let table = try #require(table(in: hosted))
         func shows(_ row: Int) -> Bool {
             table.rows(in: table.visibleRect).contains(row)
         }
-        XCTAssertTrue(shows(0))
-        XCTAssertFalse(shows(70), "precondition: the list scrolls")
+        #expect(shows(0))
+        #expect(!shows(70), "precondition: the list scrolls")
 
         state.selected = ["p-02"]
         state.spotlit = ["p-70", "p-75"]
         try await Task.sleep(for: .milliseconds(200))
-        XCTAssertFalse(shows(70), "marking it scrolls nothing")
+        #expect(!shows(70), "marking it scrolls nothing")
         write(hosted, name: "parts-marks")
 
         state.token += 1
         let scrolled = await settle { shows(70) }
-        XCTAssertTrue(scrolled, "the first spotlit part comes into view")
+        #expect(scrolled, "the first spotlit part comes into view")
         write(hosted, name: "parts-spotlight-scrolled")
-        XCTAssertEqual(table.selectedRowIndexes, [], "the list's own selection is left alone")
+        #expect(table.selectedRowIndexes == [], "the list's own selection is left alone")
     }
 
     private func write(_ view: NSView, name: String) {
@@ -254,19 +260,18 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
     /// leaves the board where it is while the via is in view, and scrolls it
     /// to the via at the same zoom once it is out of view; off, the board
     /// stays where it was.
-    func testWithTheSettingOnASpotlightScrollsTheBoardToItOnlyWhenItIsOutOfView() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testWithTheSettingOnASpotlightScrollsTheBoardToItOnlyWhenItIsOutOfView() async throws {
         _ = NSApplication.shared
         let key = HorizontalSpotlightFraming.framesEveryViewKey
         let previous = UserDefaults.standard.object(forKey: key)
-        addTeardownBlock { @MainActor in
+        teardown.add {
             if let previous { UserDefaults.standard.set(previous, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
         }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("spotlight-frame-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
         defer { try? FileManager.default.removeItem(at: root) }
         let project = try HorizontalProject.load(from: root)
-        let gnd = try XCTUnwrap(project.board?.vias.first?.netID, "the starter via is on GND")
+        let gnd = try #require(project.board?.vias.first?.netID, "the starter via is on GND")
         let spot = Spot(try HorizontalProjectArchive.snapshot(from: root))
         let defaults = UserDefaults(suiteName: "spotlight-frame-\(UUID().uuidString)")!
         let hosted = NSHostingView(rootView: Workspace(spot: spot, project: project)
@@ -288,39 +293,39 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
             view.minX < 25 * mm && view.maxX > 25 * mm && view.minY < 0 && view.maxY > 0
         }
         let up = await settle(timeout: 10) { (bounds()?.width ?? 0) > 0 }
-        XCTAssertTrue(up, "the board shows")
-        let fitted = try XCTUnwrap(bounds())
-        XCTAssertTrue(showsVia(fitted), "it starts fitted to the board, the via in view")
+        #expect(up, "the board shows")
+        let fitted = try #require(bounds())
+        #expect(showsVia(fitted), "it starts fitted to the board, the via in view")
 
         UserDefaults.standard.set(true, forKey: key)
         spot.highlightedNets = [gnd]
         spot.request += 1
         try await Task.sleep(for: .milliseconds(300))
-        let still = try XCTUnwrap(bounds())
-        XCTAssertEqual(still.minX, fitted.minX, accuracy: 1, "in view, the board doesn't move")
-        XCTAssertEqual(still.width, fitted.width, accuracy: 1, "nor zoom")
+        let still = try #require(bounds())
+        expectEqual(still.minX, fitted.minX, accuracy: 1, "in view, the board doesn't move")
+        expectEqual(still.width, fitted.width, accuracy: 1, "nor zoom")
 
         // Zoomed in on the far corner, the via out of view.
-        try XCTUnwrap(live()).frame(.board, HorizontalRect(center: HorizontalPoint(x: -20 * mm, y: -20 * mm), size: 8 * mm))
+        try #require(live()).frame(.board, HorizontalRect(center: HorizontalPoint(x: -20 * mm, y: -20 * mm), size: 8 * mm))
         let away = await settle { bounds().map { !showsVia($0) && $0.width < 20 * mm } ?? false }
-        XCTAssertTrue(away, "zoomed in away from the via: \(String(describing: bounds()))")
-        let zoomed = try XCTUnwrap(bounds())
+        #expect(away, "zoomed in away from the via: \(String(describing: bounds()))")
+        let zoomed = try #require(bounds())
 
         UserDefaults.standard.set(false, forKey: key)
         spot.request += 1
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(try XCTUnwrap(bounds()).minX, zoomed.minX, accuracy: 1, "off, the board stays")
+        try expectEqual(#require(bounds()).minX, zoomed.minX, accuracy: 1, "off, the board stays")
 
         // Never set is on.
         UserDefaults.standard.removeObject(forKey: key)
-        XCTAssertTrue(HorizontalSpotlightFraming.framesEveryViewByDefault)
+        #expect(HorizontalSpotlightFraming.framesEveryViewByDefault)
         spot.request += 1
         let scrolled = await settle { bounds().map(showsVia) ?? false }
-        XCTAssertTrue(scrolled, "scrolled to the via: \(String(describing: bounds()))")
-        let after = try XCTUnwrap(bounds())
-        XCTAssertEqual(after.width, zoomed.width, accuracy: zoomed.width * 0.001, "at the zoom it was at")
-        XCTAssertEqual(after.height, zoomed.height, accuracy: zoomed.height * 0.001)
-        XCTAssertEqual(after.center.x, 25 * mm, accuracy: 0.6 * mm, "centred on the via")
+        #expect(scrolled, "scrolled to the via: \(String(describing: bounds()))")
+        let after = try #require(bounds())
+        expectEqual(after.width, zoomed.width, accuracy: zoomed.width * 0.001, "at the zoom it was at")
+        expectEqual(after.height, zoomed.height, accuracy: zoomed.height * 0.001)
+        expectEqual(after.center.x, 25 * mm, accuracy: 0.6 * mm, "centred on the via")
     }
 }
 #endif

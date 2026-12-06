@@ -1,12 +1,12 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The diffpair rule, read at last: the first enabled one by order whose net
 /// class is the pair's (its primary's) and whose layer is the route's or any,
 /// and what the route inspector shows of it for a net in a pair.
 @MainActor
-final class HorizontalDiffpairRuleTests: XCTestCase {
+@Suite struct HorizontalDiffpairRuleTests {
     private let tx = "11111111-1111-4111-8111-111111111111"
     private let txn = "22222222-2222-4222-8222-222222222222"
     private let other = "33333333-3333-4333-8333-333333333333"
@@ -36,22 +36,22 @@ final class HorizontalDiffpairRuleTests: XCTestCase {
          ] as JSONDictionary]
     }
 
-    func testThePairsRuleIsItsPrimarysClassOnTheLayer() {
+    @Test func testThePairsRuleIsItsPrimarysClassOnTheLayer() {
         let rules = HorizontalBoardRules(rules: rulesJSON, netDetails: details)
-        XCTAssertEqual(rules.diffpairRules.map(\.id), ["r-off", "r-top", "r-any"], "by order")
-        XCTAssertEqual(rules.diffpair(net: tx, layer: 0)?.id, "r-top")
-        XCTAssertEqual(rules.diffpair(net: txn.uppercased(), layer: 0)?.id, "r-top", "the secondary by its primary's class")
-        XCTAssertEqual(rules.diffpair(net: tx, layer: -100)?.id, "r-any")
+        #expect(rules.diffpairRules.map(\.id) == ["r-off", "r-top", "r-any"], "by order")
+        #expect(rules.diffpair(net: tx, layer: 0)?.id == "r-top")
+        #expect(rules.diffpair(net: txn.uppercased(), layer: 0)?.id == "r-top", "the secondary by its primary's class")
+        #expect(rules.diffpair(net: tx, layer: -100)?.id == "r-any")
         let rule = rules.diffpair(net: txn, layer: -100)
-        XCTAssertEqual(rule?.trackWidth, 120_000)
-        XCTAssertEqual(rule?.trackGap, 100_000)
-        XCTAssertEqual(rule?.viaGap, 300_000)
-        XCTAssertEqual(rule?.pitch, 220_000)
-        XCTAssertNil(rules.diffpair(net: other, layer: 0), "no rule takes its class")
-        XCTAssertNil(rules.diffpair(net: nil, layer: 0))
+        #expect(rule?.trackWidth == 120_000)
+        #expect(rule?.trackGap == 100_000)
+        #expect(rule?.viaGap == 300_000)
+        #expect(rule?.pitch == 220_000)
+        #expect(rules.diffpair(net: other, layer: 0) == nil, "no rule takes its class")
+        #expect(rules.diffpair(net: nil, layer: 0) == nil)
     }
 
-    func testTheRouteInspectorShowsThePairAndItsRule() throws {
+    @Test func testTheRouteInspectorShowsThePairAndItsRule() throws {
         var board = HorizontalBoard(
             url: URL(fileURLWithPath: "/tmp/pair-rule.hprj"), uuid: "b", name: "pair rule",
             grid: .boardDefault,
@@ -74,21 +74,21 @@ final class HorizontalDiffpairRuleTests: XCTestCase {
                 layer: layer, netID: net, width: 150_000, widthSource: .fallback, hasStarted: true, isRouterMode: false,
                 route: [], connecting: [], via: nil, viaArmed: false, customVia: false, rulesRevision: 0))
         }
-        let secondary = try XCTUnwrap(state(net: txn, layer: 0).diffpair)
-        XCTAssertEqual(secondary.partnerName, "TX+")
-        XCTAssertFalse(secondary.isPrimary)
-        XCTAssertEqual(secondary.rule?.id, "r-top")
-        XCTAssertEqual(secondary.ruleBrief, "Net class Fast on Top Copper")
-        XCTAssertEqual(secondary.clearance, 125_000)
-        XCTAssertEqual(secondary.gap, 150_000)
-        XCTAssertNil(secondary.gapWarning)
+        let secondary = try #require(state(net: txn, layer: 0).diffpair)
+        #expect(secondary.partnerName == "TX+")
+        #expect(!secondary.isPrimary)
+        #expect(secondary.rule?.id == "r-top")
+        #expect(secondary.ruleBrief == "Net class Fast on Top Copper")
+        #expect(secondary.clearance == 125_000)
+        #expect(secondary.gap == 150_000)
+        #expect(secondary.gapWarning == nil)
 
         // On the bottom the rule's gap is under the clearance, which wins.
-        let bottom = try XCTUnwrap(state(net: tx, layer: -100).diffpair)
-        XCTAssertEqual(bottom.ruleBrief, "Net class Fast on any layer")
-        XCTAssertEqual(bottom.gap, 125_000)
-        XCTAssertNotNil(bottom.gapWarning)
+        let bottom = try #require(state(net: tx, layer: -100).diffpair)
+        #expect(bottom.ruleBrief == "Net class Fast on any layer")
+        #expect(bottom.gap == 125_000)
+        #expect(bottom.gapWarning != nil)
 
-        XCTAssertNil(state(net: other, layer: 0).diffpair, "in no pair")
+        #expect(state(net: other, layer: 0).diffpair == nil, "in no pair")
     }
 }

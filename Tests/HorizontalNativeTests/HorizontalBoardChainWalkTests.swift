@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Tests the "walk the chain" post-delete selection (Horizon tool_delete): when a
 /// single track/via is deleted, the single neighbouring track sharing an endpoint
 /// is selected so repeated Delete unzips a trace. Forks / mid-chain segments /
 /// pad-only endpoints select nothing. Pure, no GUI.
-final class HorizontalBoardChainWalkTests: XCTestCase {
+@Suite struct HorizontalBoardChainWalkTests {
 
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
@@ -59,7 +60,7 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
 
     // MARK: - Tests
 
-    func testEndOfChainSelectsNeighbour() {
+    @Test func testEndOfChainSelectsNeighbour() {
         // pad — t1 — j — t2(free). Deleting t2 selects t1.
         let board = makeBoard(
             tracks: [
@@ -70,11 +71,11 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             junctions: ["j": p(5_000_000, 0)]
         )
         let next = HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t2"), in: board)
-        XCTAssertEqual(next?.type, .track)
-        XCTAssertEqual(next?.id, "t1")
+        #expect(next?.type == .track)
+        #expect(next?.id == "t1")
     }
 
-    func testMidChainSelectsNothing() {
+    @Test func testMidChainSelectsNothing() {
         // pad — t1 — j1 — t2 — j2 — t3(free). Deleting the middle t2 is ambiguous.
         let board = makeBoard(
             tracks: [
@@ -85,10 +86,10 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             packagePads: [pad("pkg/pad/1", cx: 0, cy: 0, net: "n1")],
             junctions: ["j1": p(5_000_000, 0), "j2": p(10_000_000, 0)]
         )
-        XCTAssertNil(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t2"), in: board))
+        #expect(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t2"), in: board) == nil)
     }
 
-    func testForkSelectsNothing() {
+    @Test func testForkSelectsNothing() {
         // Three tracks meet at one junction; deleting one leaves two neighbours.
         let j = p(5_000_000, 0)
         let board = makeBoard(
@@ -99,15 +100,15 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             ],
             junctions: ["j": j]
         )
-        XCTAssertNil(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t1"), in: board))
+        #expect(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t1"), in: board) == nil)
     }
 
-    func testIsolatedTrackSelectsNothing() {
+    @Test func testIsolatedTrackSelectsNothing() {
         let board = makeBoard(tracks: [track("t", p(0, 0), p(5_000_000, 0))])
-        XCTAssertNil(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t"), in: board))
+        #expect(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t"), in: board) == nil)
     }
 
-    func testDoesNotWalkAcrossAPad() {
+    @Test func testDoesNotWalkAcrossAPad() {
         // t_left — pad — t_right (two traces leaving one pad). Deleting t_left must
         // NOT jump across the pad to t_right (Horizon's is_junc guard).
         let board = makeBoard(
@@ -117,10 +118,10 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             ],
             packagePads: [pad("pkg/pad/1", cx: 0, cy: 0, net: "n1")]
         )
-        XCTAssertNil(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("tLeft"), in: board))
+        #expect(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("tLeft"), in: board) == nil)
     }
 
-    func testPrefersViaAtSharedPoint() {
+    @Test func testPrefersViaAtSharedPoint() {
         // pad — t1 — j(via) — t2(free). Deleting t2 selects the via, not t1.
         let j = p(5_000_000, 0)
         let board = makeBoard(
@@ -133,11 +134,11 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             junctions: ["j": j]
         )
         let next = HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t2"), in: board)
-        XCTAssertEqual(next?.type, .via)
-        XCTAssertEqual(next?.id, "v")
+        #expect(next?.type == .via)
+        #expect(next?.id == "v")
     }
 
-    func testDeletingViaSelectsItsSingleTrack() {
+    @Test func testDeletingViaSelectsItsSingleTrack() {
         // via at P with one track leaving it. Deleting the via selects the track.
         let pt = p(5_000_000, 0)
         let board = makeBoard(
@@ -145,20 +146,20 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             vias: [via("v", at: pt, net: "n1")]
         )
         let next = HorizontalBoardChainWalk.selection(afterDeleting: viaRef("v"), in: board)
-        XCTAssertEqual(next?.type, .track)
-        XCTAssertEqual(next?.id, "t1")
+        #expect(next?.type == .track)
+        #expect(next?.id == "t1")
     }
 
-    func testDeletingViaWithTwoTracksSelectsNothing() {
+    @Test func testDeletingViaWithTwoTracksSelectsNothing() {
         let pt = p(5_000_000, 0)
         let board = makeBoard(
             tracks: [track("t1", p(0, 0), pt), track("t2", pt, p(10_000_000, 0))],
             vias: [via("v", at: pt, net: "n1")]
         )
-        XCTAssertNil(HorizontalBoardChainWalk.selection(afterDeleting: viaRef("v"), in: board))
+        #expect(HorizontalBoardChainWalk.selection(afterDeleting: viaRef("v"), in: board) == nil)
     }
 
-    func testLoopSelectsNothing() {
+    @Test func testLoopSelectsNothing() {
         // Two tracks form a loop: they share BOTH endpoints. Deleting one is
         // ambiguous (the other is found at both ends) — select nothing, matching
         // Horizon's multi=true bail.
@@ -170,10 +171,10 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             ],
             junctions: ["ja": a, "jb": b]
         )
-        XCTAssertNil(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t1"), in: board))
+        #expect(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t1"), in: board) == nil)
     }
 
-    func testViaAtFreeEndDoesNotOverrideTrackNeighbour() {
+    @Test func testViaAtFreeEndDoesNotOverrideTrackNeighbour() {
         // pad — t1 — j — t2 — jEnd(via, no neighbour). Deleting t2: the single
         // neighbour t1 is at j (no via); the via is at the OTHER (free) endpoint.
         // The via must NOT be selected — only a via at the SHARED point wins.
@@ -189,11 +190,11 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
             junctions: ["j": j, "jEnd": end]
         )
         let next = HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t2"), in: board)
-        XCTAssertEqual(next?.type, .track)
-        XCTAssertEqual(next?.id, "t1")
+        #expect(next?.type == .track)
+        #expect(next?.id == "t1")
     }
 
-    func testWalkUnzipsWholeChain() {
+    @Test func testWalkUnzipsWholeChain() {
         // pad — t1 — j1 — t2 — j2 — t3(free). Deleting from the free end walks
         // t3→t2→t1, removing each segment as it goes.
         var board = makeBoard(
@@ -207,14 +208,14 @@ final class HorizontalBoardChainWalkTests: XCTestCase {
         )
 
         let n1 = HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t3"), in: board)
-        XCTAssertEqual(n1?.id, "t2")
+        #expect(n1?.id == "t2")
         board.tracks.removeAll { $0.id == "t3" }
 
         let n2 = HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t2"), in: board)
-        XCTAssertEqual(n2?.id, "t1")
+        #expect(n2?.id == "t1")
         board.tracks.removeAll { $0.id == "t2" }
 
         // t1 now touches only the pad and a free end → nothing left to select.
-        XCTAssertNil(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t1"), in: board))
+        #expect(HorizontalBoardChainWalk.selection(afterDeleting: trackRef("t1"), in: board) == nil)
     }
 }

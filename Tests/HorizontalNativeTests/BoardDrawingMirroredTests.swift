@@ -13,7 +13,7 @@ import HorizontalProjectIO
 /// The board is one channel of `BlockLayoutFixture`, R1 at the origin, R2
 /// 5 mm right of it and R3 10 mm, with copper on one side of it only, so it
 /// is not its own mirror image.
-@Suite final class BoardDrawingMirroredTests {
+@Suite(.serialized(on: .dispatchSessions)) final class BoardDrawingMirroredTests {
     private var fixture: BlockLayoutFixture!
     private var client: BlockLayoutDispatchClient!
     private var instance: String { fixture.instances[0] }

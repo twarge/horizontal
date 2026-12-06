@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The Pools pane's Replace (126), Horizon's Assign Part: with components
@@ -9,7 +9,7 @@ import XCTest
 /// connections, as one edit the document adopts. A part in another package
 /// is given to a component unless copper ends on its pads, which the new
 /// footprint wouldn't have.
-final class HorizontalPoolPartReplacementTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) struct HorizontalPoolPartReplacementTests {
     // MARK: - The compatibility rule
 
     private func block(_ components: [String: (refdes: String, entity: String, part: String?)]) -> JSONDictionary {
@@ -35,50 +35,50 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
         "c-c1": ("C1", "e-cap", "p-100n"),
     ]
 
-    func testTheSelectionsPartsAreThoseForTheEntityItShares() throws {
-        let replacement = try XCTUnwrap(HorizontalPartReplacement(componentIDs: ["C-R12", "c-r2", "c-missing"], block: block(components)))
-        XCTAssertEqual(replacement.targets.map(\.refdes), ["R2", "R12"], "in refdes order, naturally, and only what the block has")
-        XCTAssertEqual(replacement.entityID, "e-res")
-        XCTAssertNil(replacement.problem)
-        XCTAssertEqual(replacement.refdesList, "R2, R12")
-        XCTAssertNil(replacement.blockID, "the top block")
+    @MainActor @Test func testTheSelectionsPartsAreThoseForTheEntityItShares() throws {
+        let replacement = try #require(HorizontalPartReplacement(componentIDs: ["C-R12", "c-r2", "c-missing"], block: block(components)))
+        #expect(replacement.targets.map(\.refdes) == ["R2", "R12"], "in refdes order, naturally, and only what the block has")
+        #expect(replacement.entityID == "e-res")
+        #expect(replacement.problem == nil)
+        #expect(replacement.refdesList == "R2, R12")
+        #expect(replacement.blockID == nil, "the top block")
 
         let other = partItem("p-22k", name: "RC0603-22K", entity: "e-res")
-        XCTAssertTrue(replacement.isCompatible(other))
-        XCTAssertFalse(replacement.isCompatible(partItem("p-100n", name: "CL10B104", entity: "e-cap")), "another entity's part")
-        XCTAssertFalse(replacement.isCompatible(partItem("p-base", name: "Base", entity: "e-res", isBasePart: true)),
-                       "a base part, which Horizon's part browser leaves out")
+        #expect(replacement.isCompatible(other))
+        #expect(!replacement.isCompatible(partItem("p-100n", name: "CL10B104", entity: "e-cap")), "another entity's part")
+        #expect(!replacement.isCompatible(partItem("p-base", name: "Base", entity: "e-res", isBasePart: true)),
+                "a base part, which Horizon's part browser leaves out")
         var package = other
         package.category = .package
-        XCTAssertFalse(replacement.isCompatible(package), "only parts")
+        #expect(!replacement.isCompatible(package), "only parts")
 
         // Replace sets the part on each component not already on it.
-        XCTAssertNil(replacement.refusal(for: other))
-        XCTAssertEqual(replacement.operations(partID: "P-22K").map { $0.string("component") }, ["c-r2", "c-r12"])
-        XCTAssertEqual(replacement.operations(partID: "p-22k").first?.string("op"), "set_part")
-        XCTAssertEqual(replacement.operations(partID: "p-22k").first?.string("part"), "p-22k")
+        #expect(replacement.refusal(for: other) == nil)
+        #expect(replacement.operations(partID: "P-22K").map { $0.string("component") } == ["c-r2", "c-r12"])
+        #expect(replacement.operations(partID: "p-22k").first?.string("op") == "set_part")
+        #expect(replacement.operations(partID: "p-22k").first?.string("part") == "p-22k")
         let current = partItem("p-10k", name: "RC0603-10K", entity: "e-res")
-        XCTAssertEqual(replacement.refusal(for: current), "R2, R12 already use “RC0603-10K”.")
-        XCTAssertTrue(replacement.operations(partID: "p-10k").isEmpty)
-        XCTAssertTrue(replacement.refusal(for: partItem("p-100n", name: "CL10B104", entity: "e-cap"))?.contains("another entity") == true)
+        #expect(replacement.refusal(for: current) == "R2, R12 already use “RC0603-10K”.")
+        #expect(replacement.operations(partID: "p-10k").isEmpty)
+        #expect(replacement.refusal(for: partItem("p-100n", name: "CL10B104", entity: "e-cap"))?.contains("another entity") == true)
     }
 
-    func testComponentsOnDifferentEntitiesHaveNoPartInCommon() throws {
-        let replacement = try XCTUnwrap(HorizontalPartReplacement(componentIDs: ["c-r12", "c-c1"], block: block(components)))
-        XCTAssertNil(replacement.entityID)
-        XCTAssertEqual(replacement.problem,
-                       "C1, R12 are on different entities, so no part fits them all. Select components of one kind to replace them together.")
-        XCTAssertFalse(replacement.isCompatible(partItem("p-22k", name: "RC0603-22K", entity: "e-res")))
-        XCTAssertFalse(replacement.isCompatible(partItem("p-100n", name: "CL10B104", entity: "e-cap")))
-        XCTAssertEqual(replacement.refusal(for: partItem("p-22k", name: "RC0603-22K", entity: "e-res")), replacement.problem)
-        XCTAssertNil(HorizontalPartReplacement(componentIDs: ["c-none"], block: block(components)), "nothing the block has")
-        XCTAssertNil(HorizontalPartReplacement(componentIDs: [], block: block(components)))
+    @MainActor @Test func testComponentsOnDifferentEntitiesHaveNoPartInCommon() throws {
+        let replacement = try #require(HorizontalPartReplacement(componentIDs: ["c-r12", "c-c1"], block: block(components)))
+        #expect(replacement.entityID == nil)
+        #expect(replacement.problem
+                == "C1, R12 are on different entities, so no part fits them all. Select components of one kind to replace them together.")
+        #expect(!replacement.isCompatible(partItem("p-22k", name: "RC0603-22K", entity: "e-res")))
+        #expect(!replacement.isCompatible(partItem("p-100n", name: "CL10B104", entity: "e-cap")))
+        #expect(replacement.refusal(for: partItem("p-22k", name: "RC0603-22K", entity: "e-res")) == replacement.problem)
+        #expect(HorizontalPartReplacement(componentIDs: ["c-none"], block: block(components)) == nil, "nothing the block has")
+        #expect(HorizontalPartReplacement(componentIDs: [], block: block(components)) == nil)
     }
 
     /// The list while replacing: the parts that fit, narrowed by the search
     /// as before. Other kinds list as they did.
-    func testTheListShowsOnlyThePartsThatFitAndTheSearchStillNarrowsThem() throws {
-        let replacement = try XCTUnwrap(HorizontalPartReplacement(componentIDs: ["c-r12"], block: block(components)))
+    @MainActor @Test func testTheListShowsOnlyThePartsThatFitAndTheSearchStillNarrowsThem() throws {
+        let replacement = try #require(HorizontalPartReplacement(componentIDs: ["c-r12"], block: block(components)))
         var package = partItem("pkg-0603", name: "R0603", entity: "")
         package.category = .package
         let items = [
@@ -90,10 +90,10 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
         func names(_ category: HorizontalPoolItemCategory, _ search: String, _ replacement: HorizontalPartReplacement?) -> [String] {
             HorizontalPoolBrowserView.listed(items, category: category, search: search, replacement: replacement).map(\.name)
         }
-        XCTAssertEqual(names(.part, "", replacement), ["RC0603-10K", "RC0603-22K"])
-        XCTAssertEqual(names(.part, "22k", replacement), ["RC0603-22K"])
-        XCTAssertEqual(names(.part, "", nil), ["RC0603-10K", "RC0603-22K", "CL10B104"], "no selection, every part")
-        XCTAssertEqual(names(.package, "", replacement), ["R0603"], "the filter is the parts'")
+        #expect(names(.part, "", replacement) == ["RC0603-10K", "RC0603-22K"])
+        #expect(names(.part, "22k", replacement) == ["RC0603-22K"])
+        #expect(names(.part, "", nil) == ["RC0603-10K", "RC0603-22K", "CL10B104"], "no selection, every part")
+        #expect(names(.package, "", replacement) == ["R0603"], "the filter is the parts'")
     }
 
     // MARK: - Replace through the editor, as the window applies it
@@ -162,7 +162,7 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
         )
     }
 
-    func testReplaceGivesEveryComponentThePartKeepsItsConnectionsAndTheBoardItsNewPackage() throws {
+    @MainActor @Test func testReplaceGivesEveryComponentThePartKeepsItsConnectionsAndTheBoardItsNewPackage() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("replace-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -176,7 +176,7 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
             params["operation_id"] = UUID().uuidString
             let response = try JSONHelper.loadDictionary(from: Data(HorizontalDispatch.serialize(HorizontalDispatch.call(
                 ["jsonrpc": "2.0", "id": 1, "method": "apply", "params": params], in: session), pretty: false).utf8))
-            XCTAssertNil(response["error"], "\(response)")
+            #expect(response["error"] == nil, "\(response)")
         }
         let parts = sharedEntityParts()
         try apply([
@@ -193,25 +193,25 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
         var project = try HorizontalProject.load(from: url)
         func componentIDs() throws -> [String: String] {
             let store = HorizontalArchiveFileStore(archive: archive, baseURL: project.baseURL)
-            let data = try XCTUnwrap(try store.read(project.baseURL.appendingPathComponent(try XCTUnwrap(project.blockFilename))))
+            let data = try #require(try store.read(project.baseURL.appendingPathComponent(try unwrap(project.blockFilename))))
             return Dictionary(uniqueKeysWithValues: try JSONHelper.loadDictionary(from: data).dictionaryMap("components")
                 .map { ($0.value.string("refdes") ?? "", $0.key.lowercased()) })
         }
         let ids = try componentIDs()
-        let replacement = try XCTUnwrap(HorizontalPartReplacement.current(
-            componentIDs: [try XCTUnwrap(ids["R1"]), try XCTUnwrap(ids["R2"])], archive: archive, project: project))
-        XCTAssertEqual(replacement.targets.map(\.refdes), ["R1", "R2"])
-        XCTAssertEqual(replacement.entityID, parts.entity.lowercased())
+        let replacement = try #require(HorizontalPartReplacement.current(
+            componentIDs: [try unwrap(ids["R1"]), try unwrap(ids["R2"])], archive: archive, project: project))
+        #expect(replacement.targets.map(\.refdes) == ["R1", "R2"])
+        #expect(replacement.entityID == parts.entity.lowercased())
 
         // The project pool's parts, as the Pools pane lists them.
-        let poolURL = project.baseURL.appendingPathComponent(try XCTUnwrap(project.poolDirectory))
+        let poolURL = project.baseURL.appendingPathComponent(try #require(project.poolDirectory))
         HorizontalPoolLibrary.invalidateCache()
         defer { HorizontalPoolLibrary.invalidateCache() }
         let items = HorizontalPoolLibrary.resolvingInheritance(HorizontalPoolLibrary.items(inPool: poolURL, poolName: "Project pool"))
         let listed = HorizontalPoolBrowserView.listed(items, category: .part, search: "", replacement: replacement)
-        XCTAssertEqual(Set(listed.map(\.uuid)), Set([parts.small, parts.smallAlternative, parts.large].map { $0.lowercased() }))
+        #expect(Set(listed.map(\.uuid)) == Set([parts.small, parts.smallAlternative, parts.large].map { $0.lowercased() }))
         func item(_ uuid: String) throws -> HorizontalPoolLibraryItem {
-            try XCTUnwrap(items.first { $0.category == .part && $0.uuid == uuid.lowercased() })
+            try #require(items.first { $0.category == .part && $0.uuid == uuid.lowercased() })
         }
 
         // A track on R1's pad.
@@ -221,38 +221,38 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
         project = try HorizontalProject.load(from: url)
         func boardJSON(_ archive: HorizontalProjectArchive) throws -> JSONDictionary {
             let store = HorizontalArchiveFileStore(archive: archive, baseURL: project.baseURL)
-            let data = try XCTUnwrap(try store.read(project.baseURL.appendingPathComponent(try XCTUnwrap(project.boardFilename))))
+            let data = try #require(try store.read(project.baseURL.appendingPathComponent(try unwrap(project.boardFilename))))
             return try JSONHelper.loadDictionary(from: data)
         }
-        let (trackID, track) = try XCTUnwrap(try boardJSON(archive).dictionaryMap("tracks").first)
-        let padPath = try XCTUnwrap(track.dictionary("from")?.string("pad")?.lowercased())
+        let (trackID, track) = try #require(try boardJSON(archive).dictionaryMap("tracks").first)
+        let padPath = try #require(track.dictionary("from")?.string("pad")?.lowercased())
 
         // The same package: one edit, both components on the new part, every
         // connection where it was, the track on its pad.
-        XCTAssertNil(replacement.refusal(for: try item(parts.smallAlternative)))
+        #expect(replacement.refusal(for: try item(parts.smallAlternative)) == nil)
         let edited = try HorizontalCanvasProjectEdit.archive(
             applying: replacement.operations(partID: parts.smallAlternative), to: archive, in: project, block: replacement.blockID)
-        XCTAssertEqual(edited.changes.count, 2)
-        XCTAssertEqual(edited.changes.compactMap { $0.bool("cleared_connections") }, [false, false])
-        XCTAssertTrue(edited.changes.allSatisfy { $0["disconnected_pads"] == nil })
-        XCTAssertEqual(try boardJSON(edited.archive).dictionaryMap("tracks")[trackID]?.dictionary("from")?.string("pad")?.lowercased(), padPath)
+        #expect(edited.changes.count == 2)
+        #expect(edited.changes.compactMap { $0.bool("cleared_connections") } == [false, false])
+        #expect(edited.changes.allSatisfy { $0["disconnected_pads"] == nil })
+        #expect(try boardJSON(edited.archive).dictionaryMap("tracks")[trackID]?.dictionary("from")?.string("pad")?.lowercased() == padPath)
         var reloaded = try HorizontalProject.loadSnapshot(of: edited.archive)
         reloaded.rebaseURLs(onto: project)
         let store = HorizontalArchiveFileStore(archive: edited.archive, baseURL: project.baseURL)
-        let blockData = try XCTUnwrap(try store.read(project.baseURL.appendingPathComponent(try XCTUnwrap(project.blockFilename))))
+        let blockData = try #require(try store.read(project.baseURL.appendingPathComponent(try unwrap(project.blockFilename))))
         let components = try JSONHelper.loadDictionary(from: blockData).dictionaryMap("components")
         for refdes in ["R1", "R2"] {
-            let component = try XCTUnwrap(components.values.first { $0.string("refdes") == refdes })
-            XCTAssertEqual(component.string("part")?.lowercased(), parts.smallAlternative.lowercased(), refdes)
-            XCTAssertEqual(component.string("entity")?.lowercased(), parts.entity.lowercased(), "\(refdes) keeps its entity")
+            let component = try #require(components.values.first { $0.string("refdes") == refdes })
+            #expect(component.string("part")?.lowercased() == parts.smallAlternative.lowercased(), Comment(rawValue: refdes))
+            #expect(component.string("entity")?.lowercased() == parts.entity.lowercased(), "\(refdes) keeps its entity")
         }
-        let r1 = try XCTUnwrap(components.values.first { $0.string("refdes") == "R1" })
-        XCTAssertEqual(r1.dictionary("connections")?.count, 2, "R1's two connections stay")
-        XCTAssertEqual(components.values.first { $0.string("refdes") == "R2" }?.dictionary("connections")?.count, 1)
+        let r1 = try #require(components.values.first { $0.string("refdes") == "R1" })
+        #expect(r1.dictionary("connections")?.count == 2, "R1's two connections stay")
+        #expect(components.values.first { $0.string("refdes") == "R2" }?.dictionary("connections")?.count == 1)
         // The board shows each part where it was, its package's pads drawn.
-        let r1ID = try XCTUnwrap(ids["R1"]), r2ID = try XCTUnwrap(ids["R2"])
+        let r1ID = try #require(ids["R1"]), r2ID = try #require(ids["R2"])
         func placement(_ id: String, on board: HorizontalBoard?) throws -> HorizontalPlacement {
-            try XCTUnwrap(board?.packages.first { $0.componentID?.lowercased() == id })
+            try #require(board?.packages.first { $0.componentID?.lowercased() == id })
         }
         func pads(_ id: String, on board: HorizontalBoard?) throws -> Set<String> {
             let prefix = try placement(id, on: board).id + "/pad/"
@@ -261,41 +261,41 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
                 return pad.id.dropFirst(prefix.count).split(separator: "/").first.map { $0.lowercased() }
             })
         }
-        XCTAssertEqual(try pads(r1ID, on: reloaded.board), parts.smallPads)
-        XCTAssertEqual(try placement(r1ID, on: reloaded.board).componentDetails?.mpn, "RC0603-22K", "the board shows the new MPN")
-        XCTAssertEqual(try placement(r1ID, on: reloaded.board).position, try placement(r1ID, on: project.board).position)
+        #expect(try pads(r1ID, on: reloaded.board) == parts.smallPads)
+        #expect(try placement(r1ID, on: reloaded.board).componentDetails?.mpn == "RC0603-22K", "the board shows the new MPN")
+        #expect(try placement(r1ID, on: reloaded.board).position == placement(r1ID, on: project.board).position)
 
         // Unrouted, R2 takes the part in the other package, and the board
         // draws R2 in that package where it was placed.
-        let r2Only = try XCTUnwrap(HorizontalPartReplacement.current(componentIDs: [r2ID], archive: edited.archive, project: reloaded))
-        XCTAssertNil(r2Only.refusal(for: try item(parts.large)))
+        let r2Only = try #require(HorizontalPartReplacement.current(componentIDs: [r2ID], archive: edited.archive, project: reloaded))
+        #expect(r2Only.refusal(for: try item(parts.large)) == nil)
         let resized = try HorizontalCanvasProjectEdit.archive(applying: r2Only.operations(partID: parts.large), to: edited.archive, in: reloaded)
         let board = try HorizontalProject.loadSnapshot(of: resized.archive).board
-        XCTAssertEqual(try pads(r2ID, on: board), parts.largePads)
-        XCTAssertEqual(try placement(r2ID, on: board).componentDetails?.packageName, "R0805")
-        XCTAssertEqual(try placement(r2ID, on: board).position, try placement(r2ID, on: project.board).position)
-        XCTAssertEqual(try pads(r1ID, on: board), parts.smallPads, "R1 untouched")
+        #expect(try pads(r2ID, on: board) == parts.largePads)
+        #expect(try placement(r2ID, on: board).componentDetails?.packageName == "R0805")
+        #expect(try placement(r2ID, on: board).position == placement(r2ID, on: project.board).position)
+        #expect(try pads(r1ID, on: board) == parts.smallPads, "R1 untouched")
 
         // Routed, R1 takes it too: the new footprint has no pad for the
         // track's end, so its connection is broken, the track left where it
         // was, on a junction where the pad was, and R1 drawn in R0805.
         var resizedProject = try HorizontalProject.loadSnapshot(of: resized.archive)
         resizedProject.rebaseURLs(onto: project)
-        let padPosition = try XCTUnwrap(resizedProject.board?.packagePadPositions[padPath])
-        let r1Only = try XCTUnwrap(HorizontalPartReplacement.current(componentIDs: [r1ID], archive: resized.archive, project: resizedProject))
-        XCTAssertNil(r1Only.refusal(for: try item(parts.large)), "copper on its pads doesn't stop it")
+        let padPosition = try #require(resizedProject.board?.packagePadPositions[padPath])
+        let r1Only = try #require(HorizontalPartReplacement.current(componentIDs: [r1ID], archive: resized.archive, project: resizedProject))
+        #expect(r1Only.refusal(for: try item(parts.large)) == nil, "copper on its pads doesn't stop it")
         let disconnected = try HorizontalCanvasProjectEdit.archive(
             applying: r1Only.operations(partID: parts.large), to: resized.archive, in: resizedProject)
-        XCTAssertEqual(disconnected.changes.first?["disconnected_pads"] as? [String], [padPath])
+        #expect((disconnected.changes.first?["disconnected_pads"] as? [String]) == [padPath])
         let after = try boardJSON(disconnected.archive)
-        let kept = try XCTUnwrap(after.dictionaryMap("tracks")[trackID], "the track stays")
-        XCTAssertNil(kept.dictionary("from")?.string("pad"))
-        let junction = try XCTUnwrap(kept.dictionary("from")?.string("junc"))
-        XCTAssertEqual(after.dictionaryMap("junctions")[junction]?["position"] as? [Int],
-                       [Int(padPosition.x.rounded()), Int(padPosition.y.rounded())], "where the pad was")
+        let kept = try #require(after.dictionaryMap("tracks")[trackID], "the track stays")
+        #expect(kept.dictionary("from")?.string("pad") == nil)
+        let junction = try #require(kept.dictionary("from")?.string("junc"))
+        #expect((after.dictionaryMap("junctions")[junction]?["position"] as? [Int])
+                == [Int(padPosition.x.rounded()), Int(padPosition.y.rounded())], "where the pad was")
         let disconnectedBoard = try HorizontalProject.loadSnapshot(of: disconnected.archive).board
-        XCTAssertEqual(try pads(r1ID, on: disconnectedBoard), parts.largePads)
-        XCTAssertEqual(disconnectedBoard?.tracks.count, 1, "the board keeps the track when it loads")
+        #expect(try pads(r1ID, on: disconnectedBoard) == parts.largePads)
+        #expect(disconnectedBoard?.tracks.count == 1, "the board keeps the track when it loads")
     }
 
     // MARK: - Replace from a symbol's or package's own menu
@@ -304,7 +304,7 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
     /// the pools scanned, the component found in its block, the parts of its
     /// value listed with the project pool's marked, and the one chosen given
     /// to it.
-    func testAComponentsReplaceMenuListsThePartsOfItsValueAndGivesItTheOneChosen() throws {
+    @MainActor @Test func testAComponentsReplaceMenuListsThePartsOfItsValueAndGivesItTheOneChosen() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("replace-menu-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -322,19 +322,19 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
                     ["op": "connect", "component": "R1", "pin": "A", "net": "IN", "create_net": true],
                 ],
             ] as JSONDictionary], in: session), pretty: false).utf8))
-        XCTAssertNil(response["error"], "\(response)")
+        #expect(response["error"] == nil, "\(response)")
 
         let archive = try HorizontalProjectArchive.completeProject(from: url)
         let project = try HorizontalProject.load(from: url)
         func components(_ archive: HorizontalProjectArchive) throws -> [String: (id: String, json: JSONDictionary)] {
             let store = HorizontalArchiveFileStore(archive: archive, baseURL: project.baseURL)
-            let data = try XCTUnwrap(try store.read(project.baseURL.appendingPathComponent(try XCTUnwrap(project.blockFilename))))
+            let data = try #require(try store.read(project.baseURL.appendingPathComponent(try unwrap(project.blockFilename))))
             return Dictionary(uniqueKeysWithValues: try JSONHelper.loadDictionary(from: data).dictionaryMap("components")
                 .map { ($0.value.string("refdes") ?? "", ($0.key.lowercased(), $0.value)) })
         }
-        let r1 = try XCTUnwrap(components(archive)["R1"]?.id), r2 = try XCTUnwrap(components(archive)["R2"]?.id)
+        let r1 = try #require(components(archive)["R1"]?.id), r2 = try #require(components(archive)["R2"]?.id)
 
-        let poolURL = project.baseURL.appendingPathComponent(try XCTUnwrap(project.poolDirectory))
+        let poolURL = project.baseURL.appendingPathComponent(try #require(project.poolDirectory))
         HorizontalPoolLibrary.invalidateCache()
         defer { HorizontalPoolLibrary.invalidateCache() }
         let catalog = HorizontalPartAlternatesCatalog(
@@ -348,39 +348,39 @@ final class HorizontalPoolPartReplacementTests: XCTestCase {
 
         // R1 is 22k in R0603: the 22k in R0805 is its one alternate, both in
         // the project's own pool, and the 10k isn't offered.
-        let menu = try XCTUnwrap(content(r1))
-        XCTAssertEqual(menu.title, "Replace")
+        let menu = try #require(content(r1))
+        #expect(menu.title == "Replace")
         var listed = [(title: String, badge: String?, isOn: Bool, part: String, components: [String])]()
         for entry in menu.entries {
             guard case .choice(let title, let badge, _, let isOn, .replacePart(let part, let components)) = entry else {
-                return XCTFail("only parts to choose")
+                Issue.record("only parts to choose"); return
             }
             listed.append((title, badge, isOn, part, components))
         }
-        XCTAssertEqual(listed.map(\.title), ["R0603 · RC0603-22K", "R0805 · RC0805-22K"])
-        XCTAssertEqual(listed.map(\.badge), ["In Project", "In Project"])
-        XCTAssertEqual(listed.map(\.isOn), [true, false], "the part R1 has is checked")
-        XCTAssertEqual(listed.map(\.part), [parts.smallAlternative.lowercased(), parts.large.lowercased()])
-        XCTAssertEqual(listed.map(\.components), [[r1], [r1]])
+        #expect(listed.map(\.title) == ["R0603 · RC0603-22K", "R0805 · RC0805-22K"])
+        #expect(listed.map(\.badge) == ["In Project", "In Project"])
+        #expect(listed.map(\.isOn) == [true, false], "the part R1 has is checked")
+        #expect(listed.map(\.part) == [parts.smallAlternative.lowercased(), parts.large.lowercased()])
+        #expect(listed.map(\.components) == [[r1], [r1]])
 
         // Choosing the R0805: R1 has it, on its entity, its connection kept.
-        let chosen = try XCTUnwrap(catalog.part(listed[1].part))
-        let replacement = try XCTUnwrap(HorizontalPartReplacement.named(by: Set(listed[1].components), archive: archive, project: project))
-        XCTAssertNil(replacement.refusal(for: chosen.item))
+        let chosen = try #require(catalog.part(listed[1].part))
+        let replacement = try #require(HorizontalPartReplacement.named(by: Set(listed[1].components), archive: archive, project: project))
+        #expect(replacement.refusal(for: chosen.item) == nil)
         let edited = try HorizontalCanvasProjectEdit.archive(
             applying: replacement.operations(partID: chosen.uuid, entityID: chosen.item.partEntityID),
             to: archive, in: project, block: replacement.blockID)
-        let after = try XCTUnwrap(components(edited.archive)["R1"]?.json)
-        XCTAssertEqual(after.string("part")?.lowercased(), parts.large.lowercased())
-        XCTAssertEqual(after.string("entity")?.lowercased(), parts.entity.lowercased())
-        XCTAssertEqual(after.dictionary("connections")?.count, 1)
-        XCTAssertEqual(try components(edited.archive)["R2"]?.json.string("part")?.lowercased(), parts.small.lowercased(), "R2 untouched")
+        let after = try #require(components(edited.archive)["R1"]?.json)
+        #expect(after.string("part")?.lowercased() == parts.large.lowercased())
+        #expect(after.string("entity")?.lowercased() == parts.entity.lowercased())
+        #expect(after.dictionary("connections")?.count == 1)
+        #expect(try components(edited.archive)["R2"]?.json.string("part")?.lowercased() == parts.small.lowercased(), "R2 untouched")
         // The part it has already is no edit.
-        XCTAssertTrue(replacement.operations(partID: listed[0].part, entityID: chosen.item.partEntityID).isEmpty)
+        #expect(replacement.operations(partID: listed[0].part, entityID: chosen.item.partEntityID).isEmpty)
 
         // R2 is the only 10k: nothing to replace it with.
-        guard case .unavailable("No Other Parts", _)? = try XCTUnwrap(content(r2)).entries.first else {
-            return XCTFail("R2 has no alternate")
+        guard case .unavailable("No Other Parts", _)? = try #require(content(r2)).entries.first else {
+            Issue.record("R2 has no alternate"); return
         }
     }
 }

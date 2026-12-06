@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Tracks that run on along one line are one track
@@ -10,7 +10,7 @@ import XCTest
 ///
 /// The route tool laid a track per click and nothing ever joined them, and a
 /// via deleted from the middle of a run left its two tracks.
-final class TrackCollinearMergeTests: XCTestCase {
+@Suite struct TrackCollinearMergeTests {
     private let mm = 1_000_000.0
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
@@ -93,68 +93,68 @@ final class TrackCollinearMergeTests: XCTestCase {
 
     // MARK: - A route clicked along a line
 
-    func testClicksAlongAHorizontalLineLayOneTrack() {
+    @Test func testClicksAlongAHorizontalLineLayOneTrack() {
         var board = emptyBoard()
         route([point(0, 0), point(5, 0), point(12, 0), point(20, 0)], on: &board)
-        XCTAssertEqual(board.tracks.count, 1)
-        XCTAssertEqual(ends(board.tracks[0]), [point(0, 0), point(20, 0)])
-        XCTAssertEqual(Set(board.junctions.values), [point(0, 0), point(20, 0)], "the junctions between go with the merge")
-        XCTAssertEqual(
-            Set([board.tracks[0].fromJunctionID, board.tracks[0].toJunctionID].compactMap { $0 }),
-            Set(board.junctions.keys), "and the track's ends are on the two left")
+        #expect(board.tracks.count == 1)
+        #expect(ends(board.tracks[0]) == [point(0, 0), point(20, 0)])
+        #expect(Set(board.junctions.values) == [point(0, 0), point(20, 0)], "the junctions between go with the merge")
+        #expect(
+            Set([board.tracks[0].fromJunctionID, board.tracks[0].toJunctionID].compactMap { $0 })
+            == Set(board.junctions.keys), "and the track's ends are on the two left")
     }
 
-    func testClicksAlongAVerticalLineLayOneTrack() {
+    @Test func testClicksAlongAVerticalLineLayOneTrack() {
         var board = emptyBoard()
         route([point(3, 0), point(3, -4), point(3, -9)], on: &board)
-        XCTAssertEqual(board.tracks.count, 1)
-        XCTAssertEqual(ends(board.tracks[0]), [point(3, 0), point(3, -9)])
+        #expect(board.tracks.count == 1)
+        #expect(ends(board.tracks[0]) == [point(3, 0), point(3, -9)])
     }
 
-    func testClicksAlongADiagonalLayOneTrack() {
+    @Test func testClicksAlongADiagonalLayOneTrack() {
         var board = emptyBoard()
         route([point(0, 0), point(2, 2), point(7, 7), point(10, 10)], on: &board)
-        XCTAssertEqual(board.tracks.count, 1)
-        XCTAssertEqual(ends(board.tracks[0]), [point(0, 0), point(10, 10)])
+        #expect(board.tracks.count == 1)
+        #expect(ends(board.tracks[0]) == [point(0, 0), point(10, 10)])
     }
 
-    func testClicksAlongALineAtAnArbitraryAngleLayOneTrack() {
+    @Test func testClicksAlongALineAtAnArbitraryAngleLayOneTrack() {
         var board = emptyBoard()
         // A slope of 3 in 7, which no compass direction is.
         route([point(0, 0), point(7, 3), point(21, 9), point(28, 12)], on: &board)
-        XCTAssertEqual(board.tracks.count, 1)
-        XCTAssertEqual(ends(board.tracks[0]), [point(0, 0), point(28, 12)])
-        XCTAssertEqual(board.junctions.count, 2)
+        #expect(board.tracks.count == 1)
+        #expect(ends(board.tracks[0]) == [point(0, 0), point(28, 12)])
+        #expect(board.junctions.count == 2)
     }
 
-    func testARouteThatTurnsKeepsATrackEachSideOfTheCorner() {
+    @Test func testARouteThatTurnsKeepsATrackEachSideOfTheCorner() {
         var board = emptyBoard()
         route([point(0, 0), point(5, 0), point(10, 0), point(10, 4), point(10, 8)], on: &board)
-        XCTAssertEqual(board.tracks.count, 2)
-        XCTAssertEqual(
-            Set(board.tracks.map(ends)), [[point(0, 0), point(10, 0)], [point(10, 0), point(10, 8)]])
+        #expect(board.tracks.count == 2)
+        #expect(
+            Set(board.tracks.map(ends)) == [[point(0, 0), point(10, 0)], [point(10, 0), point(10, 8)]])
     }
 
-    func testARouteThatDoublesBackOverItselfIsNotMerged() {
+    @Test func testARouteThatDoublesBackOverItselfIsNotMerged() {
         var board = emptyBoard()
         route([point(0, 0), point(10, 0), point(4, 0)], on: &board)
-        XCTAssertEqual(board.tracks.count, 2, "back along the line is not on along it")
+        #expect(board.tracks.count == 2, "back along the line is not on along it")
     }
 
-    func testARouteCarriedStraightOnFromATracksEndBecomesPartOfIt() {
+    @Test func testARouteCarriedStraightOnFromATracksEndBecomesPartOfIt() {
         var board = emptyBoard()
         track("old", point(0, 0), point(10, 0), on: &board)
         route([point(10, 0), point(15, 0), point(20, 0)], on: &board)
-        XCTAssertEqual(board.tracks.map(\.id), ["old"], "the track that was there is the one kept")
-        XCTAssertEqual(ends(board.tracks[0]), [point(0, 0), point(20, 0)])
+        #expect(board.tracks.map(\.id) == ["old"], "the track that was there is the one kept")
+        #expect(ends(board.tracks[0]) == [point(0, 0), point(20, 0)])
     }
 
-    func testARouteOffTheMiddleOfATrackLeavesItCutThere() {
+    @Test func testARouteOffTheMiddleOfATrackLeavesItCutThere() {
         var board = emptyBoard()
         track("old", point(0, 0), point(20, 0), on: &board)
         route([point(10, 0), point(10, 5), point(10, 9)], on: &board)
-        XCTAssertEqual(board.tracks.count, 3, "the two halves stay two: the route joins them where they meet")
-        XCTAssertTrue(board.tracks.contains { ends($0) == [point(10, 0), point(10, 9)] }, "and the route is one track")
+        #expect(board.tracks.count == 3, "the two halves stay two: the route joins them where they meet")
+        #expect(board.tracks.contains { ends($0) == [point(10, 0), point(10, 9)] }, "and the route is one track")
     }
 
     // MARK: - A via taken out of a run
@@ -167,60 +167,60 @@ final class TrackCollinearMergeTests: XCTestCase {
         return board.mergeCollinearTracks(at: [position].compactMap { $0 })
     }
 
-    func testAViaTakenOutOfAStraightRunLeavesOneTrack() {
+    @Test func testAViaTakenOutOfAStraightRunLeavesOneTrack() {
         var board = emptyBoard()
         track("left", point(0, 0), point(10, 0), on: &board)
         track("right", point(10, 0), point(20, 0), on: &board)
         via("v", at: point(10, 0), on: &board)
-        XCTAssertTrue(board.mergeCollinearTracks(at: [point(10, 0)]).isEmpty, "nothing merges through a via")
-        XCTAssertEqual(board.tracks.count, 2)
+        #expect(board.mergeCollinearTracks(at: [point(10, 0)]).isEmpty, "nothing merges through a via")
+        #expect(board.tracks.count == 2)
 
         let merged = deleteVia("v", from: &board)
-        XCTAssertEqual(merged, ["right": "left"])
-        XCTAssertEqual(board.tracks.map(\.id), ["left"])
-        XCTAssertEqual(ends(board.tracks[0]), [point(0, 0), point(20, 0)])
-        XCTAssertEqual(Set(board.junctions.values), [point(0, 0), point(20, 0)])
+        #expect(merged == ["right": "left"])
+        #expect(board.tracks.map(\.id) == ["left"])
+        #expect(ends(board.tracks[0]) == [point(0, 0), point(20, 0)])
+        #expect(Set(board.junctions.values) == [point(0, 0), point(20, 0)])
     }
 
-    func testAViaTakenOutOfADiagonalRunLeavesOneTrackWhicheverWayItsTracksWereDrawn() {
+    @Test func testAViaTakenOutOfADiagonalRunLeavesOneTrackWhicheverWayItsTracksWereDrawn() {
         var board = emptyBoard()
         // Both drawn towards the via.
         track("a", point(0, 0), point(6, 6), on: &board)
         track("b", point(15, 15), point(6, 6), on: &board)
         via("v", at: point(6, 6), on: &board)
         _ = deleteVia("v", from: &board)
-        XCTAssertEqual(board.tracks.map(\.id), ["a"])
-        XCTAssertEqual(board.tracks[0].from, point(0, 0))
-        XCTAssertEqual(board.tracks[0].to, point(15, 15))
+        #expect(board.tracks.map(\.id) == ["a"])
+        #expect(board.tracks[0].from == point(0, 0))
+        #expect(board.tracks[0].to == point(15, 15))
     }
 
-    func testAViaTakenOutOfARunAtAnArbitraryAngleLeavesOneTrack() {
+    @Test func testAViaTakenOutOfARunAtAnArbitraryAngleLeavesOneTrack() {
         var board = emptyBoard()
         track("a", point(0, 0), point(5, 2), on: &board)
         track("b", point(5, 2), point(20, 8), on: &board)
         via("v", at: point(5, 2), on: &board)
         _ = deleteVia("v", from: &board)
-        XCTAssertEqual(board.tracks.count, 1)
-        XCTAssertEqual(ends(board.tracks[0]), [point(0, 0), point(20, 8)])
+        #expect(board.tracks.count == 1)
+        #expect(ends(board.tracks[0]) == [point(0, 0), point(20, 8)])
     }
 
-    func testAViaTakenOffACornerLeavesBothTracks() {
+    @Test func testAViaTakenOffACornerLeavesBothTracks() {
         var board = emptyBoard()
         track("a", point(0, 0), point(10, 0), on: &board)
         track("b", point(10, 0), point(10, 10), on: &board)
         via("v", at: point(10, 0), on: &board)
-        XCTAssertTrue(deleteVia("v", from: &board).isEmpty)
-        XCTAssertEqual(board.tracks.count, 2)
-        XCTAssertTrue(board.junctions.values.contains(point(10, 0)), "and the junction they share")
+        #expect(deleteVia("v", from: &board).isEmpty)
+        #expect(board.tracks.count == 2)
+        #expect(board.junctions.values.contains(point(10, 0)), "and the junction they share")
     }
 
-    func testAViaTakenFromBetweenTracksOnTwoLayersLeavesBoth() {
+    @Test func testAViaTakenFromBetweenTracksOnTwoLayersLeavesBoth() {
         var board = emptyBoard()
         track("a", point(0, 0), point(10, 0), on: &board)
         track("b", point(10, 0), point(20, 0), layer: bottom, on: &board)
         via("v", at: point(10, 0), on: &board)
-        XCTAssertTrue(deleteVia("v", from: &board).isEmpty)
-        XCTAssertEqual(board.tracks.count, 2)
+        #expect(deleteVia("v", from: &board).isEmpty)
+        #expect(board.tracks.count == 2)
     }
 
     // MARK: - What keeps two tracks apart
@@ -237,82 +237,82 @@ final class TrackCollinearMergeTests: XCTestCase {
         return board
     }
 
-    func testTwoTracksAloneOnALineMerge() {
-        XCTAssertEqual(run().tracks.count, 1)
+    @Test func testTwoTracksAloneOnALineMerge() {
+        #expect(run().tracks.count == 1)
     }
 
-    func testTracksOfTwoWidthsStayTwo() {
-        XCTAssertEqual(run(second: (300_000, nil, false)).tracks.count, 2)
+    @Test func testTracksOfTwoWidthsStayTwo() {
+        #expect(run(second: (300_000, nil, false)).tracks.count == 2)
     }
 
-    func testTracksOnTwoNetsStayTwo() {
-        XCTAssertEqual(run(second: (200_000, otherNet, false)).tracks.count, 2)
+    @Test func testTracksOnTwoNetsStayTwo() {
+        #expect(run(second: (200_000, otherNet, false)).tracks.count == 2)
     }
 
-    func testALockedTrackIsLeftAsItIs() {
-        XCTAssertEqual(run(second: (200_000, nil, true)).tracks.count, 2)
+    @Test func testALockedTrackIsLeftAsItIs() {
+        #expect(run(second: (200_000, nil, true)).tracks.count == 2)
     }
 
-    func testAThirdTrackAtThePointKeepsThemApart() {
+    @Test func testAThirdTrackAtThePointKeepsThemApart() {
         let board = run { self.track("c", self.point(10, 0), self.point(10, 10), on: &$0) }
-        XCTAssertEqual(board.tracks.count, 3)
+        #expect(board.tracks.count == 3)
     }
 
-    func testATrackOnAnotherLayerEndingAtThePointKeepsThemApart() {
+    @Test func testATrackOnAnotherLayerEndingAtThePointKeepsThemApart() {
         let board = run { self.track("c", self.point(10, 0), self.point(10, 10), layer: self.bottom, on: &$0) }
-        XCTAssertEqual(board.tracks.count, 3)
+        #expect(board.tracks.count == 3)
     }
 
-    func testAPadAtThePointKeepsThemApart() {
+    @Test func testAPadAtThePointKeepsThemApart() {
         let board = run { $0.packagePadPositions["pkg/1"] = self.point(10, 0) }
-        XCTAssertEqual(board.tracks.count, 2)
+        #expect(board.tracks.count == 2)
     }
 
-    func testANetTieEndingAtThePointKeepsThemApart() {
+    @Test func testANetTieEndingAtThePointKeepsThemApart() {
         let board = run {
             $0.netTies.append(HorizontalSegment(
                 id: "tie", from: self.point(10, 0), to: self.point(10, 3), width: 200_000, layer: self.top))
         }
-        XCTAssertEqual(board.tracks.count, 2)
+        #expect(board.tracks.count == 2)
     }
 
-    func testAnArcTrackIsNotMergedIntoAStraightOne() {
+    @Test func testAnArcTrackIsNotMergedIntoAStraightOne() {
         var board = emptyBoard()
         track("a", point(0, 0), point(10, 0), on: &board)
         track("b", point(10, 0), point(20, 0), on: &board)
         board.tracks[1].center = point(15, 0)
         board.mergeCollinearTracks(at: [point(10, 0)])
-        XCTAssertEqual(board.tracks.count, 2)
+        #expect(board.tracks.count == 2)
     }
 
-    func testAPointOffTheLineByMoreThanTheToleranceIsACorner() {
+    @Test func testAPointOffTheLineByMoreThanTheToleranceIsACorner() {
         var board = emptyBoard()
         // Ten nanometres off a 20 mm line.
         let bend = HorizontalPoint(x: 10 * mm, y: 10)
         track("a", point(0, 0), bend, on: &board)
         track("b", bend, point(20, 0), on: &board)
         board.mergeCollinearTracks(at: [bend])
-        XCTAssertEqual(board.tracks.count, 2)
+        #expect(board.tracks.count == 2)
     }
 
-    func testAPointRoundedOntoALineAtAnAngleStillMerges() {
+    @Test func testAPointRoundedOntoALineAtAnAngleStillMerges() {
         var board = emptyBoard()
         // A third of the way along a line of slope 1 in 3, to the nanometre.
         let cut = HorizontalPoint(x: 1_000_000, y: 333_333)
         track("a", point(0, 0), cut, on: &board)
         track("b", cut, point(3, 1), on: &board)
         board.mergeCollinearTracks(at: [cut])
-        XCTAssertEqual(board.tracks.count, 1)
-        XCTAssertEqual(ends(board.tracks[0]), [point(0, 0), point(3, 1)])
+        #expect(board.tracks.count == 1)
+        #expect(ends(board.tracks[0]) == [point(0, 0), point(3, 1)])
     }
 
-    func testALineOnTheJunctionKeepsItWhenTheTracksMerge() {
+    @Test func testALineOnTheJunctionKeepsItWhenTheTracksMerge() {
         var board = emptyBoard()
         track("a", point(0, 0), point(10, 0), on: &board)
         track("b", point(10, 0), point(20, 0), on: &board)
         board.lines.append(HorizontalSegment(id: "silk", from: point(10, 0), to: point(10, 5), width: 150_000, layer: 20))
         board.mergeCollinearTracks(at: [point(10, 0)])
-        XCTAssertEqual(board.tracks.count, 1)
-        XCTAssertTrue(board.junctions.values.contains(point(10, 0)))
+        #expect(board.tracks.count == 1)
+        #expect(board.junctions.values.contains(point(10, 0)))
     }
 }

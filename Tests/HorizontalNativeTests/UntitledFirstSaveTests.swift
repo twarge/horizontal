@@ -1,17 +1,23 @@
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
 /// A new document is loaded from a copy of its template in a temporary
 /// folder until its first save, which moves the open project to the saved
 /// files rather than reading them back into a new workspace.
-final class UntitledFirstSaveTests: XCTestCase {
+@Suite(.serialized(on: .appKit, .standardDefaults, .dispatchSessions)) final class UntitledFirstSaveTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private func temporaryFolder(_ name: String) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(name)-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        teardown.add { try? FileManager.default.removeItem(at: folder) }
         return folder
     }
 
@@ -40,43 +46,43 @@ final class UntitledFirstSaveTests: XCTestCase {
 
     /// The project moved to where a save wrote its files names each file
     /// where loading it from there would.
-    func testAMovedProjectNamesTheFilesWhereTheSaveWroteThem() throws {
+    @Test func testAMovedProjectNamesTheFilesWhereTheSaveWroteThem() throws {
         let untitled = try temporaryFolder("untitled").appendingPathComponent("Untitled.horizontal")
         let saved = try temporaryFolder("saved").appendingPathComponent("Saved.horizontal")
         try writtenProject(at: untitled)
         var project = try HorizontalProject.load(from: untitled)
-        XCTAssertEqual(project.poolParts.count, 1)
+        #expect(project.poolParts.count == 1)
         try HorizontalProjectArchive.completeProject(from: untitled).write(to: saved)
 
         project.move(to: saved)
 
-        XCTAssertEqual(paths(project), paths(try HorizontalProject.load(from: saved)))
-        XCTAssertEqual(project.url, saved)
+        #expect(paths(project) == paths(try HorizontalProject.load(from: saved)))
+        #expect(project.url == saved)
         let untitledPath = untitled.resolvingSymlinksInPath().path
-        XCTAssertFalse(paths(project).contains { $0.hasPrefix(untitledPath) }, "\(paths(project))")
+        #expect(!(paths(project).contains { $0.hasPrefix(untitledPath) }), "\(paths(project))")
     }
 
     /// The temporary folder is /var/folders/… to FileManager and
     /// /private/var/folders/… once its link is followed; a file under either
     /// spelling moves.
-    func testBothSpellingsOfATemporaryFolderMove() throws {
+    @Test func testBothSpellingsOfATemporaryFolderMove() throws {
         let folder = try temporaryFolder("spelling")
-        guard folder.path.hasPrefix("/var/") else { throw XCTSkip("The temporary folder is not under /var here") }
+        guard folder.path.hasPrefix("/var/") else { try Test.cancel("The temporary folder is not under /var here") }
         let old = folder.appendingPathComponent("Untitled.horizontal")
         try FileManager.default.createDirectory(at: old.appendingPathComponent("pool"), withIntermediateDirectories: true)
         let linked = URL(fileURLWithPath: "/private" + old.path)
         let new = URL(fileURLWithPath: "/Users/someone/Saved.horizontal")
 
-        XCTAssertEqual(HorizontalProject.file(linked.appendingPathComponent("pool"), movedFrom: old, to: new).path,
-                       "/Users/someone/Saved.horizontal/pool")
-        XCTAssertEqual(HorizontalProject.file(old.appendingPathComponent("pool"), movedFrom: linked, to: new).path,
-                       "/Users/someone/Saved.horizontal/pool")
-        XCTAssertEqual(HorizontalProject.file(old, movedFrom: old, to: new), new)
+        #expect(HorizontalProject.file(linked.appendingPathComponent("pool"), movedFrom: old, to: new).path
+                == "/Users/someone/Saved.horizontal/pool")
+        #expect(HorizontalProject.file(old.appendingPathComponent("pool"), movedFrom: linked, to: new).path
+                == "/Users/someone/Saved.horizontal/pool")
+        #expect(HorizontalProject.file(old, movedFrom: old, to: new) == new)
         // Beside the project, not in it: a sibling that only shares the name's
         // beginning, and the folder above.
         let sibling = folder.appendingPathComponent("Untitled.horizontal-models/model.step")
-        XCTAssertEqual(HorizontalProject.file(sibling, movedFrom: old, to: new), sibling)
-        XCTAssertEqual(HorizontalProject.file(folder, movedFrom: old, to: new), folder)
+        #expect(HorizontalProject.file(sibling, movedFrom: old, to: new) == sibling)
+        #expect(HorizontalProject.file(folder, movedFrom: old, to: new) == folder)
     }
 }
 
@@ -84,7 +90,7 @@ final class UntitledFirstSaveTests: XCTestCase {
 /// follows the project to its saved files, edits land there, and an undo
 /// back past the save keeps it there.
 @MainActor
-final class UntitledFirstSaveWorkspaceTests: XCTestCase {
+@Suite(.serialized(on: .appKit, .standardDefaults, .dispatchSessions)) struct UntitledFirstSaveWorkspaceTests {
     private final class DocumentState: ObservableObject {
         @Published var document: HorizontalProjectContents
         @Published var projectURL: URL
@@ -132,12 +138,12 @@ final class UntitledFirstSaveWorkspaceTests: XCTestCase {
     }
 
     private func boardTexts(_ state: DocumentState) throws -> [String] {
-        let data = try XCTUnwrap(state.document.archive.regularFileData(relativePath: "board.json"))
-        let board = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
+        let data = try #require(state.document.archive.regularFileData(relativePath: "board.json"))
+        let board = try #require(JSONSerialization.jsonObject(with: data) as? JSONDictionary)
         return (board["texts"] as? [String: JSONDictionary] ?? [:]).values.compactMap { $0["text"] as? String }.sorted()
     }
 
-    func testTheFirstSaveMovesTheOpenProjectToItsFiles() async throws {
+    @Test func testTheFirstSaveMovesTheOpenProjectToItsFiles() async throws {
         _ = NSApplication.shared
         let untitledFolder = FileManager.default.temporaryDirectory.appendingPathComponent("untitled-\(UUID().uuidString)")
         let savedFolder = FileManager.default.temporaryDirectory.appendingPathComponent("saved-\(UUID().uuidString)")
@@ -175,10 +181,10 @@ final class UntitledFirstSaveWorkspaceTests: XCTestCase {
         defer { window.close() }
 
         let opened = await settle { self.liveEntry(at: untitled) != nil }
-        XCTAssertTrue(opened, "The untitled document is served live")
-        let before = try XCTUnwrap(liveEntry(at: untitled))
+        #expect(opened, "The untitled document is served live")
+        let before = try #require(liveEntry(at: untitled))
         let beforeEdit = placeText("BEFORE", in: before, undo: undo)
-        XCTAssertNil(beforeEdit["error"], "\(beforeEdit)")
+        #expect(beforeEdit["error"] == nil, "\(beforeEdit)")
 
         // The save: the files written where the user chose, and the document
         // at that URL.
@@ -187,29 +193,29 @@ final class UntitledFirstSaveWorkspaceTests: XCTestCase {
         state.projectURL = saved
 
         let moved = await settle { self.liveEntry(at: saved) != nil && self.liveEntry(at: untitled) == nil }
-        XCTAssertTrue(moved, "The live channel follows the project to its saved files")
-        let after = try XCTUnwrap(liveEntry(at: saved))
-        let movedProject = try XCTUnwrap(after.live?.currentProject())
+        #expect(moved, "The live channel follows the project to its saved files")
+        let after = try #require(liveEntry(at: saved))
+        let movedProject = try #require(after.live?.currentProject())
         let savedPath = saved.resolvingSymlinksInPath().path
         for url in [movedProject.url, movedProject.baseURL, movedProject.projectFileURL, movedProject.board?.url, movedProject.schematic?.url] {
-            XCTAssertTrue(try XCTUnwrap(url).resolvingSymlinksInPath().path.hasPrefix(savedPath), "\(String(describing: url))")
+            #expect(try unwrap(url).resolvingSymlinksInPath().path.hasPrefix(savedPath), "\(String(describing: url))")
         }
-        XCTAssertEqual(try boardTexts(state), ["BEFORE"], "The design is the one shown, not read again")
+        #expect(try boardTexts(state) == ["BEFORE"], "The design is the one shown, not read again")
 
         let afterEdit = placeText("AFTER", in: after, undo: undo)
-        XCTAssertNil(afterEdit["error"], "\(afterEdit)")
-        XCTAssertEqual(try boardTexts(state), ["AFTER", "BEFORE"])
+        #expect(afterEdit["error"] == nil, "\(afterEdit)")
+        #expect(try boardTexts(state) == ["AFTER", "BEFORE"])
 
         // Back past the save: the design from before it, the files from after.
         undo.undo()
         undo.undo()
-        XCTAssertEqual(try boardTexts(state), [])
-        let undone = try XCTUnwrap(liveEntry(at: saved)?.live?.currentProject())
-        XCTAssertEqual(undone.url.resolvingSymlinksInPath(), saved.resolvingSymlinksInPath())
-        XCTAssertTrue(try XCTUnwrap(undone.board?.url).resolvingSymlinksInPath().path.hasPrefix(savedPath))
+        #expect(try boardTexts(state) == [])
+        let undone = try #require(liveEntry(at: saved)?.live?.currentProject())
+        #expect(undone.url.resolvingSymlinksInPath() == saved.resolvingSymlinksInPath())
+        #expect(try unwrap(undone.board?.url).resolvingSymlinksInPath().path.hasPrefix(savedPath))
         HorizontalDispatchSession.shared.syncLiveEntries()
-        let again = placeText("AGAIN", in: try XCTUnwrap(liveEntry(at: saved)), undo: undo)
-        XCTAssertNil(again["error"], "\(again)")
-        XCTAssertEqual(try boardTexts(state), ["AGAIN"])
+        let again = placeText("AGAIN", in: try #require(liveEntry(at: saved)), undo: undo)
+        #expect(again["error"] == nil, "\(again)")
+        #expect(try boardTexts(state) == ["AGAIN"])
     }
 }

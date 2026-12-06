@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A route drawn around obstacles with a via armed ends where the via may
@@ -9,7 +10,7 @@ import XCTest
 /// the route ends, so the via riding on its end sat on top of another net's
 /// copper on the far side, and next to copper on its own layer at a track's
 /// clearance rather than a via's.
-final class RouterArmedViaClearanceTests: XCTestCase {
+@Suite struct RouterArmedViaClearanceTests {
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
     private let top = HorizontalBoardLayers.topCopper
@@ -115,155 +116,155 @@ final class RouterArmedViaClearanceTests: XCTestCase {
     /// The report: the cursor by another net's track on the far side. The
     /// route's own layer is empty, so only the via stops it, at the via's
     /// clearance from that track.
-    func testAnArmedViaKeepsItsClearanceFromAnotherNetsTrackOnAnotherLayer() {
+    @Test func testAnArmedViaKeepsItsClearanceFromAnotherNetsTrackOnAnotherLayer() {
         let board = index(tracks: [wall(layer: bottom)])
         for y in [0.0, 1_000_000, -700_000] {
             let result = approach(to: p(4_980_000, y), board, via: via)
 
-            XCTAssertFalse(result.reachesTarget)
-            XCTAssertEqual(result.points.last, p(5_000_000 - viaKeepOff, y),
-                           "it should end at the via's clearance from the track, level with the cursor")
-            XCTAssertEqual(result.blocker, 0, "it names the track the via stopped at")
+            #expect(!result.reachesTarget)
+            #expect(result.points.last == p(5_000_000 - viaKeepOff, y),
+                    "it should end at the via's clearance from the track, level with the cursor")
+            #expect(result.blocker == 0, "it names the track the via stopped at")
         }
     }
 
     /// Past the track rather than short of it: the track is no obstacle to
     /// the route, only to where its via stands, so the route crosses it.
-    func testTheRouteCrossesOtherLayerCopperToWhereItsViaMayStand() throws {
+    @Test func testTheRouteCrossesOtherLayerCopperToWhereItsViaMayStand() throws {
         let board = index(tracks: [wall(layer: bottom)])
         let result = approach(to: p(5_300_000, 0), board, via: via)
 
-        XCTAssertEqual(result.points.last, p(5_000_000 + viaKeepOff, 0),
-                       "the nearest place the via may stand is beyond the track")
-        XCTAssertEqual(viaViolations(at: try XCTUnwrap(result.points.last), board, via: via), 0)
+        #expect(result.points.last == p(5_000_000 + viaKeepOff, 0),
+                "the nearest place the via may stand is beyond the track")
+        #expect(viaViolations(at: try unwrap(result.points.last), board, via: via) == 0)
     }
 
     /// On the middle of the track the via goes to one side or the other,
     /// whichever, and is legal there.
-    func testAViaArmedOnTopOfOtherLayerCopperIsPushedOffIt() throws {
+    @Test func testAViaArmedOnTopOfOtherLayerCopperIsPushedOffIt() throws {
         let board = index(tracks: [wall(layer: bottom)])
-        let end = try XCTUnwrap(approach(to: p(5_000_000, 200_000), board, via: via).points.last)
+        let end = try #require(approach(to: p(5_000_000, 200_000), board, via: via).points.last)
 
-        XCTAssertEqual(abs(end.x - 5_000_000), viaKeepOff)
-        XCTAssertEqual(end.y, 200_000)
-        XCTAssertEqual(viaViolations(at: end, board, via: via), 0)
+        #expect(abs(end.x - 5_000_000) == viaKeepOff)
+        #expect(end.y == 200_000)
+        #expect(viaViolations(at: end, board, via: via) == 0)
     }
 
-    func testWithNoViaArmedOtherLayerCopperIsIgnored() {
+    @Test func testWithNoViaArmedOtherLayerCopperIsIgnored() {
         let board = index(tracks: [wall(layer: bottom)])
         for target in [p(4_980_000, 0), p(5_000_000, 200_000), p(8_000_000, 0)] {
             let result = approach(to: target, board, via: nil)
 
-            XCTAssertTrue(result.reachesTarget)
-            XCTAssertEqual(result.points.last, target)
-            XCTAssertEqual(result.blocker, -1)
+            #expect(result.reachesTarget)
+            #expect(result.points.last == target)
+            #expect(result.blocker == -1)
         }
     }
 
-    func testSameNetCopperOnAnotherLayerDoesNotBlockTheVia() {
+    @Test func testSameNetCopperOnAnotherLayerDoesNotBlockTheVia() {
         let board = index(tracks: [wall(layer: bottom, net: 1)])
         for target in [p(4_980_000, 0), p(5_000_000, 200_000)] {
             let result = approach(to: target, board, via: via)
 
-            XCTAssertTrue(result.reachesTarget, "a via onto its own net's copper is what a via is for")
-            XCTAssertEqual(result.points.last, target)
+            #expect(result.reachesTarget, "a via onto its own net's copper is what a via is for")
+            #expect(result.points.last == target)
         }
     }
 
     /// A route on no net takes the net of the copper it reaches, and through
     /// its via that of the copper the via lands on; what is merely near stays
     /// an obstacle.
-    func testARouteOnNoNetDropsItsViaOntoTheCopperItLandsOn() {
+    @Test func testARouteOnNoNetDropsItsViaOntoTheCopperItLandsOn() {
         let board = index(tracks: [wall(layer: bottom)])
 
-        XCTAssertTrue(approach(to: p(5_020_000, 0), board, via: via, net: -1).reachesTarget)
-        XCTAssertEqual(approach(to: p(4_800_000, 0), board, via: via, net: -1).points.last,
-                       p(5_000_000 - viaKeepOff, 0))
+        #expect(approach(to: p(5_020_000, 0), board, via: via, net: -1).reachesTarget)
+        #expect(approach(to: p(4_800_000, 0), board, via: via, net: -1).points.last
+                == p(5_000_000 - viaKeepOff, 0))
     }
 
     /// A via that does not reach a layer owes nothing to the copper on it.
-    func testAViaThatDoesNotSpanALayerIgnoresItsCopper() {
+    @Test func testAViaThatDoesNotSpanALayerIgnoresItsCopper() {
         let board = index(tracks: [wall(layer: bottom)])
         let blind = HorizontalRouteEndVia(diameter: 600_000, holeDiameter: 300_000, layers: [top, -1])
 
-        XCTAssertTrue(approach(to: p(4_980_000, 0), board, via: blind).reachesTarget)
+        #expect(approach(to: p(4_980_000, 0), board, via: blind).reachesTarget)
 
         let inner = index(tracks: [wall(layer: -1)])
-        XCTAssertEqual(approach(to: p(4_980_000, 0), inner, via: blind).points.last,
-                       p(5_000_000 - viaKeepOff, 0), "and keeps clear of copper on an inner layer it does span")
+        #expect(approach(to: p(4_980_000, 0), inner, via: blind).points.last
+                == p(5_000_000 - viaKeepOff, 0), "and keeps clear of copper on an inner layer it does span")
     }
 
     // MARK: - Which clearance
 
     /// On the route's own layer too: the track may come to a track's
     /// clearance of the copper there, the via only to a via's.
-    func testOnTheRoutesOwnLayerTheEndKeepsTheViasClearanceNotTheTracks() {
+    @Test func testOnTheRoutesOwnLayerTheEndKeepsTheViasClearanceNotTheTracks() {
         let board = index(tracks: [wall(layer: top)])
         let trackKeepOff = 100_000 + trackClearance + width / 2
 
-        XCTAssertEqual(approach(to: p(4_980_000, 0), board, via: nil).points.last,
-                       p(5_000_000 - trackKeepOff, 0))
-        XCTAssertEqual(approach(to: p(4_980_000, 0), board, via: via).points.last,
-                       p(5_000_000 - viaKeepOff, 0))
+        #expect(approach(to: p(4_980_000, 0), board, via: nil).points.last
+                == p(5_000_000 - trackKeepOff, 0))
+        #expect(approach(to: p(4_980_000, 0), board, via: via).points.last
+                == p(5_000_000 - viaKeepOff, 0))
     }
 
     /// The via's hole has a rule of its own, and where that asks for more
     /// than the via's copper does, it decides.
-    func testTheViasHoleClearanceDecidesWhereItIsTheWider() {
+    @Test func testTheViasHoleClearanceDecidesWhereItIsTheWider() {
         let board = index(tracks: [wall(layer: bottom)])
         let wide = clearances(holeToTrack: 600_000)
         let result = approach(to: p(4_980_000, 0), board, via: via, clearances: wide)
 
-        XCTAssertEqual(result.points.last, p(5_000_000 - (100_000 + 600_000 + via.holeDiameter / 2), 0))
+        #expect(result.points.last == p(5_000_000 - (100_000 + 600_000 + via.holeDiameter / 2), 0))
     }
 
     /// Pads, vias and unplated holes on the far side, as tracks: each kind of
     /// obstacle the router knows stops the via at the distance the rules give.
-    func testPadsViasAndHolesOnOtherLayersKeepTheViaOff() throws {
+    @Test func testPadsViasAndHolesOnOtherLayersKeepTheViaOff() throws {
         let pad = HorizontalRouterWorld.Solid(
             points: [p(4_800_000, -500_000), p(5_800_000, -500_000), p(5_800_000, 500_000), p(4_800_000, 500_000)],
             layerMin: bottom, layerMax: bottom, netCode: 2)
-        let padEnd = try XCTUnwrap(approach(to: p(4_790_000, 0), index(pads: [pad]), via: via).points.last)
-        XCTAssertEqual(padEnd, p(4_800_000 - viaClearance - via.diameter / 2, 0))
+        let padEnd = try #require(approach(to: p(4_790_000, 0), index(pads: [pad]), via: via).points.last)
+        #expect(padEnd == p(4_800_000 - viaClearance - via.diameter / 2, 0))
 
         // A buried via the route's layer never sees.
         let other = HorizontalRouterWorld.Via(
             id: 1, pos: p(5_000_000, 0), layerStart: -1, layerEnd: bottom,
             diameter: 600_000, drill: 300_000, netCode: 2)
         let buried = index(vias: [other])
-        XCTAssertTrue(approach(to: p(4_690_000, 0), buried, via: nil).reachesTarget)
-        let viaEnd = try XCTUnwrap(approach(to: p(4_690_000, 0), buried, via: via).points.last)
-        XCTAssertEqual(viaEnd, p(5_000_000 - 300_000 - viaClearance - via.diameter / 2, 0))
+        #expect(approach(to: p(4_690_000, 0), buried, via: nil).reachesTarget)
+        let viaEnd = try #require(approach(to: p(4_690_000, 0), buried, via: via).points.last)
+        #expect(viaEnd == p(5_000_000 - 300_000 - viaClearance - via.diameter / 2, 0))
 
         // An unplated hole stops the track as well; the via stays further.
         let holes = index(holes: [.init(position: p(5_000_000, 0), diameter: 1_000_000)])
         let drilled = clearances()
-        let holeEnd = try XCTUnwrap(approach(to: p(4_490_000, 0), holes, via: via).points.last)
+        let holeEnd = try #require(approach(to: p(4_490_000, 0), holes, via: via).points.last)
         let viaToHole = drilled.clearance(.via, net: 1, .holeUnplated, net: -1, on: bottom) + via.diameter / 2
         let holeToHole = drilled.clearance(.holePlated, net: 1, .holeUnplated, net: -1, on: bottom)
             + via.holeDiameter / 2
-        XCTAssertEqual(holeEnd, p(5_000_000 - 500_000 - max(viaToHole, holeToHole), 0))
-        XCTAssertEqual(viaViolations(at: holeEnd, holes, via: via), 0)
+        #expect(holeEnd == p(5_000_000 - 500_000 - max(viaToHole, holeToHole), 0))
+        #expect(viaViolations(at: holeEnd, holes, via: via) == 0)
     }
 
     // MARK: - A route that cannot reach its goal
 
     /// Where the search stops short, the route is cut back to the last point
     /// on it the via may stand.
-    func testARouteIsCutBackToWhereItsViaMayStand() {
+    @Test func testARouteIsCutBackToWhereItsViaMayStand() {
         let board = index(tracks: [wall(layer: bottom)])
         let collider = HorizontalRouteViaCollider(
             index: board, clearances: clearances(), via: via, net: 1)
 
-        XCTAssertEqual(collider.trimmed([p(0, 0), p(4_900_000, 0)]), [p(0, 0), p(5_000_000 - viaKeepOff, 0)])
-        XCTAssertEqual(collider.trimmed([p(0, 0), p(4_000_000, 0)]), [p(0, 0), p(4_000_000, 0)],
-                       "a route whose end is legal is left alone")
-        XCTAssertEqual(
-            collider.trimmed([p(0, 0), p(4_700_000, 0), p(4_700_000, 500_000)]),
-            [p(0, 0), p(5_000_000 - viaKeepOff, 0)],
+        #expect(collider.trimmed([p(0, 0), p(4_900_000, 0)]) == [p(0, 0), p(5_000_000 - viaKeepOff, 0)])
+        #expect(collider.trimmed([p(0, 0), p(4_000_000, 0)]) == [p(0, 0), p(4_000_000, 0)],
+                "a route whose end is legal is left alone")
+        #expect(
+            collider.trimmed([p(0, 0), p(4_700_000, 0), p(4_700_000, 500_000)])
+            == [p(0, 0), p(5_000_000 - viaKeepOff, 0)],
             "a last leg the via may stand nowhere on goes entirely")
-        XCTAssertEqual(collider.trimmed([p(4_800_000, 0), p(4_900_000, 0)]), [p(4_800_000, 0)],
-                       "with nowhere for the via along it, the route lays nothing")
+        #expect(collider.trimmed([p(4_800_000, 0), p(4_900_000, 0)]) == [p(4_800_000, 0)],
+                "with nowhere for the via along it, the route lays nothing")
     }
 
     // MARK: - What the track tool asks
@@ -301,7 +302,7 @@ final class RouterArmedViaClearanceTests: XCTestCase {
     /// Through the session the tool holds, with the board's own rules: the
     /// via the tool drops is a through via, so copper on the bottom of a
     /// two-layer board holds it off, and what the click lays is this route.
-    func testTheTrackToolsRouteEndsWhereItsArmedViaIsLegal() throws {
+    @Test func testTheTrackToolsRouteEndsWhereItsArmedViaIsLegal() throws {
         let under = HorizontalSegment(
             id: "t1", from: p(5_000_000, -3_000_000), to: p(5_000_000, 3_000_000),
             width: 200_000, layer: bottom, netID: "other")
@@ -309,34 +310,34 @@ final class RouterArmedViaClearanceTests: XCTestCase {
         let template = HorizontalBoardViaTemplate(padstackID: "v", diameter: 600_000, holeDiameter: 300_000)
         let target = p(4_980_000, 0)
 
-        XCTAssertEqual(toolApproach(session, to: target, via: nil).points.last, target,
-                       "with no via armed the far side is none of the route's business")
+        #expect(toolApproach(session, to: target, via: nil).points.last == target,
+                "with no via armed the far side is none of the route's business")
 
         let mine = session.netCode(for: "mine"), other = session.netCode(for: "other")
         let keepOff = 100_000 + max(
             session.clearances.clearance(.via, net: mine, .track, net: other, on: bottom) + 300_000,
             session.clearances.clearance(.holePlated, net: mine, .track, net: other, on: bottom) + 150_000)
         let armed = toolApproach(session, to: target, via: template)
-        XCTAssertFalse(armed.reachesTarget)
-        XCTAssertEqual(armed.points.last, p(5_000_000 - keepOff, 0))
+        #expect(!armed.reachesTarget)
+        #expect(armed.points.last == p(5_000_000 - keepOff, 0))
 
         // Asked again, as the preview, the inspector and the click each ask.
-        XCTAssertEqual(toolApproach(session, to: target, via: template).points, armed.points)
+        #expect(toolApproach(session, to: target, via: template).points == armed.points)
     }
 
     /// A click that ends the route drops no via, so the route still gets
     /// there over what lies under it; one that would end it but cannot arrive
     /// stops on bare board, where the via drops and must be legal.
-    func testAClickThatEndsTheRouteIsNotHeldToWhereAViaMayStand() {
+    @Test func testAClickThatEndsTheRouteIsNotHeldToWhereAViaMayStand() {
         let under = HorizontalSegment(
             id: "t1", from: p(5_000_000, -3_000_000), to: p(5_000_000, 3_000_000),
             width: 200_000, layer: bottom, netID: "other")
         let template = HorizontalBoardViaTemplate(padstackID: "v", diameter: 600_000, holeDiameter: 300_000)
         let session = HorizontalBoardTrackRouterSession(board: board(tracks: [under]))
 
-        XCTAssertEqual(
-            toolApproach(session, to: p(4_980_000, 0), via: template, endsRoute: true).points.last,
-            p(4_980_000, 0))
+        #expect(
+            toolApproach(session, to: p(4_980_000, 0), via: template, endsRoute: true).points.last
+            == p(4_980_000, 0))
 
         // Another net's track on the route's own layer: the route stops
         // short of it, and the via it then drops keeps a via's distance.
@@ -348,9 +349,9 @@ final class RouterArmedViaClearanceTests: XCTestCase {
         let ending = toolApproach(blocked, to: p(4_980_000, 0), via: template, endsRoute: true)
         let armed = toolApproach(blocked, to: p(4_980_000, 0), via: template)
 
-        XCTAssertFalse(plain.reachesTarget)
-        XCTAssertEqual(ending.points, armed.points)
-        XCTAssertLessThan(armed.points.last?.x ?? .infinity, plain.points.last?.x ?? 0,
-                          "the via stays further from the track than the track's own end would")
+        #expect(!plain.reachesTarget)
+        #expect(ending.points == armed.points)
+        #expect((armed.points.last?.x ?? .infinity) < (plain.points.last?.x ?? 0),
+                "the via stays further from the track than the track's own end would")
     }
 }

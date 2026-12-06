@@ -1,12 +1,13 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The registered-pool store and the library scanner behind the pool browser.
-final class HorizontalPoolLibraryTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalPoolLibraryTests {
     private var temporaryRoot: URL!
     private var testDefaults: UserDefaults!
 
-    override func setUpWithError() throws {
+    init() throws {
         temporaryRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalPoolLibraryTests-\(UUID().uuidString)", isDirectory: true)
         let suiteName = "HorizontalPoolLibraryTests-\(UUID().uuidString)"
@@ -15,7 +16,7 @@ final class HorizontalPoolLibraryTests: XCTestCase {
         HorizontalPoolLibrary.invalidateCache()
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         HorizontalPoolRegistryStore.defaults = .standard
         HorizontalPoolLibrary.invalidateCache()
         try? FileManager.default.removeItem(at: temporaryRoot)
@@ -30,27 +31,27 @@ final class HorizontalPoolLibraryTests: XCTestCase {
 
     // MARK: - Registry store
 
-    func testRegistryRejectsDirectoriesWithoutAPoolJSON() throws {
+    @Test func testRegistryRejectsDirectoriesWithoutAPoolJSON() throws {
         let notAPool = temporaryRoot.appendingPathComponent("just-a-folder", isDirectory: true)
         try FileManager.default.createDirectory(at: notAPool, withIntermediateDirectories: true)
-        XCTAssertFalse(HorizontalPoolRegistryStore.addPool(at: notAPool))
-        XCTAssertTrue(HorizontalPoolRegistryStore.poolURLs().isEmpty)
+        #expect(!HorizontalPoolRegistryStore.addPool(at: notAPool))
+        #expect(HorizontalPoolRegistryStore.poolURLs().isEmpty)
     }
 
-    func testRegistryPersistsAddsAndRemoves() throws {
+    @Test func testRegistryPersistsAddsAndRemoves() throws {
         _ = try write(["type": "pool", "uuid": "p1", "name": "My Pool"], to: "pool-a/pool.json")
         let poolURL = temporaryRoot.appendingPathComponent("pool-a", isDirectory: true)
 
-        XCTAssertTrue(HorizontalPoolRegistryStore.addPool(at: poolURL))
-        XCTAssertTrue(HorizontalPoolRegistryStore.addPool(at: poolURL), "re-adding is idempotent")
-        XCTAssertEqual(HorizontalPoolRegistryStore.poolURLs().map(\.lastPathComponent), ["pool-a"])
-        XCTAssertEqual(HorizontalPoolRegistryStore.poolInfo(at: poolURL).name, "My Pool")
+        #expect(HorizontalPoolRegistryStore.addPool(at: poolURL))
+        #expect(HorizontalPoolRegistryStore.addPool(at: poolURL), "re-adding is idempotent")
+        #expect(HorizontalPoolRegistryStore.poolURLs().map(\.lastPathComponent) == ["pool-a"])
+        #expect(HorizontalPoolRegistryStore.poolInfo(at: poolURL).name == "My Pool")
 
         HorizontalPoolRegistryStore.removePool(at: poolURL)
-        XCTAssertTrue(HorizontalPoolRegistryStore.poolURLs().isEmpty)
+        #expect(HorizontalPoolRegistryStore.poolURLs().isEmpty)
     }
 
-    func testRegisteredPoolsFeedThePadstackCatalog() throws {
+    @Test func testRegisteredPoolsFeedThePadstackCatalog() throws {
         _ = try write(["type": "pool", "uuid": "base"], to: "registered/pool.json")
         _ = try write(
             ["type": "padstack", "padstack_type": "via", "uuid": "aaaa-via", "name": "Registered via"],
@@ -59,19 +60,19 @@ final class HorizontalPoolLibraryTests: XCTestCase {
         _ = try write(["type": "pool", "uuid": "proj"], to: "project/pool/pool.json")
         let projectPool = temporaryRoot.appendingPathComponent("project/pool", isDirectory: true)
 
-        XCTAssertTrue(HorizontalPoolRegistryStore.addPool(
+        #expect(HorizontalPoolRegistryStore.addPool(
             at: temporaryRoot.appendingPathComponent("registered", isDirectory: true)
         ))
         HorizontalPoolPadstacks.invalidateCaches()
         defer { HorizontalPoolPadstacks.invalidateCaches() }
 
         let vias = HorizontalPoolPadstacks.padstacks(ofTypes: ["via"], poolURL: projectPool)
-        XCTAssertEqual(vias.map(\.name), ["Registered via"])
+        #expect(vias.map(\.name) == ["Registered via"])
     }
 
     // MARK: - Library scanner
 
-    func testScanBucketsItemsByTypeWithNamesAndDetails() throws {
+    @Test func testScanBucketsItemsByTypeWithNamesAndDetails() throws {
         _ = try write(["type": "pool", "uuid": "p"], to: "pool/pool.json")
         _ = try write(["type": "unit", "uuid": "u1", "name": "Opamp"], to: "pool/units/opamp.json")
         _ = try write(
@@ -89,23 +90,23 @@ final class HorizontalPoolLibraryTests: XCTestCase {
         let poolURL = temporaryRoot.appendingPathComponent("pool", isDirectory: true)
 
         let items = HorizontalPoolLibrary.items(inPool: poolURL, poolName: "Test pool")
-        XCTAssertEqual(items.count, 3)
+        #expect(items.count == 3)
 
         let unit = items.first { $0.category == .unit }
-        XCTAssertEqual(unit?.name, "Opamp")
+        #expect(unit?.name == "Opamp")
 
         let padstack = items.first { $0.category == .padstack }
-        XCTAssertEqual(padstack?.name, "Circular via")
-        XCTAssertEqual(padstack?.detail, "via")
+        #expect(padstack?.name == "Circular via")
+        #expect(padstack?.detail == "via")
 
         let part = items.first { $0.category == .part }
-        XCTAssertEqual(part?.name, "LM358")
-        XCTAssertEqual(part?.detail, "TI")
-        XCTAssertEqual(part?.tags, "opamp dual")
-        XCTAssertEqual(part?.poolName, "Test pool")
+        #expect(part?.name == "LM358")
+        #expect(part?.detail == "TI")
+        #expect(part?.tags == "opamp dual")
+        #expect(part?.poolName == "Test pool")
     }
 
-    func testScanPrefersThePoolItemOverItsCacheCopy() throws {
+    @Test func testScanPrefersThePoolItemOverItsCacheCopy() throws {
         _ = try write(["type": "pool", "uuid": "p"], to: "pool/pool.json")
         _ = try write(
             ["type": "padstack", "padstack_type": "via", "uuid": "dup", "name": "Source copy"],
@@ -118,23 +119,23 @@ final class HorizontalPoolLibraryTests: XCTestCase {
         let poolURL = temporaryRoot.appendingPathComponent("pool", isDirectory: true)
 
         let items = HorizontalPoolLibrary.items(inPool: poolURL, poolName: "Test pool")
-        XCTAssertEqual(items.map(\.name), ["Source copy"])
+        #expect(items.map(\.name) == ["Source copy"])
     }
 
     // MARK: - Real horizon-pool checkout
 
-    func testStockPoolScanFindsTheExpectedKinds() throws {
+    @Test(.requiresStockPool) func testStockPoolScanFindsTheExpectedKinds() throws {
         let stockPool = URL(fileURLWithPath: NSHomeDirectory() + "/Repositories/horizon-pool")
         guard FileManager.default.fileExists(atPath: stockPool.appendingPathComponent("pool.json").path) else {
-            throw XCTSkip("horizon-pool checkout not available")
+            try Test.cancel("horizon-pool checkout not available")
         }
         let items = HorizontalPoolLibrary.items(inPool: stockPool, poolName: "Horizon pool")
         for category in HorizontalPoolItemCategory.allCases {
-            XCTAssertFalse(
-                items.filter { $0.category == category }.isEmpty,
+            #expect(
+                !(items.filter { $0.category == category }.isEmpty),
                 "the stock pool should contain \(category.title)"
             )
         }
-        XCTAssertTrue(items.contains { $0.category == .padstack && $0.name == "Circular via" && $0.detail == "via" })
+        #expect(items.contains { $0.category == .padstack && $0.name == "Circular via" && $0.detail == "via" })
     }
 }

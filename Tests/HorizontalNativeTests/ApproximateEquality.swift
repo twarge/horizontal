@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 /// What `XCTAssertEqual(_:_:accuracy:)` checked: `actual` is within

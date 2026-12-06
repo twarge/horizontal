@@ -14,7 +14,7 @@ import HorizontalProjectIO
 ///
 /// The board is `BlockLayoutFixture`'s, with a top and a bottom copper line
 /// crossing below its parts and a round and a slotted hole beside them.
-@Suite final class BoardDrawingOptionsTests {
+@Suite(.serialized(on: .dispatchSessions)) final class BoardDrawingOptionsTests {
     private var fixture: BlockLayoutFixture!
     private var directory: URL!
     private let mm = 1_000_000.0

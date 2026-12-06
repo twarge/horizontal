@@ -1,5 +1,6 @@
 import HorizontalProjectIO
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Board findings other than a clearance pair's say how far they run, as a
@@ -7,7 +8,7 @@ import XCTest
 /// tracks and vias, a plane over another net's pad what of each pad the
 /// fill covers, and a package in a height restriction where its outline and
 /// the restriction overlap. The canvas strokes each in the same orange.
-final class HorizontalBoardFindingHighlightTests: XCTestCase {
+@Suite struct HorizontalBoardFindingHighlightTests {
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
     /// How far inside another's copper a trimmed outline stops.
@@ -76,18 +77,18 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
     }
 
     private func finding(_ board: HorizontalBoard, _ check: String) throws -> HorizontalBoardRuleFinding {
-        let results = try XCTUnwrap(HorizontalBoardRulesCheck.run(board: board))
-        return try XCTUnwrap(results.findings.first { $0.check == check }, results.findings.map(\.check).joined(separator: ", "))
+        let results = try #require(HorizontalBoardRulesCheck.run(board: board))
+        return try #require(results.findings.first { $0.check == check }, Comment(rawValue: results.findings.map(\.check).joined(separator: ", ")))
     }
 
     /// The marker carries `finding`'s highlights, and the canvas strokes
     /// every segment of them as it does a clearance finding's.
-    private func assertMarked(_ finding: HorizontalBoardRuleFinding, file: StaticString = #filePath, line: UInt = #line) throws {
-        let marker = try XCTUnwrap(HorizontalCanvasWarning.markers(boardFindings: [finding]).first, file: file, line: line)
-        XCTAssertEqual(marker.highlights, finding.highlights, file: file, line: line)
+    private func assertMarked(_ finding: HorizontalBoardRuleFinding, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let marker = try #require(HorizontalCanvasWarning.markers(boardFindings: [finding]).first, sourceLocation: sourceLocation)
+        #expect(marker.highlights == finding.highlights, sourceLocation: sourceLocation)
         let lines = HorizontalCanvasWarningGeometry.lines(for: [marker])
-        XCTAssertEqual(lines.count, finding.highlights.reduce(0) { $0 + $1.count - 1 }, file: file, line: line)
-        XCTAssertEqual(Set(lines.map { "\($0.color)|\($0.width)|\($0.minimumWidth)" }).count, 1, "one orange", file: file, line: line)
+        #expect(lines.count == finding.highlights.reduce(0) { $0 + $1.count - 1 }, sourceLocation: sourceLocation)
+        #expect(Set(lines.map { "\($0.color)|\($0.width)|\($0.minimumWidth)" }).count == 1, "one orange", sourceLocation: sourceLocation)
     }
 
     /// A closed ring's corners, as the boolean gives them, in order of x
@@ -98,16 +99,16 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
     }
 
     private func assertRings(_ rings: [[HorizontalPoint]], _ expected: [[HorizontalPoint]],
-                             file: StaticString = #filePath, line: UInt = #line) {
+                             sourceLocation: SourceLocation = #_sourceLocation) {
         let found = rings.compactMap(corners)
-        XCTAssertEqual(found.count, rings.count, "every ring is closed", file: file, line: line)
+        #expect(found.count == rings.count, "every ring is closed", sourceLocation: sourceLocation)
         let wanted = expected.map { $0.sorted { ($0.x, $0.y) < ($1.x, $1.y) } }
-        XCTAssertEqual(found.count, wanted.count, "\(found)", file: file, line: line)
+        #expect(found.count == wanted.count, "\(found)", sourceLocation: sourceLocation)
         for ring in wanted {
             let match = found.contains { candidate in
                 candidate.count == ring.count && zip(candidate, ring).allSatisfy { abs($0.x - $1.x) <= 1 && abs($0.y - $1.y) <= 1 }
             }
-            XCTAssertTrue(match, "no ring \(ring) among \(found)", file: file, line: line)
+            #expect(match, "no ring \(ring) among \(found)", sourceLocation: sourceLocation)
         }
     }
 
@@ -120,7 +121,7 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
     /// left out; the via's edge is drawn once, but where a track on either
     /// layer runs into it; and no line runs inside other copper on a layer
     /// it shares.
-    func testCopperJoiningTwoNetsIsOutlinedAsFarAsItRuns() throws {
+    @Test func testCopperJoiningTwoNetsIsOutlinedAsFarAsItRuns() throws {
         let thin = track("thin", p(10, 10), p(12, 10), width: 0.2)
         let wide = track("wide", p(12, 10), p(14, 10), width: 0.4)
         let under = track("under", p(12, 10), p(12, 12), width: 0.2, layer: bottom)
@@ -129,9 +130,9 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
         let board = makeBoard(tracks: [thin, wide, under], pads: [pad("1", at: p(10, 10), net: "net-a"), pad("2", at: p(14, 10), net: "net-b")],
                               vias: [via])
         let short = try finding(board, "short")
-        XCTAssertEqual(Set(short.objectIDs), ["thin", "wide", "under", "v"])
+        #expect(Set(short.objectIDs) == ["thin", "wide", "under", "v"])
         let points = short.highlights.flatMap { $0 }
-        XCTAssertFalse(points.isEmpty)
+        #expect(!points.isEmpty)
 
         // How far along a side of a track of `half` width it is from the
         // via's centre to where the side goes into the via's copper.
@@ -140,29 +141,29 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
         }
         func side(_ along: (HorizontalPoint) -> Double, where on: (HorizontalPoint) -> Bool) throws -> (Double, Double) {
             let found = points.filter(on).map(along)
-            return (try XCTUnwrap(found.min()), try XCTUnwrap(found.max()))
+            return (try #require(found.min()), try #require(found.max()))
         }
         // The thin track's sides, from A's pad to the via (and not the wide
         // one's round end, which passes their line at 14.17 mm).
         for y in [10.1, 9.9] {
             let (start, end) = try side(\.x) { abs($0.y - self.mm(y)) < 1 && $0.x < self.mm(13) }
-            XCTAssertEqual(start, mm(10), accuracy: 1)
-            XCTAssertEqual(end, mm(12) - into(0.1), accuracy: 100)
+            expectEqual(start, mm(10), accuracy: 1)
+            expectEqual(end, mm(12) - into(0.1), accuracy: 100)
         }
         // The wide track's, from the via to B's pad, and its round end past it.
         for y in [10.2, 9.8] {
             let (start, end) = try side(\.x) { abs($0.y - self.mm(y)) < 1 }
-            XCTAssertEqual(start, mm(12) + into(0.2), accuracy: 100)
-            XCTAssertEqual(end, mm(14), accuracy: 1)
+            expectEqual(start, mm(12) + into(0.2), accuracy: 100)
+            expectEqual(end, mm(14), accuracy: 1)
         }
-        XCTAssertEqual(try XCTUnwrap(points.map(\.x).max()), mm(14.2), accuracy: 1)
+        try expectEqual(#require(points.map(\.x).max()), mm(14.2), accuracy: 1)
         // The bottom track's, from the via up to its round end.
         for x in [11.9, 12.1] {
             let (start, end) = try side(\.y) { abs($0.x - self.mm(x)) < 1 }
-            XCTAssertEqual(start, mm(10) + into(0.1), accuracy: 100)
-            XCTAssertEqual(end, mm(12), accuracy: 1)
+            expectEqual(start, mm(10) + into(0.1), accuracy: 100)
+            expectEqual(end, mm(12), accuracy: 1)
         }
-        XCTAssertEqual(try XCTUnwrap(points.map(\.y).max()), mm(12.1), accuracy: 1)
+        try expectEqual(#require(points.map(\.y).max()), mm(12.1), accuracy: 1)
 
         // Each piece of copper, and the layers it is on.
         let copper: [(a: HorizontalPoint, b: HorizontalPoint, radius: Double, layers: Set<Int>)] = [
@@ -176,24 +177,24 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
             // On the edge of some piece's copper, a chord's depth inside it at most…
             let edges = copper.indices.filter { distance(point, $0) > copper[$0].radius - tolerance - 1
                 && distance(point, $0) < copper[$0].radius + 1 }
-            XCTAssertFalse(edges.isEmpty, "\(point) is on no copper's edge")
+            #expect(!edges.isEmpty, "\(point) is on no copper's edge")
             // …and no deeper inside another's on a layer they share.
             for piece in edges {
                 for other in copper.indices where other != piece && !copper[other].layers.isDisjoint(with: copper[piece].layers) {
-                    XCTAssertGreaterThan(distance(point, other), copper[other].radius - tolerance - 1,
-                                         "\(point) on \(piece)'s edge is inside \(other)")
+                    #expect(distance(point, other) > copper[other].radius - tolerance - 1,
+                            "\(point) on \(piece)'s edge is inside \(other)")
                 }
             }
         }
         // The via's edge where no track runs into it, below it; and none of
         // it where the bottom track runs into it above, though no top one does.
         let rim = points.filter { abs(distance($0, 3) - mm(0.3)) <= tolerance + 1 }
-        XCTAssertTrue(rim.contains { $0.y < mm(9.71) })
-        XCTAssertFalse(rim.contains { $0.y > mm(10) && abs($0.x - mm(12)) < mm(0.1) - tolerance - 1 })
+        #expect(rim.contains { $0.y < mm(9.71) })
+        #expect(!(rim.contains { $0.y > mm(10) && abs($0.x - mm(12)) < mm(0.1) - tolerance - 1 }))
         // Once: no stretch of it twice, as it would be a layer at a time.
         let segments = short.highlights.flatMap { line in zip(line, line.dropFirst()) }
             .map { "\(Int(($0.0.x).rounded())),\(Int(($0.0.y).rounded()))-\(Int(($0.1.x).rounded())),\(Int(($0.1.y).rounded()))" }
-        XCTAssertEqual(Set(segments).count, segments.count)
+        #expect(Set(segments).count == segments.count)
 
         try assertMarked(short)
     }
@@ -203,7 +204,7 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
     /// A plane over another net's pads gives what of each it covers: all of
     /// one in its middle, the part of one over its edge inside it, and
     /// nothing of a pad on its own net or one outside it.
-    func testAPlaneOverAPadGivesWhatOfEachPadItCovers() throws {
+    @Test func testAPlaneOverAPadGivesWhatOfEachPadItCovers() throws {
         let plane = HorizontalPlane(
             id: "gnd", netID: "net-a", polygonID: "gnd-polygon", layer: top, priority: 0, fillStyle: "solid",
             minWidth: 0, keepOrphans: false, fragments: [HorizontalPlaneFragment(paths: [square(p(30, 30), 6)], orphan: false)],
@@ -225,7 +226,7 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
     /// A package standing in a height restriction gives where its outline
     /// and the restriction overlap: a tall one half in it the half inside,
     /// and one with no model, all in it, its whole outline.
-    func testAPackageInAHeightRestrictionGivesWhereItOverlapsIt() throws {
+    @Test func testAPackageInAHeightRestrictionGivesWhereItOverlapsIt() throws {
         func package(_ id: String, at center: HorizontalPoint, height: Double?) -> HorizontalPlacement {
             var placement = HorizontalPlacement(id: id, position: center, angle: 0, mirrored: false, label: id.uppercased(),
                                                 componentID: "comp-\(id)")
@@ -247,12 +248,12 @@ final class HorizontalBoardFindingHighlightTests: XCTestCase {
         board.checkFacts.heightRestrictions = [HorizontalHeightRestriction(id: "hr", polygonID: "hr-area", height: mm(3))]
 
         let tall = try finding(board, "too_tall")
-        XCTAssertEqual(tall.refdes, "U1")
+        #expect(tall.refdes == "U1")
         assertRings(tall.highlights, [[p(19, 9), p(20, 9), p(20, 11), p(19, 11)]])
         try assertMarked(tall)
 
         let noModel = try finding(board, "no_model")
-        XCTAssertEqual(noModel.refdes, "U2")
+        #expect(noModel.refdes == "U2")
         assertRings(noModel.highlights, [square(p(14, 10), 2)])
     }
 }

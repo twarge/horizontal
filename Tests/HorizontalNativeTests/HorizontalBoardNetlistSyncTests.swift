@@ -1,19 +1,19 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A part placed on the schematic reaches the board: the unplaced column at
 /// once, the package on the board when it is placed there, and both in the
 /// saved JSON.
-final class HorizontalBoardNetlistSyncTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) final class HorizontalBoardNetlistSyncTests {
     private var temporaryRoot: URL!
     private var testDefaults: UserDefaults!
     private var stockPoolURL: URL { temporaryRoot.appendingPathComponent("stock", isDirectory: true) }
     private var projectPoolURL: URL { temporaryRoot.appendingPathComponent("project/pool", isDirectory: true) }
     private let mm = 1_000_000.0
 
-    override func setUpWithError() throws {
+    init() throws {
         temporaryRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalBoardNetlistSyncTests-\(UUID().uuidString)", isDirectory: true)
         testDefaults = UserDefaults(suiteName: "HorizontalBoardNetlistSyncTests-\(UUID().uuidString)")
@@ -23,7 +23,7 @@ final class HorizontalBoardNetlistSyncTests: XCTestCase {
         try write(HorizontalProjectArchive.projectPoolJSON(), to: "project/pool/pool.json")
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         HorizontalPoolRegistryStore.defaults = .standard
         HorizontalPoolLibrary.invalidateCache()
         try? FileManager.default.removeItem(at: temporaryRoot)
@@ -84,9 +84,9 @@ final class HorizontalBoardNetlistSyncTests: XCTestCase {
     /// The part cached into the project pool, as placing it from the Pools pane does.
     private func cachedPart() throws -> HorizontalPoolPart {
         let items = HorizontalPoolLibrary.items(inPool: stockPoolURL, poolName: "Stock")
-        let item = try XCTUnwrap(items.first { $0.category == .part && $0.uuid == "part-1" })
+        let item = try #require(items.first { $0.category == .part && $0.uuid == "part-1" })
         _ = try HorizontalPoolCacheImporter.cachePart(item, into: projectPoolURL)
-        return try XCTUnwrap(HorizontalPoolPart.loadCached(id: "part-1", from: projectPoolURL))
+        return try #require(HorizontalPoolPart.loadCached(id: "part-1", from: projectPoolURL))
     }
 
     private func component(_ id: String, connections: [String: String] = [:]) -> SchematicComponentInfo {
@@ -103,50 +103,50 @@ final class HorizontalBoardNetlistSyncTests: XCTestCase {
         )
     }
 
-    func testTheUnplacedColumnComesFromTheSchematicsComponents() {
+    @Test func testTheUnplacedColumnComesFromTheSchematicsComponents() {
         let objects = HorizontalBoard.placeableObjects(fromSchematicComponents: [
             "COMP-1": component("comp-1", connections: ["gate-1/pin-1": "NET-A"]),
             "comp-2": SchematicComponentInfo(refdes: "X1", value: "", partID: nil, noPopulate: false, gateSuffixes: [:], gateSymbolIDs: [:], altPins: [:], connections: [:], details: nil),
         ])
-        XCTAssertEqual(objects.map(\.id), ["comp-1"], "only components with a part have a package to place")
-        XCTAssertEqual(objects.first?.label, "R1")
-        XCTAssertEqual(objects.first?.componentID, "comp-1")
-        XCTAssertEqual(objects.first?.details?.connections, ["gate-1/pin-1": "net-a"])
+        #expect(objects.map(\.id) == ["comp-1"], "only components with a part have a package to place")
+        #expect(objects.first?.label == "R1")
+        #expect(objects.first?.componentID == "comp-1")
+        #expect(objects.first?.details?.connections == ["gate-1/pin-1": "net-a"])
 
         var board = HorizontalBoard.poolEditorBoard(uuid: "b", name: "B", url: URL(fileURLWithPath: "/tmp/b"))
         board.replacePlaceableObjects(objects)
-        XCTAssertEqual(board.unplacedObjects.map(\.id), ["comp-1"])
+        #expect(board.unplacedObjects.map(\.id) == ["comp-1"])
         board.packages.append(HorizontalPlacement(id: "pkg", position: .zero, angle: 0, mirrored: false, label: "R1", componentID: "comp-1"))
         board.replacePlaceableObjects(objects)
-        XCTAssertTrue(board.unplacedObjects.isEmpty, "a placed component leaves the column")
+        #expect(board.unplacedObjects.isEmpty, "a placed component leaves the column")
     }
 
-    func testTheNetlistSignatureFollowsComponentsConnectionsAndNetsNotPositions() throws {
+    @Test func testTheNetlistSignatureFollowsComponentsConnectionsAndNetsNotPositions() throws {
         let packageURL = try writtenTemplate()
         let project = try HorizontalProject.load(from: packageURL)
-        var sheet = try XCTUnwrap(project.schematic?.sheets.first)
+        var sheet = try #require(project.schematic?.sheets.first)
         let empty = sheet.netlistSignature
 
         sheet.componentInfo["comp-1"] = component("comp-1")
         let withComponent = sheet.netlistSignature
-        XCTAssertNotEqual(withComponent, empty)
+        #expect(withComponent != empty)
 
         sheet.componentInfo["comp-1"]?.connections["gate-1/pin-1"] = .connected("net-a")
         let wired = sheet.netlistSignature
-        XCTAssertNotEqual(wired, withComponent)
+        #expect(wired != withComponent)
 
         sheet.netDetails["net-a"] = HorizontalNetDetails(id: "net-a", name: "SIG")
         let named = sheet.netlistSignature
-        XCTAssertNotEqual(named, wired)
+        #expect(named != wired)
 
         sheet.junctions["j"] = HorizontalPoint(x: mm, y: mm)
         sheet.netLines.append(HorizontalSegment(id: "l", from: .zero, to: HorizontalPoint(x: mm, y: mm), width: 0, layer: nil))
-        XCTAssertEqual(sheet.netlistSignature, named, "geometry alone is not the netlist")
+        #expect(sheet.netlistSignature == named, "geometry alone is not the netlist")
     }
 
-    func testAComponentsPackageIsPlacedFromThePoolWithItsPadsOnTheirNets() throws {
+    @Test func testAComponentsPackageIsPlacedFromThePoolWithItsPadsOnTheirNets() throws {
         let part = try cachedPart()
-        XCTAssertEqual(part.id, "part-1")
+        #expect(part.id == "part-1")
         let object = HorizontalUnplacedObject(
             id: "comp-1", label: "R1", subtitle: "Package", componentID: "comp-1", gateID: nil,
             details: HorizontalComponentDetails(
@@ -158,71 +158,71 @@ final class HorizontalBoardNetlistSyncTests: XCTestCase {
         board.replacePlaceableObjects([object])
         board.netDetails["net-a"] = HorizontalNetDetails(id: "net-a", name: "SIG")
 
-        let draft = try XCTUnwrap(HorizontalBoard.placingPackage(for: object, in: board, at: HorizontalPoint(x: 10 * mm, y: 5 * mm), poolURL: projectPoolURL))
+        let draft = try #require(HorizontalBoard.placingPackage(for: object, in: board, at: HorizontalPoint(x: 10 * mm, y: 5 * mm), poolURL: projectPoolURL))
         let placed = draft.board
-        XCTAssertEqual(placed.packages.count, 1)
-        let package = try XCTUnwrap(placed.packages.first)
-        XCTAssertEqual(package.id, draft.placementID)
-        XCTAssertEqual(package.componentID, "comp-1")
-        XCTAssertEqual(package.position, HorizontalPoint(x: 10 * mm, y: 5 * mm))
-        XCTAssertEqual(package.label, "R1")
-        XCTAssertEqual(package.packageID, "pkg-1")
-        XCTAssertTrue(placed.unplacedObjects.isEmpty, "the component left the column")
+        #expect(placed.packages.count == 1)
+        let package = try #require(placed.packages.first)
+        #expect(package.id == draft.placementID)
+        #expect(package.componentID == "comp-1")
+        #expect(package.position == HorizontalPoint(x: 10 * mm, y: 5 * mm))
+        #expect(package.label == "R1")
+        #expect(package.packageID == "pkg-1")
+        #expect(placed.unplacedObjects.isEmpty, "the component left the column")
 
         let pads = placed.packagePads.filter { $0.id.hasPrefix(draft.placementID + "/") }
-        XCTAssertFalse(pads.isEmpty)
+        #expect(!pads.isEmpty)
         let padOne = pads.filter { $0.id.contains("/pad/pad-1/") }
         let padTwo = pads.filter { $0.id.contains("/pad/pad-2/") }
-        XCTAssertFalse(padOne.isEmpty)
-        XCTAssertTrue(padOne.allSatisfy { $0.netID == "net-a" }, "pad 1 is on the net its pin connects to")
-        XCTAssertTrue(padTwo.allSatisfy { $0.netID == nil }, "pad 2's pin is unconnected")
-        let padOnePosition = try XCTUnwrap(placed.packagePadPositions["\(draft.placementID)/pad-1"])
-        XCTAssertEqual(padOnePosition.x, 10 * mm - 0.8 * mm, accuracy: 1)
+        #expect(!padOne.isEmpty)
+        #expect(padOne.allSatisfy { $0.netID == "net-a" }, "pad 1 is on the net its pin connects to")
+        #expect(padTwo.allSatisfy { $0.netID == nil }, "pad 2's pin is unconnected")
+        let padOnePosition = try #require(placed.packagePadPositions["\(draft.placementID)/pad-1"])
+        expectEqual(padOnePosition.x, 10 * mm - 0.8 * mm, accuracy: 1)
     }
 
-    func testAPlacedPackageReachesTheBoardJSONAndLoadsBack() throws {
+    @Test func testAPlacedPackageReachesTheBoardJSONAndLoadsBack() throws {
         let part = try cachedPart()
         let packageURL = try writtenTemplate()
         // The template's pool becomes the pool the part was cached into.
         try FileManager.default.removeItem(at: packageURL.appendingPathComponent("pool"))
         try FileManager.default.copyItem(at: projectPoolURL, to: packageURL.appendingPathComponent("pool"))
         var project = try HorizontalProject.load(from: packageURL)
-        var board = try XCTUnwrap(project.board)
+        var board = try #require(project.board)
         let object = HorizontalUnplacedObject(
             id: "comp-1", label: "R1", subtitle: "Package", componentID: "comp-1", gateID: nil,
             details: HorizontalComponentDetails(componentID: "comp-1", refdes: "R1", value: "10k", partID: part.id)
         )
         board.replacePlaceableObjects([object])
-        let draft = try XCTUnwrap(HorizontalBoard.placingPackage(
+        let draft = try #require(HorizontalBoard.placingPackage(
             for: object, in: board, at: HorizontalPoint(x: 3 * mm, y: 4 * mm), poolURL: packageURL.appendingPathComponent("pool")
         ))
 
         var archive = try HorizontalProjectArchive.completeProject(from: packageURL)
         try HorizontalProjectJSONApplicator.apply(board: draft.board, in: project, to: &archive)
-        let boardData = try XCTUnwrap(archive.regularFileData(relativePath: "board.json"))
-        let boardJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: boardData) as? [String: Any])
-        let packages = try XCTUnwrap(boardJSON["packages"] as? [String: Any])
-        let item = try XCTUnwrap(packages[draft.placementID] as? [String: Any], "a placed package is a new entry")
-        XCTAssertEqual(item["component"] as? String, "comp-1")
-        XCTAssertEqual(item["flip"] as? Bool, false)
-        XCTAssertEqual(item["smashed"] as? Bool, false)
-        XCTAssertEqual(item["fixed"] as? Bool, false)
-        XCTAssertEqual((item["placement"] as? [String: Any])?["shift"] as? [Int], [Int(3 * mm), Int(4 * mm)])
+        let boardData = try #require(archive.regularFileData(relativePath: "board.json"))
+        let boardJSON = try #require(JSONSerialization.jsonObject(with: boardData) as? [String: Any])
+        let packages = try #require(boardJSON["packages"] as? [String: Any])
+        let item = try #require(packages[draft.placementID] as? [String: Any], "a placed package is a new entry")
+        #expect((item["component"] as? String) == "comp-1")
+        #expect((item["flip"] as? Bool) == false)
+        #expect((item["smashed"] as? Bool) == false)
+        #expect((item["fixed"] as? Bool) == false)
+        #expect(((item["placement"] as? [String: Any])?["shift"] as? [Int]) == [Int(3 * mm), Int(4 * mm)])
 
         // The block must know the component for the loader to bake the package again.
-        var blockData = try XCTUnwrap(archive.regularFileData(relativePath: "top_block.json"))
-        var block = try XCTUnwrap(JSONSerialization.jsonObject(with: blockData) as? [String: Any])
+        var blockData = try #require(archive.regularFileData(relativePath: "top_block.json"))
+        var block = try #require(JSONSerialization.jsonObject(with: blockData) as? [String: Any])
         block["components"] = ["comp-1": ["entity": "ent-1", "part": "part-1", "refdes": "R1", "value": "", "connections": [:], "alt_pins": [:], "pin_names": [:], "group": HorizontalProjectArchive.nullUUID, "tag": HorizontalProjectArchive.nullUUID]]
         blockData = try JSONSerialization.data(withJSONObject: block, options: [.sortedKeys])
         try archive.replaceRegularFileData(relativePath: "top_block.json", with: blockData)
         try archive.write(to: packageURL)
 
         project = try HorizontalProject.load(from: packageURL)
-        let reloaded = try XCTUnwrap(project.board)
-        XCTAssertEqual(reloaded.packages.map(\.id), [draft.placementID])
-        XCTAssertEqual(reloaded.packages.first?.position, HorizontalPoint(x: 3 * mm, y: 4 * mm))
-        XCTAssertFalse(reloaded.packagePads.isEmpty)
-        XCTAssertTrue(reloaded.unplacedObjects.isEmpty)
+        let reloaded = try #require(project.board)
+        #expect(reloaded.packages.map(\.id) == [draft.placementID])
+        #expect(reloaded.packages.first?.position == HorizontalPoint(x: 3 * mm, y: 4 * mm))
+        #expect(!reloaded.packagePads.isEmpty)
+        #expect(reloaded.unplacedObjects.isEmpty)
     }
 
     private func writtenTemplate() throws -> URL {

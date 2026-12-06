@@ -11,7 +11,7 @@ import Testing
 /// made: it stays the workspace's, boxed in blue on the page turned to and
 /// what Spotlight spotlights. It used to go with every page change.
 @MainActor
-@Suite(.serialized(on: .appKit)) struct SchematicPageChangeSelectionTests {
+@Suite(.serialized(on: .appKit, .dispatchSessions)) struct SchematicPageChangeSelectionTests {
     @Test func testOnlyASelectionTheSchematicMadeGoesWithItsPage() {
         let window = UUID()
         #expect(HorizontalSelectionOrigin(pane: .schematic, window: window).goesWithSchematicPage(in: window))

@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Clearance resolution for the router.
@@ -9,7 +10,7 @@ import XCTest
 /// themselves by layer, and keep non-copper and keepouts in separate tables —
 /// so the tests are organised by the ways a resolver can quietly read the wrong
 /// number, not by API surface.
-final class RouterClearanceTests: XCTestCase {
+@Suite struct RouterClearanceTests {
     /// A rule set built from JSON in the shape the board file uses, so these
     /// exercise the real parser rather than hand-made structs.
     private func rules(
@@ -58,23 +59,23 @@ final class RouterClearanceTests: XCTestCase {
     /// The gap that motivated this: the world collapsed everything to
     /// track-to-track. A board clearing pads more widely than tracks would then
     /// be routed with the track number and end up too close to every pad.
-    func testEachObjectClassGetsItsOwnClearance() {
+    @Test func testEachObjectClassGetsItsOwnClearance() {
         let resolve = resolver(rules(copper: [copperRule()]))
 
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .track, net: 1, on: 0), 100_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .via, net: 1, on: 0), 250_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .pad, net: 1, on: 0), 300_000)
+        #expect(resolve.clearance(.track, net: 0, .track, net: 1, on: 0) == 100_000)
+        #expect(resolve.clearance(.track, net: 0, .via, net: 1, on: 0) == 250_000)
+        #expect(resolve.clearance(.track, net: 0, .pad, net: 1, on: 0) == 300_000)
     }
 
     /// Order must not change the answer, or two call sites disagree about the
     /// same pair.
-    func testClearanceIsSymmetricInThePair() {
+    @Test func testClearanceIsSymmetricInThePair() {
         let resolve = resolver(rules(copper: [copperRule()]))
         for a in [HorizontalRouterClearances.ObjectClass.track, .pad, .via, .plane] {
             for b in [HorizontalRouterClearances.ObjectClass.track, .pad, .via, .plane] {
-                XCTAssertEqual(
-                    resolve.clearance(a, net: 0, b, net: 1, on: 0),
-                    resolve.clearance(b, net: 1, a, net: 0, on: 0),
+                #expect(
+                    resolve.clearance(a, net: 0, b, net: 1, on: 0)
+                    == resolve.clearance(b, net: 1, a, net: 0, on: 0),
                     "\(a) vs \(b)"
                 )
             }
@@ -83,7 +84,7 @@ final class RouterClearanceTests: XCTestCase {
 
     /// A through-hole pad is a distinct rule entry from a surface pad. Reading
     /// the surface number for a through-hole pad is the same class of error.
-    func testThroughHolePadIsNotTheSameAsASurfacePad() {
+    @Test func testThroughHolePadIsNotTheSameAsASurfacePad() {
         let rule: JSONDictionary = [
             "enabled": true, "order": 0, "layer": 10_000,
             "match_1": ["mode": "all"], "match_2": ["mode": "all"],
@@ -94,32 +95,32 @@ final class RouterClearanceTests: XCTestCase {
         ]
         let resolve = resolver(rules(copper: [rule]))
 
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .pad, net: 1, on: 0), 100_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .padThroughHole, net: 1, on: 0), 400_000)
+        #expect(resolve.clearance(.track, net: 0, .pad, net: 1, on: 0) == 100_000)
+        #expect(resolve.clearance(.track, net: 0, .padThroughHole, net: 1, on: 0) == 400_000)
     }
 
     // MARK: - Nets
 
     /// Copper of one net may touch itself, or a track could never reach its pad.
-    func testSameNetCopperNeedsNoClearance() {
+    @Test func testSameNetCopperNeedsNoClearance() {
         let resolve = resolver(rules(copper: [copperRule()]))
-        XCTAssertEqual(resolve.clearance(.track, net: 1, .pad, net: 1, on: 0), 0)
-        XCTAssertEqual(resolve.clearance(.track, net: 1, .via, net: 1, on: 0), 0)
+        #expect(resolve.clearance(.track, net: 1, .pad, net: 1, on: 0) == 0)
+        #expect(resolve.clearance(.track, net: 1, .via, net: 1, on: 0) == 0)
     }
 
     /// Net −1 is "no net", not a net. Two unconnected pieces of copper are not
     /// connected to EACH OTHER, and letting them touch shorts whatever they
     /// later join. This is the same trap the board's connectivity engine had.
-    func testNoNetIsNotTreatedAsSameNet() {
+    @Test func testNoNetIsNotTreatedAsSameNet() {
         let resolve = resolver(rules(copper: [copperRule()]))
-        XCTAssertEqual(
-            resolve.clearance(.track, net: -1, .track, net: -1, on: 0), 100_000,
+        #expect(
+            resolve.clearance(.track, net: -1, .track, net: -1, on: 0) == 100_000,
             "two net-less pieces of copper still have to clear each other")
-        XCTAssertEqual(resolve.clearance(.track, net: -1, .pad, net: 0, on: 0), 300_000)
+        #expect(resolve.clearance(.track, net: -1, .pad, net: 0, on: 0) == 300_000)
     }
 
     /// A rule naming one net must not leak onto others.
-    func testRulesScopedToANetOnlyApplyToThatNet() {
+    @Test func testRulesScopedToANetOnlyApplyToThatNet() {
         let specific: JSONDictionary = [
             "enabled": true, "order": 0, "layer": 10_000,
             "match_1": ["mode": "net", "net": "net-a"],
@@ -128,15 +129,15 @@ final class RouterClearanceTests: XCTestCase {
         ]
         let resolve = resolver(rules(copper: [specific, copperRule()]))
 
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .track, net: 1, on: 0), 500_000, "net-a is special")
-        XCTAssertEqual(resolve.clearance(.track, net: 1, .track, net: 2, on: 0), 100_000, "others are not")
+        #expect(resolve.clearance(.track, net: 0, .track, net: 1, on: 0) == 500_000, "net-a is special")
+        #expect(resolve.clearance(.track, net: 1, .track, net: 2, on: 0) == 100_000, "others are not")
     }
 
     // MARK: - Layers
 
     /// Rules can be scoped to a layer, and the world resolved them all on top
     /// copper. An inner-layer route then used the top layer's numbers.
-    func testLayerScopedRulesApplyOnlyToTheirLayer() {
+    @Test func testLayerScopedRulesApplyOnlyToTheirLayer() {
         let innerOnly: JSONDictionary = [
             "enabled": true, "order": 0,
             "layer": -1,
@@ -145,9 +146,9 @@ final class RouterClearanceTests: XCTestCase {
         ]
         let resolve = resolver(rules(copper: [innerOnly, copperRule()]))
 
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .track, net: 1, on: -1), 600_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .track, net: 1, on: 0), 100_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .track, net: 1, on: -100), 100_000)
+        #expect(resolve.clearance(.track, net: 0, .track, net: 1, on: -1) == 600_000)
+        #expect(resolve.clearance(.track, net: 0, .track, net: 1, on: 0) == 100_000)
+        #expect(resolve.clearance(.track, net: 0, .track, net: 1, on: -100) == 100_000)
     }
 
     // MARK: - Non-copper
@@ -155,7 +156,7 @@ final class RouterClearanceTests: XCTestCase {
     /// Board edge, unplated holes and text are not copper and are governed by a
     /// different table. Reading the copper table for them returns a number that
     /// has nothing to do with the rule the board actually states.
-    func testNonCopperUsesTheCopperToOtherTable() {
+    @Test func testNonCopperUsesTheCopperToOtherTable() {
         let other: JSONDictionary = [
             "enabled": true, "order": 0, "layer": 10_000,
             "match": ["mode": "all"],
@@ -168,9 +169,9 @@ final class RouterClearanceTests: XCTestCase {
         ]
         let resolve = resolver(rules(copper: [copperRule()], copperOther: [other]))
 
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .boardEdge, net: -1, on: 0), 350_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .holeUnplated, net: -1, on: 0), 450_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .text, net: -1, on: 0), 50_000)
+        #expect(resolve.clearance(.track, net: 0, .boardEdge, net: -1, on: 0) == 350_000)
+        #expect(resolve.clearance(.track, net: 0, .holeUnplated, net: -1, on: 0) == 450_000)
+        #expect(resolve.clearance(.track, net: 0, .text, net: -1, on: 0) == 50_000)
     }
 
     /// A subtlety a router author would get wrong exactly once: the rules fold
@@ -178,7 +179,7 @@ final class RouterClearanceTests: XCTestCase {
     /// never matches anything. Asking for text clearance has to return the
     /// `other` number, and this pins that rather than leaving it to be
     /// rediscovered.
-    func testTextResolvesThroughTheOtherClass() {
+    @Test func testTextResolvesThroughTheOtherClass() {
         let other: JSONDictionary = [
             "enabled": true, "order": 0, "layer": 10_000,
             "match": ["mode": "all"],
@@ -188,14 +189,14 @@ final class RouterClearanceTests: XCTestCase {
             ],
         ]
         let resolve = resolver(rules(copper: [copperRule()], copperOther: [other]))
-        XCTAssertEqual(
-            resolve.clearance(.track, net: 0, .text, net: -1, on: 0), 123_000,
+        #expect(
+            resolve.clearance(.track, net: 0, .text, net: -1, on: 0) == 123_000,
             "a rule keyed on `text` is unreachable; `other` is what governs it")
     }
 
     /// A plated hole IS copper — a via barrel — and must not be sent to the
     /// non-copper table just because it is a hole.
-    func testPlatedHolesAreCopperAndUnplatedOnesAreNot() {
+    @Test func testPlatedHolesAreCopperAndUnplatedOnesAreNot() {
         let copperTable: JSONDictionary = [
             "enabled": true, "order": 0, "layer": 10_000,
             "match_1": ["mode": "all"], "match_2": ["mode": "all"],
@@ -208,25 +209,25 @@ final class RouterClearanceTests: XCTestCase {
         ]
         let resolve = resolver(rules(copper: [copperTable], copperOther: [otherTable]))
 
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .holePlated, net: 1, on: 0), 275_000)
-        XCTAssertEqual(resolve.clearance(.track, net: 0, .holeUnplated, net: -1, on: 0), 475_000)
+        #expect(resolve.clearance(.track, net: 0, .holePlated, net: 1, on: 0) == 275_000)
+        #expect(resolve.clearance(.track, net: 0, .holeUnplated, net: -1, on: 0) == 475_000)
     }
 
     /// An unplated hole has no net, so a same-net short-circuit must not fire
     /// for it — that would return zero clearance to a mounting hole.
-    func testAnUnplatedHoleIsNeverSameNet() {
+    @Test func testAnUnplatedHoleIsNeverSameNet() {
         let other: JSONDictionary = [
             "enabled": true, "order": 0, "layer": 10_000,
             "match": ["mode": "all"],
             "clearances": [["types": ["track", "hole_npth"], "clearance": 400_000]],
         ]
         let resolve = resolver(rules(copper: [copperRule()], copperOther: [other]))
-        XCTAssertEqual(resolve.clearance(.track, net: -1, .holeUnplated, net: -1, on: 0), 400_000)
+        #expect(resolve.clearance(.track, net: -1, .holeUnplated, net: -1, on: 0) == 400_000)
     }
 
     // MARK: - Keepouts
 
-    func testKeepoutsUseTheirOwnTableKeyedByClass() {
+    @Test func testKeepoutsUseTheirOwnTableKeyedByClass() {
         let keepout: JSONDictionary = [
             "enabled": true, "order": 0,
             "match": ["mode": "all"],
@@ -236,10 +237,10 @@ final class RouterClearanceTests: XCTestCase {
         ]
         let resolve = resolver(rules(copper: [copperRule()], keepout: [keepout]))
 
-        XCTAssertEqual(
-            resolve.clearance(.track, net: 0, .keepout("no-copper"), net: -1, on: 0), 800_000)
-        XCTAssertEqual(
-            resolve.clearance(.keepout("no-copper"), net: -1, .track, net: 0, on: 0), 800_000,
+        #expect(
+            resolve.clearance(.track, net: 0, .keepout("no-copper"), net: -1, on: 0) == 800_000)
+        #expect(
+            resolve.clearance(.keepout("no-copper"), net: -1, .track, net: 0, on: 0) == 800_000,
             "and symmetric, like every other pair")
     }
 
@@ -249,7 +250,7 @@ final class RouterClearanceTests: XCTestCase {
     /// as any exact clearance it might later need. Smaller and the index never
     /// offers the obstacle, so the exact test never runs and the collision is
     /// invisible.
-    func testBroadPhaseIsNeverSmallerThanAnyExactClearance() {
+    @Test func testBroadPhaseIsNeverSmallerThanAnyExactClearance() {
         let other: JSONDictionary = [
             "enabled": true, "order": 0, "layer": 10_000,
             "match": ["mode": "all"],
@@ -261,21 +262,21 @@ final class RouterClearanceTests: XCTestCase {
         for target in [HorizontalRouterClearances.ObjectClass.track, .pad, .padThroughHole,
                        .via, .plane, .holePlated, .holeUnplated, .text, .boardEdge] {
             for net in [-1, 0, 1, 2] {
-                XCTAssertLessThanOrEqual(
-                    resolve.clearance(.track, net: 0, target, net: net, on: 0), broad,
+                #expect(
+                    resolve.clearance(.track, net: 0, target, net: net, on: 0) <= broad,
                     "broad phase must cover \(target) on net \(net)")
             }
         }
-        XCTAssertGreaterThanOrEqual(broad, 900_000, "and cover the widest rule on the board")
+        #expect(broad >= 900_000, "and cover the widest rule on the board")
     }
 
     // MARK: - Defaults
 
     /// With no rules at all the resolver must still return the board's default
     /// rather than zero. Zero would let the router lay copper on copper.
-    func testAnEmptyRuleSetFallsBackToTheDefaultClearance() {
+    @Test func testAnEmptyRuleSetFallsBackToTheDefaultClearance() {
         let resolve = resolver(rules())
         let value = resolve.clearance(.track, net: 0, .track, net: 1, on: 0)
-        XCTAssertGreaterThan(value, 0, "no rules must not mean no clearance")
+        #expect(value > 0, "no rules must not mean no clearance")
     }
 }

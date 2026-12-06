@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Drawing and deleting a board dimension, through the writer the canvas
@@ -12,17 +12,23 @@ import XCTest
 /// makes a dimension the file has never seen — which the Draw Dimension tool
 /// does — and then the tool draws on screen and writes nothing. These fail
 /// against that writer, which is the point of them.
-final class HorizontalDimensionPersistenceTests: XCTestCase {
+@Suite final class HorizontalDimensionPersistenceTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private var root: URL!
     private var url: URL!
     private var project: HorizontalProject!
     private var archive: HorizontalProjectArchive!
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-dimensions-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { [root] in try? FileManager.default.removeItem(at: root!) }
+        teardown.add { [root] in try? FileManager.default.removeItem(at: root!) }
 
         url = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: url)
@@ -49,62 +55,62 @@ final class HorizontalDimensionPersistenceTests: XCTestCase {
         var reloaded = try HorizontalProject.loadSnapshot(of: archive)
         reloaded.rebaseURLs(onto: project)
         project = reloaded
-        return try XCTUnwrap(project.board)
+        return try #require(project.board)
     }
 
-    func testADrawnDimensionSurvivesTheSave() throws {
-        var board = try XCTUnwrap(project.board)
-        XCTAssertTrue(board.dimensions.isEmpty, "the template board carries none, which is the case that used to fail")
+    @Test func testADrawnDimensionSurvivesTheSave() throws {
+        var board = try #require(project.board)
+        #expect(board.dimensions.isEmpty, "the template board carries none, which is the case that used to fail")
         board.dimensions.append(drawn())
 
         let saved = try save(board)
-        let dimension = try XCTUnwrap(saved.dimensions.first)
-        XCTAssertEqual(saved.dimensions.count, 1)
-        XCTAssertEqual(dimension.p0, HorizontalPoint(x: 0, y: 0), "the geometry too, not only the label properties")
-        XCTAssertEqual(dimension.p1, HorizontalPoint(x: 10_000_000, y: 0))
-        XCTAssertEqual(dimension.labelDistance, 1_000_000)
-        XCTAssertEqual(dimension.labelSize, 1_500_000)
-        XCTAssertEqual(dimension.mode, .distance)
-        XCTAssertEqual(dimension.length, 10_000_000, "so it measures what was drawn")
+        let dimension = try #require(saved.dimensions.first)
+        #expect(saved.dimensions.count == 1)
+        #expect(dimension.p0 == HorizontalPoint(x: 0, y: 0), "the geometry too, not only the label properties")
+        #expect(dimension.p1 == HorizontalPoint(x: 10_000_000, y: 0))
+        #expect(dimension.labelDistance == 1_000_000)
+        #expect(dimension.labelSize == 1_500_000)
+        #expect(dimension.mode == .distance)
+        #expect(dimension.length == 10_000_000, "so it measures what was drawn")
     }
 
-    func testEditingOneKeepsWritingIt() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testEditingOneKeepsWritingIt() throws {
+        var board = try #require(project.board)
         board.dimensions.append(drawn())
         board = try save(board)
 
         board.dimensions[0].mode = .horizontal
         board.dimensions[0].labelSize = 2_000_000
         let saved = try save(board)
-        XCTAssertEqual(saved.dimensions.count, 1, "edited, not duplicated")
-        XCTAssertEqual(saved.dimensions.first?.mode, .horizontal)
-        XCTAssertEqual(saved.dimensions.first?.labelSize, 2_000_000)
+        #expect(saved.dimensions.count == 1, "edited, not duplicated")
+        #expect(saved.dimensions.first?.mode == .horizontal)
+        #expect(saved.dimensions.first?.labelSize == 2_000_000)
     }
 
     /// Deleting says so explicitly, because the writer keeps entries the model
     /// does not know about — a parser that dropped one must not read as a user
     /// deleting it.
-    func testDeletingOneNeedsTheRemovalFlagged() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testDeletingOneNeedsTheRemovalFlagged() throws {
+        var board = try #require(project.board)
         board.dimensions.append(drawn())
         board = try save(board)
 
         var withoutFlag = board
         withoutFlag.dimensions.removeAll()
-        XCTAssertEqual(try save(withoutFlag).dimensions.count, 1, "absence alone is not deletion")
+        #expect(try save(withoutFlag).dimensions.count == 1, "absence alone is not deletion")
 
-        var flagged = try XCTUnwrap(project.board)
+        var flagged = try #require(project.board)
         flagged.dimensions.removeAll()
         flagged.removedDimensionIDs = ["dimension-1"]
-        XCTAssertTrue(try save(flagged).dimensions.isEmpty)
+        #expect(try save(flagged).dimensions.isEmpty)
     }
 
     /// A panel draws another board's dimensions with prefixed ids. Writing
     /// those into this board's file would copy another board's geometry in.
-    func testAPanelsDimensionsAreNotWrittenIntoThisBoard() throws {
-        var board = try XCTUnwrap(project.board)
+    @Test func testAPanelsDimensionsAreNotWrittenIntoThisBoard() throws {
+        var board = try #require(project.board)
         board.dimensions.append(drawn("panel-1/dimension-9"))
 
-        XCTAssertTrue(try save(board).dimensions.isEmpty, "the panel's copy belongs to the panel's own file")
+        #expect(try save(board).dimensions.isEmpty, "the panel's copy belongs to the panel's own file")
     }
 }

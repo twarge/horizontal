@@ -12,7 +12,7 @@ import Testing
 /// Planes (⇧Q) halfway through do, could leave set: the canvas then passed
 /// every scroll on, and the trackpad panned nothing while a pinch still zoomed.
 @MainActor
-@Suite(.serialized(on: .appKit)) final class BoardCanvasOverlayScrollTests {
+@Suite(.serialized(on: .appKit, .dispatchSessions)) final class BoardCanvasOverlayScrollTests {
     private let teardown = Teardown()
 
     isolated deinit {

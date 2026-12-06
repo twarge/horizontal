@@ -1,11 +1,17 @@
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The light theme has board layer colours of its own: the dark set's
 /// near-white silkscreen, notes and dimensions vanished on a white canvas.
 @MainActor
-final class LightLayerColorTests: XCTestCase {
+@Suite(.serialized(on: .standardDefaults)) final class LightLayerColorTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     private let nearBlack = Color(red: 0.1, green: 0.1, blue: 0.1)
     private let darkSilkscreen = Color(red: 0.9, green: 0.9, blue: 0.9)
 
@@ -25,7 +31,7 @@ final class LightLayerColorTests: XCTestCase {
         ]
     }
 
-    func testFreshSettingsGiveTheLightThemeItsOwnPaleLayersAndShareTheRest() throws {
+    @Test func testFreshSettingsGiveTheLightThemeItsOwnPaleLayersAndShareTheRest() throws {
         let settings = HorizontalAppearanceSettings(defaults: try freshDefaults())
         let light = settings.palette(for: .board, mode: .light)
         let dark = settings.palette(for: .board, mode: .dark)
@@ -34,12 +40,12 @@ final class LightLayerColorTests: XCTestCase {
             let name = HorizontalBoardLayers.name(for: layer)
             assertColor(light.layerColor(for: layer), expected, name)
             assertColor(settings.layerColorBinding(for: layer, mode: .light).wrappedValue, expected, "\(name) in Settings")
-            XCTAssertNotEqual(hexString(dark.layerColor(for: layer)), hexString(expected), "\(name) keeps its dark colour")
+            #expect(hexString(dark.layerColor(for: layer)) != hexString(expected), "\(name) keeps its dark colour")
         }
         assertColor(dark.layerColor(for: HorizontalBoardLayers.topSilkscreen), darkSilkscreen, "dark silkscreen")
-        XCTAssertEqual(hexString(dark.layerColor(for: HorizontalBoardLayers.topNotes)), "#FFFFFF")
+        #expect(hexString(dark.layerColor(for: HorizontalBoardLayers.topNotes)) == "#FFFFFF")
         for layer in editableLayers where lightOnly[layer] == nil && !HorizontalBoardLayers.isUser(layer) {
-            XCTAssertEqual(hexString(light.layerColor(for: layer)), hexString(dark.layerColor(for: layer)), "\(HorizontalBoardLayers.name(for: layer)) is the same in both themes")
+            #expect(hexString(light.layerColor(for: layer)) == hexString(dark.layerColor(for: layer)), "\(HorizontalBoardLayers.name(for: layer)) is the same in both themes")
         }
         assertColor(
             settings.palette(for: .schematic, mode: .light).layerColor(for: HorizontalBoardLayers.topSilkscreen),
@@ -50,7 +56,7 @@ final class LightLayerColorTests: XCTestCase {
 
     /// At the board's 60 % default layer opacity over the light background,
     /// silkscreen, the notes layers and dimensions read as text should.
-    func testThePaleLayersStandOutFromTheLightBackground() throws {
+    @Test func testThePaleLayersStandOutFromTheLightBackground() throws {
         let palette = HorizontalAppearanceSettings(defaults: try freshDefaults()).palette(for: .board, mode: .light)
         let background = components(palette.background)
         for layer in [HorizontalBoardLayers.topSilkscreen, HorizontalBoardLayers.bottomSilkscreen,
@@ -58,11 +64,11 @@ final class LightLayerColorTests: XCTestCase {
                       HorizontalBoardLayers.outlineNotes, HorizontalBoardLayers.dimensions] {
             let ink = components(palette.layerColor(for: layer))
             let drawn = (0..<3).map { 0.6 * ink[$0] + 0.4 * background[$0] }
-            XCTAssertGreaterThanOrEqual(contrast(drawn, background), 4.5, HorizontalBoardLayers.name(for: layer))
+            #expect(contrast(drawn, background) >= 4.5, Comment(rawValue: HorizontalBoardLayers.name(for: layer)))
         }
     }
 
-    func testEachThemeKeepsItsOwnChoice() throws {
+    @Test func testEachThemeKeepsItsOwnChoice() throws {
         let defaults = try freshDefaults()
         let silkscreen = HorizontalBoardLayers.topSilkscreen
         let first = HorizontalAppearanceSettings(defaults: defaults)
@@ -71,10 +77,10 @@ final class LightLayerColorTests: XCTestCase {
         first.layerColorBinding(for: silkscreen, mode: .dark).wrappedValue = Color(red: 1, green: 1, blue: 0)
 
         let reloaded = HorizontalAppearanceSettings(defaults: defaults)
-        XCTAssertEqual(hexString(reloaded.palette(for: .board, mode: .light).layerColor(for: silkscreen)), "#0000FF")
-        XCTAssertEqual(hexString(reloaded.palette(for: .board, mode: .dark).layerColor(for: silkscreen)), "#FFFF00")
-        XCTAssertEqual(hexString(reloaded.layerColorBinding(for: silkscreen, colorScheme: .light).wrappedValue), "#0000FF", "the rail's swatch follows the canvas's scheme")
-        XCTAssertEqual(hexString(reloaded.layerColorBinding(for: silkscreen, colorScheme: .dark).wrappedValue), "#FFFF00")
+        #expect(hexString(reloaded.palette(for: .board, mode: .light).layerColor(for: silkscreen)) == "#0000FF")
+        #expect(hexString(reloaded.palette(for: .board, mode: .dark).layerColor(for: silkscreen)) == "#FFFF00")
+        #expect(hexString(reloaded.layerColorBinding(for: silkscreen, colorScheme: .light).wrappedValue) == "#0000FF", "the rail's swatch follows the canvas's scheme")
+        #expect(hexString(reloaded.layerColorBinding(for: silkscreen, colorScheme: .dark).wrappedValue) == "#FFFF00")
 
         reloaded.resetLayerColors()
         assertColor(reloaded.palette(for: .board, mode: .light).layerColor(for: silkscreen), nearBlack, "light after reset")
@@ -86,7 +92,7 @@ final class LightLayerColorTests: XCTestCase {
 
     /// A colour chosen while one set served both themes was chosen for the
     /// light canvas too, so it carries over to the light set, once.
-    func testAColourChosenBeforeTheLightSetCarriesOverOnce() throws {
+    @Test func testAColourChosenBeforeTheLightSetCarriesOverOnce() throws {
         let defaults = try freshDefaults()
         defaults.set("#FFFF00", forKey: "appearance.board.shared.layer.\(HorizontalBoardLayers.topSilkscreen)")
         defaults.set("#00FF00", forKey: "appearance.board.dark.layer.\(HorizontalBoardLayers.bottomSilkscreen)")
@@ -94,33 +100,33 @@ final class LightLayerColorTests: XCTestCase {
         let migrated = HorizontalAppearanceSettings(defaults: defaults)
         for mode in HorizontalPaletteMode.allCases {
             let palette = migrated.palette(for: .board, mode: mode)
-            XCTAssertEqual(hexString(palette.layerColor(for: HorizontalBoardLayers.topSilkscreen)), "#FFFF00", "\(mode) top silkscreen")
-            XCTAssertEqual(hexString(palette.layerColor(for: HorizontalBoardLayers.bottomSilkscreen)), "#00FF00", "\(mode) bottom silkscreen, from the older key")
+            #expect(hexString(palette.layerColor(for: HorizontalBoardLayers.topSilkscreen)) == "#FFFF00", "\(mode) top silkscreen")
+            #expect(hexString(palette.layerColor(for: HorizontalBoardLayers.bottomSilkscreen)) == "#00FF00", "\(mode) bottom silkscreen, from the older key")
         }
-        XCTAssertEqual(hexString(migrated.palette(for: .board, mode: .light).layerColor(for: HorizontalBoardLayers.topNotes)), "#000000", "a layer never chosen takes the light default")
+        #expect(hexString(migrated.palette(for: .board, mode: .light).layerColor(for: HorizontalBoardLayers.topNotes)) == "#000000", "a layer never chosen takes the light default")
 
         migrated.layerColorBinding(for: HorizontalBoardLayers.topSilkscreen, mode: .dark).wrappedValue = Color(red: 1, green: 0, blue: 1)
         defaults.set("#FF8000", forKey: "appearance.board.shared.layer.\(HorizontalBoardLayers.topNotes)")
         let later = HorizontalAppearanceSettings(defaults: defaults)
-        XCTAssertEqual(hexString(later.palette(for: .board, mode: .light).layerColor(for: HorizontalBoardLayers.topSilkscreen)), "#FFFF00", "a later dark choice stays dark")
-        XCTAssertEqual(hexString(later.palette(for: .board, mode: .light).layerColor(for: HorizontalBoardLayers.topNotes)), "#000000", "nothing is copied a second time")
+        #expect(hexString(later.palette(for: .board, mode: .light).layerColor(for: HorizontalBoardLayers.topSilkscreen)) == "#FFFF00", "a later dark choice stays dark")
+        #expect(hexString(later.palette(for: .board, mode: .light).layerColor(for: HorizontalBoardLayers.topNotes)) == "#000000", "nothing is copied a second time")
     }
 
-    func testThe3DViewTakesTheSetForItsOwnBackground() throws {
+    @Test func testThe3DViewTakesTheSetForItsOwnBackground() throws {
         let settings = HorizontalAppearanceSettings(defaults: try freshDefaults())
-        XCTAssertEqual(settings.boardSceneLayerColorMode, .dark, "the default navy background")
+        #expect(settings.boardSceneLayerColorMode == .dark, "the default navy background")
         settings.layerColorBinding(for: HorizontalBoardLayers.topCopper, mode: .light).wrappedValue = Color(red: 0, green: 0, blue: 1)
-        XCTAssertEqual(settings.boardSceneLayerColors[HorizontalBoardLayers.topCopper], HorizontalRGBColor(red: 1, green: 0, blue: 0))
+        #expect(settings.boardSceneLayerColors[HorizontalBoardLayers.topCopper] == HorizontalRGBColor(red: 1, green: 0, blue: 0))
 
         settings.boardSceneBackgroundColorBinding().wrappedValue = Color(red: 1, green: 1, blue: 1)
-        XCTAssertEqual(settings.boardSceneLayerColorMode, .light)
-        XCTAssertEqual(settings.boardSceneLayerColors[HorizontalBoardLayers.topCopper], HorizontalRGBColor(red: 0, green: 0, blue: 1))
+        #expect(settings.boardSceneLayerColorMode == .light)
+        #expect(settings.boardSceneLayerColors[HorizontalBoardLayers.topCopper] == HorizontalRGBColor(red: 0, green: 0, blue: 1))
     }
 
     private func freshDefaults() throws -> UserDefaults {
         let name = "horizontal-light-layer-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let defaults = try #require(UserDefaults(suiteName: name))
+        teardown.add { UserDefaults.standard.removePersistentDomain(forName: name) }
         return defaults
     }
 
@@ -130,9 +136,9 @@ final class LightLayerColorTests: XCTestCase {
 
     /// Within one step of 255 a channel: a component that lands on a half,
     /// as 0.1 and 0.9 do, rounds either way once it has been through NSColor.
-    private func assertColor(_ color: Color, _ expected: Color, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertColor(_ color: Color, _ expected: Color, _ message: String, sourceLocation: SourceLocation = #_sourceLocation) {
         for (actual, wanted) in zip(components(color), components(expected)) {
-            XCTAssertEqual(actual, wanted, accuracy: 1 / 255, message, file: file, line: line)
+            expectEqual(actual, wanted, accuracy: 1 / 255, Comment(rawValue: message), sourceLocation: sourceLocation)
         }
     }
 

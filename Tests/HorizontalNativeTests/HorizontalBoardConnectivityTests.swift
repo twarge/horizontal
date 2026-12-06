@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Tests the pad-seeded net-propagation engine: nets flow from pads across
 /// connected copper; unreachable copper goes net-less; breaking a connection
 /// disconnects copper; net collisions resolve to nil. Pure, no GUI.
-final class HorizontalBoardConnectivityTests: XCTestCase {
+@Suite struct HorizontalBoardConnectivityTests {
 
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
@@ -57,7 +58,7 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
     /// An arc references three junctions — its two endpoints AND its center. The
     /// vacuum must keep all three; otherwise a drawn/converted arc loses its center
     /// junction on recompute and can't be written back to disk.
-    func testArcCenterJunctionSurvivesVacuum() {
+    @Test func testArcCenterJunctionSurvivesVacuum() {
         let from = p(0, 0)
         let to = p(2_000_000, 0)
         let center = p(1_000_000, 1_000_000)
@@ -66,29 +67,29 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
             junctions: ["jf": from, "jt": to, "jc": center]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNotNil(out.junctions["jc"], "arc-center junction must survive the vacuum")
-        XCTAssertNotNil(out.junctions["jf"])
-        XCTAssertNotNil(out.junctions["jt"])
+        #expect(out.junctions["jc"] != nil, "arc-center junction must survive the vacuum")
+        #expect(out.junctions["jf"] != nil)
+        #expect(out.junctions["jt"] != nil)
     }
 
-    func testTrackTouchingPadAdoptsItsNet() {
+    @Test func testTrackTouchingPadAdoptsItsNet() {
         let board = makeBoard(
             tracks: [track("t", p(0, 0), p(5_000_000, 0))],
             packagePads: [pad("pkg/pad/1", cx: 0, cy: 0, net: "n1")]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(out.tracks[0].netID?.lowercased(), "n1")
+        #expect(out.tracks[0].netID?.lowercased() == "n1")
     }
 
-    func testFloatingTrackGetsNoNet() {
+    @Test func testFloatingTrackGetsNoNet() {
         let board = makeBoard(
             tracks: [track("t", p(1_000_000, 1_000_000), p(5_000_000, 1_000_000), net: "stray")]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNil(out.tracks[0].netID, "a track touching no pad must be net-less (orange), stray net wiped")
+        #expect(out.tracks[0].netID == nil, "a track touching no pad must be net-less (orange), stray net wiped")
     }
 
-    func testNetPropagatesThroughChainOfTracks() {
+    @Test func testNetPropagatesThroughChainOfTracks() {
         // padA — t1 — (shared point) — t2 — free end. Both adopt n1.
         let board = makeBoard(
             tracks: [
@@ -99,22 +100,22 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
             junctions: ["j": p(5_000_000, 0)]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(out.tracks.first { $0.id == "t1" }?.netID?.lowercased(), "n1")
-        XCTAssertEqual(out.tracks.first { $0.id == "t2" }?.netID?.lowercased(), "n1")
-        XCTAssertEqual(out.junctionNetIDs["j"]?.lowercased(), "n1", "junction adopts the component net")
+        #expect(out.tracks.first { $0.id == "t1" }?.netID?.lowercased() == "n1")
+        #expect(out.tracks.first { $0.id == "t2" }?.netID?.lowercased() == "n1")
+        #expect(out.junctionNetIDs["j"]?.lowercased() == "n1", "junction adopts the component net")
     }
 
-    func testShortBetweenTwoNetsResolvesToNil() {
+    @Test func testShortBetweenTwoNetsResolvesToNil() {
         let board = makeBoard(
             tracks: [track("t", p(0, 0), p(10_000_000, 0))],
             packagePads: [pad("pkg/pad/1", cx: 0, cy: 0, net: "n1"),
                           pad("pkg/pad/2", cx: 10_000_000, cy: 0, net: "n2")]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNil(out.tracks[0].netID, "a track shorting two nets must resolve to nil (flagged)")
+        #expect(out.tracks[0].netID == nil, "a track shorting two nets must resolve to nil (flagged)")
     }
 
-    func testBreakingConnectionDisconnectsCopper() {
+    @Test func testBreakingConnectionDisconnectsCopper() {
         // padA — t1 — j — t2 (free). Both n1. Remove t1 ⇒ t2 orphaned ⇒ nil.
         var board = makeBoard(
             tracks: [
@@ -125,14 +126,14 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
             junctions: ["j": p(5_000_000, 0)]
         )
         board = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(board.tracks.first { $0.id == "t2" }?.netID?.lowercased(), "n1")
+        #expect(board.tracks.first { $0.id == "t2" }?.netID?.lowercased() == "n1")
 
         board.tracks.removeAll { $0.id == "t1" } // break the connection to the pad
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNil(out.tracks.first { $0.id == "t2" }?.netID, "orphaned copper must disconnect")
+        #expect(out.tracks.first { $0.id == "t2" }?.netID == nil, "orphaned copper must disconnect")
     }
 
-    func testViaInheritsComponentNet() {
+    @Test func testViaInheritsComponentNet() {
         let board = makeBoard(
             tracks: [track("t", p(0, 0), p(5_000_000, 0))],
             vias: [HorizontalMarker(id: "v", position: p(5_000_000, 0), size: 600_000, holeSize: 300_000,
@@ -140,10 +141,10 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
             packagePads: [pad("pkg/pad/1", cx: 0, cy: 0, net: "n1")]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(out.vias[0].netID?.lowercased(), "n1")
+        #expect(out.vias[0].netID?.lowercased() == "n1")
     }
 
-    func testOrphanedJunctionIsVacuumed() {
+    @Test func testOrphanedJunctionIsVacuumed() {
         var board = makeBoard(
             tracks: [track("t1", p(0, 0), p(5_000_000, 0))],
             packagePads: [pad("pkg/pad/1", cx: 0, cy: 0, net: "n1")],
@@ -151,27 +152,27 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
             junctionNetIDs: ["j": "n1"]
         )
         board = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNotNil(board.junctions["j"], "a junction with an incident track is kept")
+        #expect(board.junctions["j"] != nil, "a junction with an incident track is kept")
 
         board.tracks.removeAll { $0.id == "t1" } // delete the only track meeting it
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertNil(out.junctions["j"], "an orphaned junction must be vacuumed")
-        XCTAssertNil(out.junctionNetIDs["j"])
+        #expect(out.junctions["j"] == nil, "an orphaned junction must be vacuumed")
+        #expect(out.junctionNetIDs["j"] == nil)
     }
 
     /// A via with a pinned net (Horizon `net_set` — plane-stitching vias) has
     /// no track path to any pad, yet its net must survive every recompute:
     /// this is the "changing a via property strips the net name" regression.
-    func testPinnedNetSetViaKeepsItsNetWithoutAPad() {
+    @Test func testPinnedNetSetViaKeepsItsNetWithoutAPad() {
         let board = makeBoard(
             vias: [HorizontalMarker(id: "v", position: p(5_000_000, 0), size: 600_000, holeSize: 300_000,
                                     layer: nil, connectedLayers: [0, -100], netID: "gnd", netSetID: "gnd")]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(out.vias[0].netID, "gnd")
+        #expect(out.vias[0].netID == "gnd")
     }
 
-    func testTrackInheritsPinnedViaNet() {
+    @Test func testTrackInheritsPinnedViaNet() {
         // The pinned via is a net source like a pad, so copper reaching it
         // takes its net.
         let board = makeBoard(
@@ -180,10 +181,10 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
                                     layer: nil, connectedLayers: [0, -100], netID: "gnd", netSetID: "gnd")]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(netID(out, track: "t") ?? nil, "gnd")
+        #expect((netID(out, track: "t") ?? nil) == "gnd")
     }
 
-    func testNetCollisionNeverUnpinsANetSetVia() {
+    @Test func testNetCollisionNeverUnpinsANetSetVia() {
         // A pinned GND via shorted to an n1 pad: the connecting copper goes
         // nil (flagged short), the via keeps its pinned net.
         let board = makeBoard(
@@ -193,11 +194,11 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
             packagePads: [pad("pkg/pad/1", cx: 0, cy: 0, net: "n1")]
         )
         let out = HorizontalBoardConnectivity.recompute(board)
-        XCTAssertEqual(netID(out, track: "t") ?? nil, nil, "shorted copper is flagged net-less")
-        XCTAssertEqual(out.vias[0].netID, "gnd", "the pin survives the collision")
+        #expect((netID(out, track: "t") ?? nil) == nil, "shorted copper is flagged net-less")
+        #expect(out.vias[0].netID == "gnd", "the pin survives the collision")
     }
 
-    func testIdempotent() {
+    @Test func testIdempotent() {
         let board = makeBoard(
             tracks: [track("t1", p(0, 0), p(5_000_000, 0)),
                      track("t2", p(5_000_000, 0), p(10_000_000, 0))],
@@ -206,8 +207,8 @@ final class HorizontalBoardConnectivityTests: XCTestCase {
         )
         let once = HorizontalBoardConnectivity.recompute(board)
         let twice = HorizontalBoardConnectivity.recompute(once)
-        XCTAssertEqual(once.tracks.map(\.netID), twice.tracks.map(\.netID))
-        XCTAssertEqual(once.junctionNetIDs, twice.junctionNetIDs)
+        #expect(once.tracks.map(\.netID) == twice.tracks.map(\.netID))
+        #expect(once.junctionNetIDs == twice.junctionNetIDs)
     }
 }
 
@@ -218,7 +219,7 @@ extension HorizontalBoardConnectivityTests {
     /// junction on the pad centre (what Disconnect leaves) is not one. The
     /// pass mirrors that: the same track goes net-less once a junction sits
     /// on the pad it ends on.
-    func testJunctionOnPadCentreDetachesTheTrack() {
+    @Test func testJunctionOnPadCentreDetachesTheTrack() {
         let a = HorizontalPoint(x: 0, y: 0)
         let b = HorizontalPoint(x: 3_000_000, y: 0)
         let pad = HorizontalPolygon(
@@ -241,7 +242,7 @@ extension HorizontalBoardConnectivityTests {
             packagePolygons: [], packageLines: [], packageArcs: [], packageTexts: [], texts: [],
             boardPanels: [], physicalBounds: .empty, bounds: .empty
         ))
-        XCTAssertEqual(attached.tracks.first?.netID, "n1")
+        #expect(attached.tracks.first?.netID == "n1")
 
         let detached = HorizontalBoardConnectivity.recompute(HorizontalBoard(
             url: URL(fileURLWithPath: "/tmp/t.hprj"), uuid: "b", name: "t", grid: .boardDefault,
@@ -254,7 +255,7 @@ extension HorizontalBoardConnectivityTests {
             packagePolygons: [], packageLines: [], packageArcs: [], packageTexts: [], texts: [],
             boardPanels: [], physicalBounds: .empty, bounds: .empty
         ))
-        XCTAssertNil(detached.tracks.first?.netID, "a junction on the pad centre means no pad reference")
-        XCTAssertEqual(detached.junctions.count, 1, "the junction the track ends on is kept")
+        #expect(detached.tracks.first?.netID == nil, "a junction on the pad centre means no pad reference")
+        #expect(detached.junctions.count == 1, "the junction the track ends on is kept")
     }
 }

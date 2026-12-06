@@ -1,14 +1,14 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Duplicating a part, an entity or a unit to a chosen depth, as Horizon's
 /// Duplicate window does: just the item, or copies of what it uses too.
-final class PoolDuplicateLevelsTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry)) final class PoolDuplicateLevelsTests {
     private var poolURL: URL!
 
-    override func setUpWithError() throws {
+    init() throws {
         poolURL = HorizontalPoolLibrary.canonicalURL(FileManager.default.temporaryDirectory)
             .appendingPathComponent("PoolDuplicateLevelsTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: poolURL, withIntermediateDirectories: true)
@@ -32,14 +32,14 @@ final class PoolDuplicateLevelsTests: XCTestCase {
         HorizontalPoolLibrary.invalidateCache()
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         try? FileManager.default.removeItem(at: poolURL)
         HorizontalPoolLibrary.invalidateCache()
     }
 
     private func duplication(of category: HorizontalPoolItemCategory) throws -> HorizontalPoolDuplication {
         let index = HorizontalPoolLibraryIndex(items: HorizontalPoolLibrary.items(inPool: poolURL, poolName: "T"))
-        let item = try XCTUnwrap(index.items(in: category).first)
+        let item = try #require(index.items(in: category).first)
         return try HorizontalPoolDuplication(of: item, index: index, poolURL: poolURL)
     }
 
@@ -49,103 +49,103 @@ final class PoolDuplicateLevelsTests: XCTestCase {
         }
     }
 
-    func testAPartOffersItsEntityUnitsSymbolsAndPackageAndCopiesOnlyItselfUnasked() throws {
+    @Test func testAPartOffersItsEntityUnitsSymbolsAndPackageAndCopiesOnlyItselfUnasked() throws {
         let duplication = try duplication(of: .part)
-        XCTAssertEqual(duplication.entries.map(\.category), [.part, .entity, .unit, .symbol, .package])
-        XCTAssertEqual(duplication.entries.map(\.depth), [0, 1, 2, 3, 1])
-        XCTAssertEqual(duplication.entries.filter(duplication.copies).map(\.category), [.part])
-        XCTAssertEqual(duplication.entries.filter(duplication.offers).map(\.category), [.part, .entity, .package],
-                       "a unit is offered once its entity is being copied")
-        XCTAssertEqual(duplication.entries.map(\.path), [
+        #expect(duplication.entries.map(\.category) == [.part, .entity, .unit, .symbol, .package])
+        #expect(duplication.entries.map(\.depth) == [0, 1, 2, 3, 1])
+        #expect(duplication.entries.filter(duplication.copies).map(\.category) == [.part])
+        #expect(duplication.entries.filter(duplication.offers).map(\.category) == [.part, .entity, .package],
+                "a unit is offered once its entity is being copied")
+        #expect(duplication.entries.map(\.path) == [
             "parts/lm358-copy.json", "entities/dual-opamp-copy.json", "units/ic/opamp-copy.json",
             "symbols/ic/opamp-copy.json", "packages/soic-8-copy"
         ])
 
         let written = try duplication.perform()
-        XCTAssertEqual(written.count, 1)
+        #expect(written.count == 1)
         guard case .part(let copy) = written[0].model else {
-            return XCTFail("expected a part")
+            Issue.record("expected a part"); return
         }
-        XCTAssertEqual(copy.attribute(.mpn).value, "LM358 (Copy)")
-        XCTAssertEqual(copy.entityID, "aaaaaaaa-0000-0000-0000-000000000003", "the copy shares the entity")
-        XCTAssertEqual(copy.packageID, "aaaaaaaa-0000-0000-0000-000000000004")
-        XCTAssertEqual(try Data(contentsOf: poolURL.appendingPathComponent("parts/lm358-copy.json")), written[0].data)
+        #expect(copy.attribute(.mpn).value == "LM358 (Copy)")
+        #expect(copy.entityID == "aaaaaaaa-0000-0000-0000-000000000003", "the copy shares the entity")
+        #expect(copy.packageID == "aaaaaaaa-0000-0000-0000-000000000004")
+        #expect(try Data(contentsOf: poolURL.appendingPathComponent("parts/lm358-copy.json")) == written[0].data)
     }
 
-    func testAFullCopyOfAPartNamesTheCopiesAllTheWayDown() throws {
+    @Test func testAFullCopyOfAPartNamesTheCopiesAllTheWayDown() throws {
         var duplication = try duplication(of: .part)
         include(.entity, in: &duplication)
         include(.unit, in: &duplication)
         include(.package, in: &duplication)
-        XCTAssertTrue(duplication.canPerform)
+        #expect(duplication.canPerform)
 
         let written = try duplication.perform()
-        XCTAssertEqual(written.map(\.model.category), [.part, .entity, .unit, .symbol, .package])
+        #expect(written.map(\.model.category) == [.part, .entity, .unit, .symbol, .package])
         guard case .part(let part) = written[0].model, case .entity(let entity) = written[1].model,
               case .unit(let unit) = written[2].model, case .symbol(let symbol) = written[3].model,
               case .package(let package) = written[4].model else {
-            return XCTFail("unexpected kinds")
+            Issue.record("unexpected kinds"); return
         }
-        XCTAssertEqual(part.entityID, entity.uuid)
-        XCTAssertEqual(part.packageID, package.uuid)
-        XCTAssertEqual(Set(entity.gates.keys), ["g1", "g2"], "gates keep their uuids, so the pad map holds")
-        XCTAssertEqual(Set(entity.gates.values.map(\.unitID)), [unit.uuid])
-        XCTAssertEqual(symbol.unitID, unit.uuid)
-        XCTAssertEqual(Set([part.uuid, entity.uuid, unit.uuid, symbol.uuid, package.uuid]).count, 5)
-        XCTAssertFalse(unit.uuid.hasPrefix("aaaaaaaa"))
-        XCTAssertEqual(unit.name, "Opamp (Copy)")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("packages/soic-8-copy/package.json").path))
+        #expect(part.entityID == entity.uuid)
+        #expect(part.packageID == package.uuid)
+        #expect(Set(entity.gates.keys) == ["g1", "g2"], "gates keep their uuids, so the pad map holds")
+        #expect(Set(entity.gates.values.map(\.unitID)) == [unit.uuid])
+        #expect(symbol.unitID == unit.uuid)
+        #expect(Set([part.uuid, entity.uuid, unit.uuid, symbol.uuid, package.uuid]).count == 5)
+        #expect(!unit.uuid.hasPrefix("aaaaaaaa"))
+        #expect(unit.name == "Opamp (Copy)")
+        #expect(FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("packages/soic-8-copy/package.json").path))
         // The originals are as they were.
         let original = try HorizontalPoolEntity(json: JSONHelper.loadDictionary(from: poolURL.appendingPathComponent("entities/dual-opamp.json")))
-        XCTAssertEqual(original.gates["g1"]?.unitID, "aaaaaaaa-0000-0000-0000-000000000001")
+        #expect(original.gates["g1"]?.unitID == "aaaaaaaa-0000-0000-0000-000000000001")
     }
 
     /// The place follows the name as it is typed, until the place has been
     /// given by hand.
-    func testACopysFileIsNamedForItsNameUntilTheFileIsEdited() throws {
+    @Test func testACopysFileIsNamedForItsNameUntilTheFileIsEdited() throws {
         var duplication = try duplication(of: .part)
-        XCTAssertEqual(duplication.entries[0].path, "parts/lm358-copy.json")
+        #expect(duplication.entries[0].path == "parts/lm358-copy.json")
         duplication.entries[0].name = "LM358 B"
-        XCTAssertEqual(duplication.entries[0].path, "parts/lm358-b.json")
+        #expect(duplication.entries[0].path == "parts/lm358-b.json")
         duplication.entries[0].name = "LM2904"
-        XCTAssertEqual(duplication.entries[0].path, "parts/lm2904.json")
+        #expect(duplication.entries[0].path == "parts/lm2904.json")
         // A unit stays in its folder; a package's place is its folder.
         duplication.entries[2].name = "Opamp, rail to rail"
-        XCTAssertEqual(duplication.entries[2].path, "units/ic/opamp-rail-to-rail.json")
+        #expect(duplication.entries[2].path == "units/ic/opamp-rail-to-rail.json")
         duplication.entries[4].name = "SOIC-8 wide"
-        XCTAssertEqual(duplication.entries[4].path, "packages/soic-8-wide")
+        #expect(duplication.entries[4].path == "packages/soic-8-wide")
         // A name another file has already gets a number.
         duplication.entries[0].name = "LM358"
-        XCTAssertEqual(duplication.entries[0].path, "parts/lm358-2.json")
+        #expect(duplication.entries[0].path == "parts/lm358-2.json")
 
         duplication.entries[0].path = "parts/opamps/mine.json"
         duplication.entries[0].name = "LM358 C"
-        XCTAssertEqual(duplication.entries[0].path, "parts/opamps/mine.json", "a place given by hand is kept")
+        #expect(duplication.entries[0].path == "parts/opamps/mine.json", "a place given by hand is kept")
     }
 
-    func testAUnitTakesItsSymbolsUnlessTheyAreUnticked() throws {
+    @Test func testAUnitTakesItsSymbolsUnlessTheyAreUnticked() throws {
         var duplication = try duplication(of: .unit)
-        XCTAssertEqual(duplication.entries.filter(duplication.copies).map(\.category), [.unit, .symbol])
+        #expect(duplication.entries.filter(duplication.copies).map(\.category) == [.unit, .symbol])
         duplication.entries[1].isIncluded = false
         let written = try duplication.perform()
-        XCTAssertEqual(written.map(\.model.category), [.unit])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("symbols/ic/opamp-copy.json").path))
+        #expect(written.map(\.model.category) == [.unit])
+        #expect(!FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("symbols/ic/opamp-copy.json").path))
     }
 
-    func testACopyThatCannotBeSavedIsRefusedAndLeavesNothingBehind() throws {
+    @Test func testACopyThatCannotBeSavedIsRefusedAndLeavesNothingBehind() throws {
         var duplication = try duplication(of: .entity)
         include(.unit, in: &duplication)
         duplication.entries[1].path = "symbols/wrong.json"
-        XCTAssertNotNil(duplication.problem(for: duplication.entries[1]))
-        XCTAssertFalse(duplication.canPerform)
-        XCTAssertThrowsError(try duplication.perform())
-        XCTAssertFalse(FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("entities/dual-opamp-copy.json").path))
+        #expect(duplication.problem(for: duplication.entries[1]) != nil)
+        #expect(!duplication.canPerform)
+        #expect(throws: (any Error).self) { try duplication.perform() }
+        #expect(!FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("entities/dual-opamp-copy.json").path))
 
         duplication.entries[1].path = "units/ic/opamp.json"
-        XCTAssertEqual(duplication.problem(for: duplication.entries[1]), "“opamp.json” already exists.")
+        #expect(duplication.problem(for: duplication.entries[1]) == "“opamp.json” already exists.")
         duplication.entries[1].isIncluded = false
-        XCTAssertNil(duplication.problem(for: duplication.entries[1]), "an unticked copy has nothing to be wrong")
+        #expect(duplication.problem(for: duplication.entries[1]) == nil, "an unticked copy has nothing to be wrong")
         duplication.entries[0].name = " "
-        XCTAssertNotNil(duplication.problem(for: duplication.entries[0]))
+        #expect(duplication.problem(for: duplication.entries[0]) != nil)
     }
 }

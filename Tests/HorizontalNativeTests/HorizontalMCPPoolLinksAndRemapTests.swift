@@ -4,7 +4,7 @@ import AppKit
 #endif
 import HorizontalProjectIO
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// MCP field findings 49: items 152–155 in the notes — the Pools pane
@@ -13,7 +13,7 @@ import XCTest
 /// the user's requests that came with them: links both ways between pool
 /// items, in the MCP and on screen.
 @MainActor
-final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
+@Suite(.serialized(on: .appKit, .poolRegistry)) final class HorizontalMCPPoolLinksAndRemapTests {
     private struct Part {
         var items: [JSONDictionary]
         var part: String
@@ -64,10 +64,10 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
     private var session: HorizontalDispatchSession!
     private var handle = 0
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("field49-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        HorizontalPoolRegistryStore.defaults = try XCTUnwrap(UserDefaults(suiteName: "HorizontalMCPPoolLinksAndRemapTests-\(UUID().uuidString)"))
+        HorizontalPoolRegistryStore.defaults = try #require(UserDefaults(suiteName: "HorizontalMCPPoolLinksAndRemapTests-\(UUID().uuidString)"))
         HorizontalPoolLibrary.invalidateCache()
         let project = root.appendingPathComponent("Project.horizontal")
         try HorizontalProjectArchive.newProject().write(to: project)
@@ -75,7 +75,7 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         handle = try session.open(url: project).handle
     }
 
-    override func tearDownWithError() throws {
+    isolated deinit {
         HorizontalPoolRegistryStore.defaults = .standard
         HorizontalPoolLibrary.invalidateCache()
         try? FileManager.default.removeItem(at: root)
@@ -94,8 +94,8 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
 
     private func result(_ method: String, _ args: JSONDictionary = [:]) throws -> JSONDictionary {
         let response = try call(method, args)
-        XCTAssertNil(response["error"], "\(method): \(response)")
-        return try XCTUnwrap(response["result"] as? JSONDictionary, "\(response)")
+        #expect(response["error"] == nil, "\(method): \(response)")
+        return try #require(response["result"] as? JSONDictionary, "\(response)")
     }
 
     @discardableResult
@@ -117,7 +117,7 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
 
     // MARK: - 153: remap_part and a no-connect pin with no counterpart
 
-    func testRemapPartDropsANoConnectMarkThePinHasNoCounterpartFor() throws {
+    @Test func testRemapPartDropsANoConnectMarkThePinHasNoCounterpartFor() throws {
         // Board F's U23: the ADA4523-1's SD and COM marked no-connect, the
         // ADA4077-1 on a plain single op-amp with neither.
         let shutdown = part("Opamp-SD-SDCOM", ["IN", "OUT", "SD", "COM"])
@@ -127,23 +127,23 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
                    ["op": "set_no_connect", "component": "U23", "pins": ["SD", "COM"]]],
                   ["pool_items": shutdown.items + plain.items])
         let reply = try apply([["op": "remap_part", "component": "U23", "part": plain.part]])
-        let change = try XCTUnwrap(reply.dictionaryArray("changes").first, "\(reply)")
-        XCTAssertEqual(change["no_connects_dropped"] as? [String], ["COM", "SD"], "\(change)")
-        XCTAssertEqual(change["preserved_connections"] as? Int, 1)
+        let change = try #require(reply.dictionaryArray("changes").first, "\(reply)")
+        #expect((change["no_connects_dropped"] as? [String]) == ["COM", "SD"], "\(change)")
+        #expect((change["preserved_connections"] as? Int) == 1)
         let after = try pins("U23")
-        XCTAssertEqual(after.compactMap { $0.string("pin") }.sorted(), ["IN", "OUT"])
-        XCTAssertNotNil(after.first { $0.string("pin") == "IN" }?.string("net_id"), "IN stays on SIG")
+        #expect(after.compactMap { $0.string("pin") }.sorted() == ["IN", "OUT"])
+        #expect(after.first { $0.string("pin") == "IN" }?.string("net_id") != nil, "IN stays on SIG")
     }
 
-    func testRemapPartStillRefusesAPinOnANetWithNoCounterpart() throws {
+    @Test func testRemapPartStillRefusesAPinOnANetWithNoCounterpart() throws {
         let shutdown = part("Opamp-SD", ["IN", "OUT", "SD"])
         let plain = part("Single Opamp", ["IN", "OUT"])
         try apply([["op": "ensure_component", "refdes": "U23", "part": shutdown.part],
                    ["op": "connect", "component": "U23", "pin": "SD", "net": "EN", "create_net": true]],
                   ["pool_items": shutdown.items + plain.items])
         let response = try call("apply", ["ops": [["op": "remap_part", "component": "U23", "part": plain.part]]])
-        let message = try XCTUnwrap((response["error"] as? JSONDictionary)?.string("message"), "\(response)")
-        XCTAssertTrue(message.contains("SD") && message.contains("no counterpart"), message)
+        let message = try #require((response["error"] as? JSONDictionary)?.string("message"), "\(response)")
+        #expect(message.contains("SD") && message.contains("no counterpart"), Comment(rawValue: message))
     }
 
     // MARK: - 154: what uses what, in search_pool
@@ -152,50 +152,50 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         try result("search_pool", args).dictionaryArray("items")
     }
 
-    func testSearchPoolFollowsLinksBothWays() throws {
+    @Test func testSearchPoolFollowsLinksBothWays() throws {
         let opamp = part("Opamp", ["IN", "OUT"])
         try poolWrite(opamp.items)
 
         // A unit's symbols, which no row used to name (Board F's ADA4077-1).
         let symbols = try search(["kind": "symbol", "uses": opamp.unit])
-        XCTAssertEqual(symbols.map { $0.string("uuid") }, [opamp.symbol])
-        XCTAssertEqual(symbols.first?.string("unit_id"), opamp.unit)
-        XCTAssertEqual(symbols.first?.string("unit"), "Opamp")
+        #expect(symbols.map { $0.string("uuid") } == [opamp.symbol])
+        #expect(symbols.first?.string("unit_id") == opamp.unit)
+        #expect(symbols.first?.string("unit") == "Opamp")
         // The entities a symbol's unit can draw, by its first eight digits.
-        XCTAssertEqual(try search(["kind": "entity", "uses": String(opamp.unit.prefix(8))]).map { $0.string("uuid") }, [opamp.entity])
-        XCTAssertEqual(try search(["kind": "entity", "uses": opamp.unit]).first?["unit_ids"] as? [String], [opamp.unit])
+        #expect(try search(["kind": "entity", "uses": String(opamp.unit.prefix(8))]).map { $0.string("uuid") } == [opamp.entity])
+        #expect(try (search(["kind": "entity", "uses": opamp.unit]).first?["unit_ids"] as? [String]) == [opamp.unit])
         // An entity's parts, a package's parts, a padstack's packages.
-        XCTAssertEqual(try search(["uses": opamp.entity]).map { $0.string("uuid") }, [opamp.part])
-        XCTAssertEqual(try search(["uses": opamp.package]).map { $0.string("uuid") }, [opamp.part])
+        #expect(try search(["uses": opamp.entity]).map { $0.string("uuid") } == [opamp.part])
+        #expect(try search(["uses": opamp.package]).map { $0.string("uuid") } == [opamp.part])
         let packages = try search(["uses": opamp.padstack])
-        XCTAssertEqual(packages.map { $0.string("uuid") }, [opamp.package])
-        XCTAssertEqual(packages.first?["padstack_ids"] as? [String], [opamp.padstack])
+        #expect(packages.map { $0.string("uuid") } == [opamp.package])
+        #expect((packages.first?["padstack_ids"] as? [String]) == [opamp.padstack])
 
         // And the other way: what a part names.
         let named = try search(["used_by": opamp.part])
-        XCTAssertEqual(Set(named.map { "\($0.string("kind") ?? "")|\($0.string("uuid") ?? "")" }),
-                       ["entity|\(opamp.entity)", "package|\(opamp.package)"])
-        XCTAssertEqual(try search(["used_by": opamp.symbol]).map { $0.string("uuid") }, [opamp.unit])
+        #expect(Set(named.map { "\($0.string("kind") ?? "")|\($0.string("uuid") ?? "")" })
+                == ["entity|\(opamp.entity)", "package|\(opamp.package)"])
+        #expect(try search(["used_by": opamp.symbol]).map { $0.string("uuid") } == [opamp.unit])
     }
 
-    func testSearchPoolNamesWhatAUsedByItemNamesThatNoPoolHolds() throws {
+    @Test func testSearchPoolNamesWhatAUsedByItemNamesThatNoPoolHolds() throws {
         let opamp = part("Opamp", ["IN", "OUT"])
         var symbol = opamp.items[2]
         let missing = UUID().uuidString.lowercased()
         symbol["unit"] = missing
         try poolWrite([symbol])
         let reply = try result("search_pool", ["used_by": opamp.symbol])
-        XCTAssertEqual(reply.dictionaryArray("items").count, 0)
-        XCTAssertEqual(reply.dictionaryArray("missing_links").first?.string("uuid"), missing)
-        XCTAssertEqual(reply.dictionaryArray("missing_links").first?.string("kind"), "unit")
+        #expect(reply.dictionaryArray("items").count == 0)
+        #expect(reply.dictionaryArray("missing_links").first?.string("uuid") == missing)
+        #expect(reply.dictionaryArray("missing_links").first?.string("kind") == "unit")
     }
 
-    func testSearchPoolRefusesAShortOrAmbiguousLink() throws {
+    @Test func testSearchPoolRefusesAShortOrAmbiguousLink() throws {
         try poolWrite(part("Opamp", ["IN"]).items)
         let short = try call("search_pool", ["uses": "abc"])
-        XCTAssertEqual((short["error"] as? JSONDictionary)?.dictionary("data")?.string("code"), "INVALID_ARGUMENT", "\(short)")
+        #expect((short["error"] as? JSONDictionary)?.dictionary("data")?.string("code") == "INVALID_ARGUMENT", "\(short)")
         let nothing = try call("search_pool", ["uses": "00000000"])
-        XCTAssertEqual((nothing["error"] as? JSONDictionary)?.dictionary("data")?.string("code"), "NOT_FOUND", "\(nothing)")
+        #expect((nothing["error"] as? JSONDictionary)?.dictionary("data")?.string("code") == "NOT_FOUND", "\(nothing)")
     }
 
     // MARK: - Links in the Pools pane and the item editors
@@ -208,7 +208,7 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
     }
 
     private func links(_ category: HorizontalPoolItemCategory, _ uuid: String, in index: HorizontalPoolLibraryIndex) throws -> [HorizontalPoolItemLink] {
-        let item = try XCTUnwrap(index.item(category, uuid: uuid))
+        let item = try #require(index.item(category, uuid: uuid))
         return HorizontalPoolPreviewBuilder.links(for: item, json: try JSONHelper.loadDictionary(from: item.url), index: index)
     }
 
@@ -216,42 +216,42 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         links.filter { $0.role == role }.map(\.name)
     }
 
-    func testEachKindLinksToWhatItUsesAndWhatUsesIt() throws {
+    @Test func testEachKindLinksToWhatItUsesAndWhatUsesIt() throws {
         let opamp = part("Opamp", ["IN", "OUT"])
         let index = try index([opamp])
 
         // A symbol: its unit, and the entities that can draw it.
         let symbol = try links(.symbol, opamp.symbol, in: index)
-        XCTAssertEqual(names(symbol, .unit), ["Opamp"])
-        XCTAssertEqual(names(symbol, .entity), ["Opamp"])
+        #expect(names(symbol, .unit) == ["Opamp"])
+        #expect(names(symbol, .entity) == ["Opamp"])
         // A unit: the symbols that draw it and the entities using it.
         let unit = try links(.unit, opamp.unit, in: index)
-        XCTAssertEqual(names(unit, .symbol), ["Opamp"])
-        XCTAssertEqual(names(unit, .entity), ["Opamp"])
+        #expect(names(unit, .symbol) == ["Opamp"])
+        #expect(names(unit, .entity) == ["Opamp"])
         // An entity: its units, their symbols, and its parts.
         let entity = try links(.entity, opamp.entity, in: index)
-        XCTAssertEqual(names(entity, .unit), ["Opamp"])
-        XCTAssertEqual(names(entity, .symbol), ["Opamp"])
-        XCTAssertEqual(entity.filter { $0.role == .part }.map(\.uuid), [opamp.part])
+        #expect(names(entity, .unit) == ["Opamp"])
+        #expect(names(entity, .symbol) == ["Opamp"])
+        #expect(entity.filter { $0.role == .part }.map(\.uuid) == [opamp.part])
         // A package: its padstacks and its parts; a padstack: its packages.
-        XCTAssertEqual(try links(.package, opamp.package, in: index).filter { $0.role == .part }.map(\.uuid), [opamp.part])
-        XCTAssertEqual(names(try links(.padstack, opamp.padstack, in: index), .package), ["Opamp-PKG"])
-        XCTAssertTrue(symbol.allSatisfy(\.isResolved))
+        #expect(try links(.package, opamp.package, in: index).filter { $0.role == .part }.map(\.uuid) == [opamp.part])
+        #expect(names(try links(.padstack, opamp.padstack, in: index), .package) == ["Opamp-PKG"])
+        #expect(symbol.allSatisfy { $0.isResolved })
     }
 
-    func testAPartLinksToThePartsDerivedFromIt() throws {
+    @Test func testAPartLinksToThePartsDerivedFromIt() throws {
         let opamp = part("Opamp", ["IN", "OUT"])
         let derived = HorizontalPoolItemFactory.newPart(basedOn: try HorizontalPoolPartItem(json: opamp.items[5]))
         try poolWrite(opamp.items + [derived.json()])
         let index = try index([])
         let base = try links(.part, opamp.part, in: index)
-        XCTAssertEqual(base.filter { $0.role == .derivedPart }.map(\.uuid), [derived.uuid.lowercased()])
+        #expect(base.filter { $0.role == .derivedPart }.map(\.uuid) == [derived.uuid.lowercased()])
         // Through its base, the derived part is one of the entity's parts too.
-        XCTAssertEqual(Set(try links(.entity, opamp.entity, in: index).filter { $0.role == .part }.map(\.uuid)),
-                       [opamp.part, derived.uuid.lowercased()])
+        #expect(Set(try links(.entity, opamp.entity, in: index).filter { $0.role == .part }.map(\.uuid))
+                == [opamp.part, derived.uuid.lowercased()])
     }
 
-    func testAFieldOfManyLinksEndsWithASearchForTheRest() throws {
+    @Test func testAFieldOfManyLinksEndsWithASearchForTheRest() throws {
         let opamp = part("Opamp", ["IN", "OUT"])
         let count = HorizontalPoolPreviewBuilder.maximumLinksPerField + 6
         let parts = (0..<count).map { i -> JSONDictionary in
@@ -262,65 +262,78 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         }
         try poolWrite(opamp.items + parts)
         let index = try index([])
-        let entity = try XCTUnwrap(index.item(.entity, uuid: opamp.entity))
+        let entity = try #require(index.item(.entity, uuid: opamp.entity))
         let fields = HorizontalPoolPreviewBuilder.linkFields(
             try links(.entity, opamp.entity, in: index), owner: entity
         )
-        let partsField = try XCTUnwrap(fields.first { $0.label == "Parts" })
-        XCTAssertEqual(partsField.links.count, HorizontalPoolPreviewBuilder.maximumLinksPerField)
-        XCTAssertEqual(partsField.moreLinks, count + 1 - HorizontalPoolPreviewBuilder.maximumLinksPerField)
-        let search = try XCTUnwrap(partsField.moreSearch)
-        XCTAssertEqual(search, HorizontalPoolSearch(category: .part, term: opamp.entity))
+        let partsField = try #require(fields.first { $0.label == "Parts" })
+        #expect(partsField.links.count == HorizontalPoolPreviewBuilder.maximumLinksPerField)
+        #expect(partsField.moreLinks == count + 1 - HorizontalPoolPreviewBuilder.maximumLinksPerField)
+        let search = try #require(partsField.moreSearch)
+        #expect(search == HorizontalPoolSearch(category: .part, term: opamp.entity))
         // The search lists them all: the Pools pane matches the uuids a part names.
         let listed = HorizontalPoolBrowserView.listed(index.items(in: .part), category: .part, search: search.term, replacement: nil)
-        XCTAssertEqual(listed.count, count + 1)
+        #expect(listed.count == count + 1)
         // What the entity names isn't a search away: its units aren't its users.
-        XCTAssertNil(fields.first { $0.label == "Unit" }?.moreSearch)
+        #expect(fields.first { $0.label == "Unit" }?.moreSearch == nil)
     }
 
-    func testAnEditorsLinksComeFromTheModelAsEdited() async throws {
+    @Test func testAnEditorsLinksComeFromTheModelAsEdited() async throws {
         let opamp = part("Opamp", ["IN", "OUT"])
         _ = try index([opamp])
-        let unit = try XCTUnwrap(HorizontalPoolLibrary.items(inPool: try poolURL, poolName: "Project").first { $0.uuid == opamp.unit })
+        let unit = try #require(HorizontalPoolLibrary.items(inPool: try poolURL, poolName: "Project").first { $0.uuid == opamp.unit })
         let session = try HorizontalPoolItemEditorSession(itemURL: unit.url, poolURL: try poolURL, category: .unit,
                                                           data: try Data(contentsOf: unit.url))
         await session.rebuildIndex()
-        XCTAssertEqual(session.linkFields.map(\.label), ["Entity", "Symbol"])
+        #expect(session.linkFields.map(\.label) == ["Entity", "Symbol"])
         var opened = [HorizontalPoolLibraryItem]()
-        let actions = try XCTUnwrap(session.linkActions { opened.append($0) })
-        actions.open(try XCTUnwrap(session.linkFields.first { $0.label == "Symbol" }?.links.first))
-        XCTAssertEqual(opened.map(\.uuid), [opamp.symbol])
-        XCTAssertNil(session.linkActions(open: nil), "Nothing to open with, no links to click")
+        let actions = try #require(session.linkActions { opened.append($0) })
+        actions.open(try #require(session.linkFields.first { $0.label == "Symbol" }?.links.first))
+        #expect(opened.map(\.uuid) == [opamp.symbol])
+        #expect(session.linkActions(open: nil) == nil, "Nothing to open with, no links to click")
     }
 
     // MARK: - 152: the pools are watched
 
-    func testWhatAWatchedPoolsChangesCanMove() {
-        XCTAssertTrue(HorizontalPoolWatcher.mayHoldItems(""))
-        XCTAssertTrue(HorizontalPoolWatcher.mayHoldItems("parts/opa.json"))
-        XCTAssertTrue(HorizontalPoolWatcher.mayHoldItems("packages/soic-8"), "A folder removed takes its items with it")
-        XCTAssertFalse(HorizontalPoolWatcher.mayHoldItems(".git/index"))
-        XCTAssertFalse(HorizontalPoolWatcher.mayHoldItems("3d_models/soic.step"))
-        XCTAssertFalse(HorizontalPoolWatcher.mayHoldItems("parts/.DS_Store"))
-        XCTAssertFalse(HorizontalPoolWatcher.mayHoldItems(".horizontal/pool-cache.json"))
+    @Test func testWhatAWatchedPoolsChangesCanMove() {
+        #expect(HorizontalPoolWatcher.mayHoldItems(""))
+        #expect(HorizontalPoolWatcher.mayHoldItems("parts/opa.json"))
+        #expect(HorizontalPoolWatcher.mayHoldItems("packages/soic-8"), "A folder removed takes its items with it")
+        #expect(!HorizontalPoolWatcher.mayHoldItems(".git/index"))
+        #expect(!HorizontalPoolWatcher.mayHoldItems("3d_models/soic.step"))
+        #expect(!HorizontalPoolWatcher.mayHoldItems("parts/.DS_Store"))
+        #expect(!HorizontalPoolWatcher.mayHoldItems(".horizontal/pool-cache.json"))
     }
 
-    func testInvalidatingTheCacheTellsWhatShowsPoolItems() {
+    @Test func testInvalidatingTheCacheTellsWhatShowsPoolItems() async {
         let url = root.appendingPathComponent("some-pool")
-        let one = expectation(forNotification: HorizontalPoolLibrary.poolsDidChangeNotification, object: nil) { notification in
-            HorizontalPoolLibrary.notification(notification, concerns: [url])
-                && !HorizontalPoolLibrary.notification(notification, concerns: [self.root.appendingPathComponent("other")])
+        let other = root.appendingPathComponent("other")
+        let center = NotificationCenter.default
+        let name = HorizontalPoolLibrary.poolsDidChangeNotification
+        // The notifications are posted within the call, on its thread.
+        await confirmation("one pool's invalidation names that pool alone", expectedCount: 1...) { one in
+            let observer = center.addObserver(forName: name, object: nil, queue: nil) { notification in
+                if HorizontalPoolLibrary.notification(notification, concerns: [url])
+                    && !HorizontalPoolLibrary.notification(notification, concerns: [other]) {
+                    one()
+                }
+            }
+            HorizontalPoolLibrary.invalidateCache(for: url)
+            center.removeObserver(observer)
         }
-        HorizontalPoolLibrary.invalidateCache(for: url)
-        let every = expectation(forNotification: HorizontalPoolLibrary.poolsDidChangeNotification, object: nil) { notification in
-            HorizontalPoolLibrary.notification(notification, concerns: [self.root.appendingPathComponent("other")])
+        await confirmation("invalidating every pool concerns any pool", expectedCount: 1...) { every in
+            let observer = center.addObserver(forName: name, object: nil, queue: nil) { notification in
+                if HorizontalPoolLibrary.notification(notification, concerns: [other]) {
+                    every()
+                }
+            }
+            HorizontalPoolLibrary.invalidateCache()
+            center.removeObserver(observer)
         }
-        HorizontalPoolLibrary.invalidateCache()
-        wait(for: [one, every], timeout: 1)
     }
 
     #if os(macOS)
-    func testAWatchedPoolReadsAgainWhatSomethingElseWrote() async throws {
+    @Test func testAWatchedPoolReadsAgainWhatSomethingElseWrote() async throws {
         let pool = root.appendingPathComponent("watched", isDirectory: true)
         try FileManager.default.createDirectory(at: pool, withIntermediateDirectories: true)
         try HorizontalHorizonJSONWriter.data(["type": "pool", "uuid": UUID().uuidString.lowercased(), "name": "Watched"])
@@ -329,11 +342,11 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         let unitURL = pool.appendingPathComponent("units/opamp.json")
         try FileManager.default.createDirectory(at: unitURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try HorizontalHorizonJSONWriter.data(opamp.items[0]).write(to: unitURL)
-        XCTAssertEqual(HorizontalPoolLibrary.items(inPool: pool, poolName: "Watched").count, 1)
+        #expect(HorizontalPoolLibrary.items(inPool: pool, poolName: "Watched").count == 1)
 
         let lease = HorizontalPoolWatcher.shared.watch([pool])
         defer { lease.release() }
-        XCTAssertTrue(HorizontalPoolWatcher.shared.watchedPaths.contains(HorizontalPoolLibrary.canonicalURL(pool).path))
+        #expect(HorizontalPoolWatcher.shared.watchedPaths.contains(HorizontalPoolLibrary.canonicalURL(pool).path))
         var announced = 0
         let observer = NotificationCenter.default.addObserver(forName: HorizontalPoolLibrary.poolsDidChangeNotification,
                                                               object: nil, queue: .main) { notification in
@@ -348,40 +361,40 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         try HorizontalHorizonJSONWriter.data(opamp.items[2]).write(to: symbolURL)
         let deadline = Date().addingTimeInterval(5)
         while announced == 0, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertEqual(announced, 1)
-        XCTAssertEqual(HorizontalPoolLibrary.items(inPool: pool, poolName: "Watched").count, 2, "The cache holds the new scan")
+        #expect(announced == 1)
+        #expect(HorizontalPoolLibrary.items(inPool: pool, poolName: "Watched").count == 2, "The cache holds the new scan")
 
         // Written again as it was — an autosave rewriting a project's pool —
         // it lists nothing new, and nothing is announced.
         try HorizontalHorizonJSONWriter.data(opamp.items[2]).write(to: symbolURL)
         try await Task.sleep(for: .seconds(1.5))
-        XCTAssertEqual(announced, 1)
+        #expect(announced == 1)
 
         lease.release()
         try await Task.sleep(for: .milliseconds(100))
-        XCTAssertFalse(HorizontalPoolWatcher.shared.watchedPaths.contains(HorizontalPoolLibrary.canonicalURL(pool).path))
+        #expect(!HorizontalPoolWatcher.shared.watchedPaths.contains(HorizontalPoolLibrary.canonicalURL(pool).path))
     }
 
     // MARK: - 155: the app stays awake for a live client
 
-    func testTheLiveChannelHoldsOffAppNapWhileAClientIsConnected() {
+    @Test func testTheLiveChannelHoldsOffAppNapWhileAClientIsConnected() {
         let activity = HorizontalLiveActivity()
-        XCTAssertFalse(activity.isHeld)
+        #expect(!activity.isHeld)
         activity.connectionOpened()
         activity.connectionOpened()
-        XCTAssertTrue(activity.isHeld)
+        #expect(activity.isHeld)
         activity.connectionClosed()
-        XCTAssertTrue(activity.isHeld, "One client is still connected")
+        #expect(activity.isHeld, "One client is still connected")
         activity.connectionClosed()
-        XCTAssertFalse(activity.isHeld)
+        #expect(!activity.isHeld)
         activity.connectionClosed()
-        XCTAssertFalse(activity.isHeld)
+        #expect(!activity.isHeld)
     }
     #endif
 
     // MARK: - Net lines at an angle, and highlights
 
-    func testAClickOnAnAngledWireHitsItWhereTheGridPointBesideItMisses() {
+    @Test func testAClickOnAnAngledWireHitsItWhereTheGridPointBesideItMisses() {
         // A wire from (0, 0) to (10, 5) mm, clicked on it at (4, 2) mm at
         // 20 pt/mm: the 1.25 mm grid's nearest point is (3.75, 2.5), 0.56 mm off.
         let wire = HorizontalSegment(id: "net-line-1", from: HorizontalPoint(x: 0, y: 0), to: HorizontalPoint(x: 10_000_000, y: 5_000_000), width: 0)
@@ -391,8 +404,8 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         let unitsPerPoint = 50_000.0
         let pointer = HorizontalCanvasPointer(snapped: HorizontalPoint(x: 3_750_000, y: 2_500_000),
                                               raw: HorizontalPoint(x: 4_000_000, y: 2_000_000))
-        XCTAssertNil(scene.hitSelectable(at: pointer.snapped, worldUnitsPerPoint: unitsPerPoint), "Where the click used to be tested")
-        XCTAssertEqual(scene.hitSelectable(at: pointer.raw, worldUnitsPerPoint: unitsPerPoint)?.type, .lineNet)
+        #expect(scene.hitSelectable(at: pointer.snapped, worldUnitsPerPoint: unitsPerPoint) == nil, "Where the click used to be tested")
+        #expect(scene.hitSelectable(at: pointer.raw, worldUnitsPerPoint: unitsPerPoint)?.type == .lineNet)
     }
 
     #if os(macOS)
@@ -419,8 +432,7 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
 
     /// A highlight made from the board, the MCP or before a page flip comes
     /// with no selection behind it, and Escape at rest left it there.
-    func testEscapeWithNoToolActiveEndsAHighlightWithNoSelectionBehindIt() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testEscapeWithNoToolActiveEndsAHighlightWithNoSelectionBehindIt() async throws {
         _ = NSApplication.shared
         let state = HighlightState()
         let hosted = NSHostingView(rootView: HighlightCanvas(state: state)
@@ -432,18 +444,18 @@ final class HorizontalMCPPoolLinksAndRemapTests: XCTestCase {
         defer { window.close() }
         var deadline = Date().addingTimeInterval(3)
         while state.actions == nil, Date() < deadline { try await Task.sleep(for: .milliseconds(30)) }
-        let actions = try XCTUnwrap(state.actions)
+        let actions = try #require(state.actions)
         actions.dispatch(.cancelInteraction)
         deadline = Date().addingTimeInterval(3)
         while !state.nets.isEmpty, Date() < deadline { try await Task.sleep(for: .milliseconds(30)) }
-        XCTAssertEqual(state.nets, [])
-        XCTAssertEqual(state.components, [])
+        #expect(state.nets == [])
+        #expect(state.components == [])
     }
     #endif
 
-    func testAClickOnNothingEndsTheHighlight() {
-        XCTAssertTrue(HorizontalCanvasModeSupport.clearsHighlight(hitNothing: true, action: .replace))
-        XCTAssertFalse(HorizontalCanvasModeSupport.clearsHighlight(hitNothing: true, action: .add), "Shift-clicking nothing adds nothing")
-        XCTAssertFalse(HorizontalCanvasModeSupport.clearsHighlight(hitNothing: false, action: .replace))
+    @Test func testAClickOnNothingEndsTheHighlight() {
+        #expect(HorizontalCanvasModeSupport.clearsHighlight(hitNothing: true, action: .replace))
+        #expect(!HorizontalCanvasModeSupport.clearsHighlight(hitNothing: true, action: .add), "Shift-clicking nothing adds nothing")
+        #expect(!HorizontalCanvasModeSupport.clearsHighlight(hitNothing: false, action: .replace))
     }
 }

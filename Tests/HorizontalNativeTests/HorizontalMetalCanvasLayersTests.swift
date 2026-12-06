@@ -2,7 +2,7 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A canvas draws all its layers into one Metal view, so they reach the
@@ -10,7 +10,7 @@ import XCTest
 /// top overlay (the highlight) presented a frame after the base and the
 /// board's own layers while zooming.
 @MainActor
-final class HorizontalMetalCanvasLayersTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct HorizontalMetalCanvasLayersTests {
     private func settle(until predicate: () -> Bool, timeout: TimeInterval = 5) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !predicate(), Date() < deadline { try? await Task.sleep(for: .milliseconds(30)) }
@@ -33,8 +33,7 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
             viewportSize: SIMD2(800, 600))
     }
 
-    func testACanvasDrawsEveryLayerIntoItsOneMetalView() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testACanvasDrawsEveryLayerIntoItsOneMetalView() async throws {
         _ = NSApplication.shared
         let bounds = HorizontalRect(points: [.init(x: -10_000_000, y: -10_000_000), .init(x: 10_000_000, y: 10_000_000)])
         let canvas = InteractiveCanvasView(
@@ -65,21 +64,20 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
         let drawn = await settle {
             labels.allSatisfy { renderer()?.layer(labeled: $0)?.presentedContentKey != nil }
         }
-        XCTAssertTrue(drawn)
-        XCTAssertEqual(metalViews(in: hosted).count, 1, "Every layer, the cursor's too, draws into the one view")
-        let renderer = try XCTUnwrap(renderer())
-        XCTAssertEqual(renderer.layers.map(\.label), labels)
-        XCTAssertNotNil(renderer.layer(labeled: "Metal cursor"), "The cursor's layer reaches the view through its channel")
-        XCTAssertEqual(renderer.layer(labeled: "Metal base")?.residentLineEndpoints(compositeGroup: 0).map(\.from.y), [0])
-        XCTAssertEqual(renderer.layer(labeled: "Metal overlay")?.residentLineEndpoints(compositeGroup: 4).map(\.from.y), [1_000_000])
-        XCTAssertEqual(renderer.layer(labeled: "Metal top overlay")?.residentLineEndpoints(compositeGroup: 0).map(\.from.y), [2_000_000])
+        #expect(drawn)
+        #expect(metalViews(in: hosted).count == 1, "Every layer, the cursor's too, draws into the one view")
+        let renderer = try #require(renderer())
+        #expect(renderer.layers.map(\.label) == labels)
+        #expect(renderer.layer(labeled: "Metal cursor") != nil, "The cursor's layer reaches the view through its channel")
+        #expect(renderer.layer(labeled: "Metal base")?.residentLineEndpoints(compositeGroup: 0).map(\.from.y) == [0])
+        #expect(renderer.layer(labeled: "Metal overlay")?.residentLineEndpoints(compositeGroup: 4).map(\.from.y) == [1_000_000])
+        #expect(renderer.layer(labeled: "Metal top overlay")?.residentLineEndpoints(compositeGroup: 0).map(\.from.y) == [2_000_000])
     }
 
     /// A layer the canvas has nothing for keeps nothing resident, as an
     /// unmounted view of its own kept nothing, and uploads whole once it has
     /// content again, even under the keys it had before.
-    func testALayerWithNoContentDropsItsBuffersAndUploadsWholeOnItsReturn() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testALayerWithNoContentDropsItsBuffersAndUploadsWholeOnItsReturn() throws {
         let renderer = HorizontalMetalBackdropView.Renderer()
         let base = HorizontalMetalCanvasLayerContent(lines: [line(y: 0)], lineKey: 1, label: "Metal base")
         let top = HorizontalMetalCanvasLayerContent(lines: [line(y: 2_000_000, group: 5)], lineKey: 3, label: "Metal top overlay")
@@ -89,27 +87,26 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
                             backingScale: 1, viewportSize: SIMD2(800, 600), layers: layers)
         }
 
-        XCTAssertTrue(update([base, top]))
-        let layer = try XCTUnwrap(renderer.layer(labeled: "Metal top overlay"))
+        #expect(update([base, top]))
+        let layer = try #require(renderer.layer(labeled: "Metal top overlay"))
         let uploads = layer.residentSceneUploads
-        XCTAssertFalse(update([base, top]), "Nothing changed")
+        #expect(!update([base, top]), "Nothing changed")
 
         _ = update([base, nil])
-        XCTAssertNil(renderer.layer(labeled: "Metal top overlay"))
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 5).count, 0)
-        XCTAssertNotNil(renderer.layer(labeled: "Metal base"))
+        #expect(renderer.layer(labeled: "Metal top overlay") == nil)
+        #expect(layer.residentLineEndpoints(compositeGroup: 5).count == 0)
+        #expect(renderer.layer(labeled: "Metal base") != nil)
 
-        XCTAssertTrue(update([base, top]), "The returning layer is a new scene under its old keys")
-        XCTAssertTrue(renderer.layer(labeled: "Metal top overlay") === layer)
-        XCTAssertEqual(layer.residentSceneUploads, uploads + 1)
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 5).map(\.from.y), [2_000_000])
+        #expect(update([base, top]), "The returning layer is a new scene under its old keys")
+        #expect(renderer.layer(labeled: "Metal top overlay") === layer)
+        #expect(layer.residentSceneUploads == uploads + 1)
+        #expect(layer.residentLineEndpoints(compositeGroup: 5).map(\.from.y) == [2_000_000])
     }
 
     /// A translucent layer group is drawn to its texture again only when what
     /// it is drawn from changed: a pointer move, or a change in another
     /// layer, composites the texture it already has.
-    func testCompositeTexturesAreReusedUntilWhatTheyShowChanges() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testCompositeTexturesAreReusedUntilWhatTheyShowChanges() throws {
         _ = NSApplication.shared
         let renderer = HorizontalMetalBackdropView.Renderer()
         let view = MTKView(frame: NSRect(x: 0, y: 0, width: 400, height: 300), device: renderer.device)
@@ -134,23 +131,23 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
                                 backingScale: 1, viewportSize: SIMD2(400, 300), layers: layers)
         }
         update([board, highlight])
-        let overlay = try XCTUnwrap(renderer.layer(labeled: "Metal overlay"))
+        let overlay = try #require(renderer.layer(labeled: "Metal overlay"))
         view.draw()
-        XCTAssertEqual(overlay.compositeTextureRenders, 1)
+        #expect(overlay.compositeTextureRenders == 1)
         view.draw()
         let channel = HorizontalMetalCanvasLiveLayer()
         channel.attach(renderer: renderer, view: view)
         channel.submit(HorizontalMetalCanvasLayerContent(screenLines: [], screenLineKey: 7, label: "Metal cursor"))
         view.draw()
-        XCTAssertEqual(overlay.compositeTextureRenders, 1, "Redraws with nothing new for the board reuse its textures")
+        #expect(overlay.compositeTextureRenders == 1, "Redraws with nothing new for the board reuse its textures")
 
         update([board, HorizontalMetalCanvasLayerContent(lines: [line(y: 5)], lineKey: 2, label: "Metal top overlay")])
         view.draw()
-        XCTAssertEqual(overlay.compositeTextureRenders, 1, "A change in another layer leaves this one's textures be")
+        #expect(overlay.compositeTextureRenders == 1, "A change in another layer leaves this one's textures be")
 
         renderer.updateLiveViewport(CanvasViewport(zoom: 2))
         view.draw()
-        XCTAssertEqual(overlay.compositeTextureRenders, 2, "A zoom draws them again")
+        #expect(overlay.compositeTextureRenders == 2, "A zoom draws them again")
 
         var patches = HorizontalMetalBufferPatches()
         patches.lineTranslationPatches = [.init(compositeGroup: 4, start: 0, count: 1, delta: .init(x: 1_000_000, y: 0), angle: 0)]
@@ -158,16 +155,16 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
         board.bufferPatchKey = patches.hashValue
         update([board, highlight], zoom: 2)
         view.draw()
-        XCTAssertEqual(overlay.compositeTextureRenders, 3, "A move patch draws them again")
+        #expect(overlay.compositeTextureRenders == 3, "A move patch draws them again")
         view.draw()
-        XCTAssertEqual(overlay.compositeTextureRenders, 3)
+        #expect(overlay.compositeTextureRenders == 3)
 
         board.lines = [line(y: 3_000_000, group: 4)]
         board.lineKey = 2
         board.bufferPatches = .empty
         update([board, highlight], zoom: 2)
         view.draw()
-        XCTAssertEqual(overlay.compositeTextureRenders, 4, "A new scene draws them again")
+        #expect(overlay.compositeTextureRenders == 4, "A new scene draws them again")
     }
 
     /// A layer group that goes away and comes back is drawn to its texture
@@ -176,8 +173,7 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
     /// old one is freed, and by a revision every new batch starts from, so a
     /// returning group could be taken for the one the texture last held and
     /// left as it was drawn then.
-    func testALayerGroupThatComesBackIsDrawnAgain() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testALayerGroupThatComesBackIsDrawnAgain() throws {
         _ = NSApplication.shared
         let renderer = HorizontalMetalBackdropView.Renderer()
         let view = MTKView(frame: NSRect(x: 0, y: 0, width: 400, height: 300), device: renderer.device)
@@ -207,7 +203,7 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
         }
         update(groupFiveAt: 0)
         view.draw()
-        let overlay = try XCTUnwrap(renderer.layer(labeled: "Metal overlay"))
+        let overlay = try #require(renderer.layer(labeled: "Metal overlay"))
         // Each time it returns somewhere new. Whether a new batch is given a
         // freed one's address is the allocator's to say, so it returns twenty
         // times: on the old keys, six runs in ten found one. A frame that
@@ -222,15 +218,14 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
                 view.draw()
                 drawn = overlay.compositeTextureRenders > renders
             }
-            XCTAssertTrue(drawn, "return \(step): group 5 is drawn where it is now")
+            #expect(drawn, "return \(step): group 5 is drawn where it is now")
         }
     }
 
     /// The cursor's layer comes through `HorizontalMetalCanvasLiveLayer`: what
     /// was submitted before the view attached reaches it on attaching, and a
     /// submit after that goes straight to the renderer.
-    func testTheCursorLayerReachesTheRendererThroughItsChannel() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheCursorLayerReachesTheRendererThroughItsChannel() throws {
         let renderer = HorizontalMetalBackdropView.Renderer()
         let view = MTKView(frame: NSRect(x: 0, y: 0, width: 80, height: 60), device: renderer.device)
         let channel = HorizontalMetalCanvasLiveLayer()
@@ -240,15 +235,15 @@ final class HorizontalMetalCanvasLayersTests: XCTestCase {
                                                         label: "Metal cursor", marksLoadProfileFirstDraw: false)
 
         channel.submit(content)
-        XCTAssertNil(renderer.layer(labeled: "Metal cursor"))
+        #expect(renderer.layer(labeled: "Metal cursor") == nil)
         channel.attach(renderer: renderer, view: view)
-        XCTAssertNotNil(renderer.layer(labeled: "Metal cursor"))
-        XCTAssertFalse(renderer.updateLiveLayer(content), "The same content again is nothing new")
+        #expect(renderer.layer(labeled: "Metal cursor") != nil)
+        #expect(!renderer.updateLiveLayer(content), "The same content again is nothing new")
 
         channel.submit(nil)
-        XCTAssertNil(renderer.layer(labeled: "Metal cursor"))
+        #expect(renderer.layer(labeled: "Metal cursor") == nil)
         channel.submit(content)
-        XCTAssertNotNil(renderer.layer(labeled: "Metal cursor"))
+        #expect(renderer.layer(labeled: "Metal cursor") != nil)
     }
 }
 #endif

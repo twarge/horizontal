@@ -1,17 +1,24 @@
 import HorizontalProjectIO
 import UniformTypeIdentifiers
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The open document: the one place its files are assigned, so an edit can be
 /// undone and tells the document system it has something to save; and what
 /// it hands a save.
 @MainActor
-final class HorizontalProjectDocumentTests: XCTestCase {
+@Suite(.serialized(on: .standardDefaults)) final class HorizontalProjectDocumentTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     private func folder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("document-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        teardown.add { try? FileManager.default.removeItem(at: folder) }
         return folder
     }
 
@@ -31,7 +38,7 @@ final class HorizontalProjectDocumentTests: XCTestCase {
         return manager
     }
 
-    func testAssigningContentsIsAnUndoStepThatCanBeRedone() {
+    @Test func testAssigningContentsIsAnUndoStepThatCanBeRedone() {
         let document = HorizontalProjectDocument(contents: contents("first"))
         let manager = undoManager()
         document.undoManager = manager
@@ -39,19 +46,19 @@ final class HorizontalProjectDocumentTests: XCTestCase {
         manager.beginUndoGrouping()
         document.contents = contents("second")
         manager.endUndoGrouping()
-        XCTAssertEqual(text(document), "second")
-        XCTAssertTrue(manager.canUndo, "the document system hears of an edit through its undo manager")
+        #expect(text(document) == "second")
+        #expect(manager.canUndo, "the document system hears of an edit through its undo manager")
 
         manager.undo()
-        XCTAssertEqual(text(document), "first")
-        XCTAssertTrue(manager.canRedo)
+        #expect(text(document) == "first")
+        #expect(manager.canRedo)
         manager.redo()
-        XCTAssertEqual(text(document), "second")
+        #expect(text(document) == "second")
     }
 
     /// A follow-up to an edit already on the stack is assigned with
     /// registration off, and is no step of its own.
-    func testAnAssignmentWithUndoRegistrationOffIsNoStep() {
+    @Test func testAnAssignmentWithUndoRegistrationOffIsNoStep() {
         let document = HorizontalProjectDocument(contents: contents("first"))
         let manager = undoManager()
         document.undoManager = manager
@@ -60,127 +67,127 @@ final class HorizontalProjectDocumentTests: XCTestCase {
         document.contents = contents("second")
         manager.enableUndoRegistration()
 
-        XCTAssertEqual(text(document), "second")
-        XCTAssertFalse(manager.canUndo)
+        #expect(text(document) == "second")
+        #expect(!manager.canUndo)
     }
 
-    func testADocumentWithNoFileBecomesANewProject() async throws {
+    @Test func testADocumentWithNoFileBecomesANewProject() async throws {
         let document = HorizontalProjectDocument(unreadAt: { nil })
-        XCTAssertFalse(document.isReady)
+        #expect(!document.isReady)
 
         document.startNewProjectIfThereIsNoFile()
 
-        XCTAssertTrue(document.isReady)
+        #expect(document.isReady)
         guard case .directory = document.contents.archive.root else {
-            return XCTFail("a new project is a package")
+            Issue.record("a new project is a package"); return
         }
     }
 
     /// The file is read after the document is made. Until it is, the document
     /// neither shows a new project nor saves one over the file.
-    func testADocumentWhoseFileIsNotReadYetWaitsAndRefusesToSave() async throws {
+    @Test func testADocumentWhoseFileIsNotReadYetWaitsAndRefusesToSave() async throws {
         let file = try folder().appendingPathComponent("Board.hprj")
         try Data("on disk".utf8).write(to: file)
         let document = HorizontalProjectDocument(unreadAt: { file })
 
         document.startNewProjectIfThereIsNoFile()
-        XCTAssertFalse(document.isReady)
+        #expect(!document.isReady)
         do {
             _ = try await document.snapshot(contentType: .hprjProject)
-            XCTFail("a save before the read would write a new project over the file")
+            Issue.record("a save before the read would write a new project over the file")
         } catch {
-            XCTAssertEqual(error as? HorizontalProjectDocumentError, .notReadYet)
+            #expect((error as? HorizontalProjectDocumentError) == .notReadYet)
         }
 
         try await document.apply(snapshot: contents("on disk"), previous: nil)
-        XCTAssertTrue(document.isReady)
-        XCTAssertEqual(text(document), "on disk")
+        #expect(document.isReady)
+        #expect(text(document) == "on disk")
         let snapshot = try await document.snapshot(contentType: .hprjProject)
-        XCTAssertEqual(snapshot.fileURL, file)
+        #expect(snapshot.fileURL == file)
     }
 
     /// iOS makes a new document by saving one at once, to a URL nothing has
     /// been written to.
-    func testADocumentAskedToSaveWhereThereIsNoFileSavesANewProject() async throws {
+    @Test func testADocumentAskedToSaveWhereThereIsNoFileSavesANewProject() async throws {
         let file = try folder().appendingPathComponent("Untitled.horizontal")
         let document = HorizontalProjectDocument(unreadAt: { file })
 
         let snapshot = try await document.snapshot(contentType: .horizontalProject)
 
-        XCTAssertTrue(document.isReady)
+        #expect(document.isReady)
         guard case .directory = snapshot.contents.archive.root else {
-            return XCTFail("a new project is a package")
+            Issue.record("a new project is a package"); return
         }
     }
 
     /// Reading is no edit: Revert, or the file read again, leaves nothing to
     /// undo.
-    func testReadingTheFileIsNotAnUndoStep() async throws {
+    @Test func testReadingTheFileIsNotAnUndoStep() async throws {
         let document = HorizontalProjectDocument(contents: contents("first"))
         let manager = undoManager()
         document.undoManager = manager
 
         try await document.apply(snapshot: contents("reverted"), previous: nil)
 
-        XCTAssertEqual(text(document), "reverted")
-        XCTAssertFalse(manager.canUndo)
+        #expect(text(document) == "reverted")
+        #expect(!manager.canUndo)
     }
 
     // MARK: - What a save replaces
 
-    func testNothingAtTheDestinationIsANewFile() throws {
+    @Test func testNothingAtTheDestinationIsANewFile() throws {
         let destination = try folder().appendingPathComponent("New.horizontal")
-        XCTAssertNil(HorizontalProjectDocumentWriter.existingFile(at: destination, saving: nil))
+        #expect(HorizontalProjectDocumentWriter.existingFile(at: destination, saving: nil) == nil)
     }
 
     /// A first save and Save As are handed where the file is to go, with an
     /// empty folder or file already there.
-    func testAnEmptyPlaceholderAtTheDestinationIsANewFile() throws {
+    @Test func testAnEmptyPlaceholderAtTheDestinationIsANewFile() throws {
         let folder = try folder()
         let package = folder.appendingPathComponent("New.horizontal")
         try FileManager.default.createDirectory(at: package, withIntermediateDirectories: false)
-        XCTAssertNil(HorizontalProjectDocumentWriter.existingFile(at: package, saving: nil))
+        #expect(HorizontalProjectDocumentWriter.existingFile(at: package, saving: nil) == nil)
 
         let file = folder.appendingPathComponent("New.hprj")
         try Data().write(to: file)
-        XCTAssertNil(HorizontalProjectDocumentWriter.existingFile(at: file, saving: nil))
+        #expect(HorizontalProjectDocumentWriter.existingFile(at: file, saving: nil) == nil)
     }
 
     /// A save in place on the Mac is written beside the document, under
     /// another name: a copy of a package, and nothing yet for a file. What it
     /// replaces is the document, by the document's name.
-    func testAScratchCopyBesideTheDocumentReplacesTheDocument() throws {
+    @Test func testAScratchCopyBesideTheDocumentReplacesTheDocument() throws {
         let folder = try folder()
         let document = folder.appendingPathComponent("Evan.horizontal")
         try HorizontalProjectArchive.newProject().write(to: document)
         let scratch = folder.appendingPathComponent("Evan.horizontal.sb-1234-abcd")
         try HorizontalProjectArchive.newProject().write(to: scratch)
 
-        let existing = try XCTUnwrap(HorizontalProjectDocumentWriter.existingFile(at: scratch, saving: document))
-        XCTAssertTrue(existing.isDirectory)
-        XCTAssertEqual(existing.filename, "Evan.horizontal")
+        let existing = try #require(HorizontalProjectDocumentWriter.existingFile(at: scratch, saving: document))
+        #expect(existing.isDirectory)
+        #expect(existing.filename == "Evan.horizontal")
 
         let file = folder.appendingPathComponent("Evan.hprj")
         try Data("{}".utf8).write(to: file)
-        let regular = try XCTUnwrap(HorizontalProjectDocumentWriter.existingFile(
+        let regular = try #require(HorizontalProjectDocumentWriter.existingFile(
             at: folder.appendingPathComponent("Evan.hprj.sb-1234-abcd"), saving: file
         ))
-        XCTAssertTrue(regular.isRegularFile)
-        XCTAssertEqual(regular.filename, "Evan.hprj")
+        #expect(regular.isRegularFile)
+        #expect(regular.filename == "Evan.hprj")
     }
 
     /// Save As writes somewhere else, and replaces nothing of the document.
-    func testSaveAsElsewhereIsANewFileWhateverTheDocumentIs() throws {
+    @Test func testSaveAsElsewhereIsANewFileWhateverTheDocumentIs() throws {
         let folder = try folder()
         let document = folder.appendingPathComponent("Evan.hprj")
         try Data("{}".utf8).write(to: document)
         let copy = folder.appendingPathComponent("Evan.hprj copy.horizontal")
         try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: false)
 
-        XCTAssertNil(HorizontalProjectDocumentWriter.existingFile(at: copy, saving: document))
-        XCTAssertNil(HorizontalProjectDocumentWriter.existingFile(
+        #expect(HorizontalProjectDocumentWriter.existingFile(at: copy, saving: document) == nil)
+        #expect(HorizontalProjectDocumentWriter.existingFile(
             at: folder.appendingPathComponent("Other.horizontal"), saving: document
-        ))
+        ) == nil)
     }
 
     // MARK: - Writing
@@ -191,7 +198,7 @@ final class HorizontalProjectDocumentTests: XCTestCase {
         let key = HorizontalOperationDefaults.readOnlyOperationKey
         let before = UserDefaults.standard.object(forKey: key)
         UserDefaults.standard.set(isOn, forKey: key)
-        addTeardownBlock {
+        teardown.add {
             if let before = before as? Bool {
                 UserDefaults.standard.set(before, forKey: key)
             } else {
@@ -211,7 +218,7 @@ final class HorizontalProjectDocumentTests: XCTestCase {
 
     /// A first save writes the package as it is; the save after it, over the
     /// package, names the `.hprj` after it.
-    func testASaveWritesThePackageAndTheNextNamesItsProjectFile() async throws {
+    @Test func testASaveWritesThePackageAndTheNextNamesItsProjectFile() async throws {
         setReadOnlyOperation(false)
         let package = try folder().appendingPathComponent("Evan.horizontal")
         var contents = HorizontalProjectContents()
@@ -220,16 +227,16 @@ final class HorizontalProjectDocumentTests: XCTestCase {
         try FileManager.default.createDirectory(at: package, withIntermediateDirectories: false)
 
         try await write(contents, to: package, saving: nil)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: package.appendingPathComponent("Untitled.hprj").path))
+        #expect(FileManager.default.fileExists(atPath: package.appendingPathComponent("Untitled.hprj").path))
 
         try await write(contents, to: package, saving: package)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: package.appendingPathComponent("Evan.hprj").path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: package.appendingPathComponent("Untitled.hprj").path))
-        XCTAssertEqual(contents.archive.packageProjectFileName(), "Evan.hprj", "and the document holds what the files do")
+        #expect(FileManager.default.fileExists(atPath: package.appendingPathComponent("Evan.hprj").path))
+        #expect(!FileManager.default.fileExists(atPath: package.appendingPathComponent("Untitled.hprj").path))
+        #expect(contents.archive.packageProjectFileName() == "Evan.hprj", "and the document holds what the files do")
     }
 
     /// Tags and the like belong to the document; writing over it keeps them.
-    func testASaveInPlaceKeepsThePackagesExtendedAttributes() async throws {
+    @Test func testASaveInPlaceKeepsThePackagesExtendedAttributes() async throws {
         setReadOnlyOperation(false)
         let package = try folder().appendingPathComponent("Tagged.horizontal")
         var contents = HorizontalProjectContents()
@@ -237,19 +244,19 @@ final class HorizontalProjectDocumentTests: XCTestCase {
         try contents.archive.write(to: package)
         let value = Data("kept".utf8)
         let set = value.withUnsafeBytes { setxattr(package.path, "com.twarge.test", $0.baseAddress, value.count, 0, 0) }
-        XCTAssertEqual(set, 0)
+        #expect(set == 0)
 
         try await write(contents, to: package, saving: package)
 
         var read = Data(count: 16)
         let length = read.withUnsafeMutableBytes { getxattr(package.path, "com.twarge.test", $0.baseAddress, 16, 0, 0) }
-        XCTAssertEqual(length, value.count)
-        XCTAssertEqual(read.prefix(max(length, 0)), value)
+        #expect(length == value.count)
+        #expect(read.prefix(max(length, 0)) == value)
     }
 
     /// Read-only operation keeps a save off an existing project, and lets a
     /// new file be written: Create Document, a first save, Save As.
-    func testReadOnlyOperationRefusesASaveInPlaceAndAllowsANewFile() async throws {
+    @Test func testReadOnlyOperationRefusesASaveInPlaceAndAllowsANewFile() async throws {
         setReadOnlyOperation(true)
         let folder = try folder()
         var contents = HorizontalProjectContents()
@@ -261,10 +268,10 @@ final class HorizontalProjectDocumentTests: XCTestCase {
 
         do {
             try await write(contents, to: new, saving: new)
-            XCTFail("a locked build must not write over a project")
+            Issue.record("a locked build must not write over a project")
         } catch {
-            XCTAssertEqual(error as? HorizontalProjectDocumentError, .readOnlyOperation)
+            #expect((error as? HorizontalProjectDocumentError) == .readOnlyOperation)
         }
-        XCTAssertEqual(try Data(contentsOf: new.appendingPathComponent("Untitled.hprj")), saved, "and the files are as they were")
+        #expect(try Data(contentsOf: new.appendingPathComponent("Untitled.hprj")) == saved, "and the files are as they were")
     }
 }

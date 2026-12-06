@@ -1,15 +1,16 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Decisive experiment for the "U10 round holes render as slots" bug: load the
 /// real Board D through the actual parser and inspect U10's exposed-pad
 /// hole shapes. Settles whether the bug is in parsing (shape comes out .slot) or
 /// rendering (.round but drawn as a slot).
-final class ExposedPadHoleShapeTests: XCTestCase {
-    func testU10ExposedPadHolesParseAsRound() throws {
+@Suite struct ExposedPadHoleShapeTests {
+    @Test(.requiresRealBoard) func testU10ExposedPadHolesParseAsRound() throws {
         let base = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HORIZONTAL_REAL_BOARD_FOLDER"] ?? "/nonexistent")
         guard FileManager.default.fileExists(atPath: base.appendingPathComponent("board.json").path) else {
-            throw XCTSkip("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
+            try Test.cancel("set HORIZONTAL_REAL_BOARD_FOLDER to the real board's project folder to run")
         }
         var diagnostics = [HorizontalDiagnostic]()
         let board = try HorizontalBoard.load(
@@ -52,7 +53,7 @@ final class ExposedPadHoleShapeTests: XCTestCase {
             }
         }
 
-        XCTAssertFalse(holes.isEmpty, "expected to find U10 exposed-pad holes")
+        #expect(!holes.isEmpty, "expected to find U10 exposed-pad holes")
 
         // Render-accurate check: what geometry does outlinePoints actually emit?
         // A circle has a ~square bbox (≈diameter on both axes); an obround/slot is
@@ -67,13 +68,13 @@ final class ExposedPadHoleShapeTests: XCTestCase {
         }
 
         for hole in holes {
-            XCTAssertEqual(hole.shape, .round, "U10 EP hole \(hole.id.suffix(20)) should be round but is \(hole.shape)")
+            #expect(hole.shape == .round, "U10 EP hole \(hole.id.suffix(20)) should be round but is \(hole.shape)")
             let pts = hole.outlinePoints(precision: 32)
             let w = (pts.map(\.x).max() ?? 0) - (pts.map(\.x).min() ?? 0)
             let h = (pts.map(\.y).max() ?? 0) - (pts.map(\.y).min() ?? 0)
             let longest = max(w, h)
-            XCTAssertLessThan(longest, hole.diameter * 1.2,
-                "round hole outline should be a circle (≈diameter), but is elongated to \(longest) vs diameter \(hole.diameter)")
+            #expect(longest < hole.diameter * 1.2,
+      "round hole outline should be a circle (≈diameter), but is elongated to \(longest) vs diameter \(hole.diameter)")
         }
     }
 }

@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// The board canvas's pad-outline cache: a rebuild re-merges only the pads
 /// whose shapes changed, and must draw exactly what a fresh merge would.
-final class HorizontalPadOutlineUnionCacheTests: XCTestCase {
+@Suite struct HorizontalPadOutlineUnionCacheTests {
     private let mm = 1_000_000.0
 
     /// A cross-shaped pad: two overlapping rectangles the outline merges.
@@ -26,21 +27,21 @@ final class HorizontalPadOutlineUnionCacheTests: XCTestCase {
         ]
     }
 
-    func testCachedOutlinesMatchAFreshMerge() {
+    @Test func testCachedOutlinesMatchAFreshMerge() {
         let cache = HorizontalPadOutlineUnionCache()
         let pads = pad("p1", at: .zero) + pad("p2", at: HorizontalPoint(x: 5 * mm, y: 0))
         let fresh = horizonPadOutlineFragments(pads)
-        XCTAssertEqual(fresh.count, 2, "each pad's two shapes merge into one outline")
+        #expect(fresh.count == 2, "each pad's two shapes merge into one outline")
 
-        XCTAssertEqual(horizonPadOutlineFragments(pads, unionCache: cache), fresh)
-        XCTAssertEqual(horizonPadOutlineFragments(pads, unionCache: cache), fresh, "the second pass is served from the cache")
+        #expect(horizonPadOutlineFragments(pads, unionCache: cache) == fresh)
+        #expect(horizonPadOutlineFragments(pads, unionCache: cache) == fresh, "the second pass is served from the cache")
     }
 
-    func testAMovedPadIsServedTranslated() {
+    @Test func testAMovedPadIsServedTranslated() {
         let cache = HorizontalPadOutlineUnionCache()
         _ = horizonPadOutlineFragments(pad("p1", at: .zero), unionCache: cache)
 
         let moved = pad("p1", at: HorizontalPoint(x: 3 * mm, y: -2 * mm))
-        XCTAssertEqual(horizonPadOutlineFragments(moved, unionCache: cache), horizonPadOutlineFragments(moved))
+        #expect(horizonPadOutlineFragments(moved, unionCache: cache) == horizonPadOutlineFragments(moved))
     }
 }

@@ -1,6 +1,6 @@
 #if os(macOS)
 import AppKit
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Updating exports on close stands in front of a window's delegate for
@@ -8,7 +8,7 @@ import XCTest
 /// it did, and it hears everything else as before. With exports out of date
 /// the close waits for the export, and happens only if it wrote its files.
 @MainActor
-final class ExportCloseGuardTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct ExportCloseGuardTests {
     private final class Delegate: NSObject, NSWindowDelegate {
         var allowsClose = true
         var asked = 0
@@ -31,47 +31,47 @@ final class ExportCloseGuardTests: XCTestCase {
         return window
     }
 
-    func testWithNothingToUpdateTheWindowsOwnDelegateDecides() {
+    @Test func testWithNothingToUpdateTheWindowsOwnDelegateDecides() {
         let delegate = Delegate()
         let window = window(delegate: delegate)
         let interceptor = HorizontalExportCloseInterceptor()
         interceptor.install(on: window)
-        XCTAssertTrue(window.delegate === interceptor)
+        #expect(window.delegate === interceptor)
 
-        XCTAssertTrue(interceptor.windowShouldClose(window))
+        #expect(interceptor.windowShouldClose(window))
         delegate.allowsClose = false
-        XCTAssertFalse(interceptor.windowShouldClose(window))
-        XCTAssertEqual(delegate.asked, 2)
+        #expect(!interceptor.windowShouldClose(window))
+        #expect(delegate.asked == 2)
     }
 
-    func testEverythingElseReachesTheWindowsOwnDelegate() {
+    @Test func testEverythingElseReachesTheWindowsOwnDelegate() {
         let delegate = Delegate()
         let window = window(delegate: delegate)
         let interceptor = HorizontalExportCloseInterceptor()
         interceptor.install(on: window)
 
-        XCTAssertTrue(interceptor.responds(to: #selector(NSWindowDelegate.windowDidResize(_:))))
-        XCTAssertFalse(interceptor.responds(to: #selector(NSWindowDelegate.windowDidMove(_:))))
+        #expect(interceptor.responds(to: #selector(NSWindowDelegate.windowDidResize(_:))))
+        #expect(!interceptor.responds(to: #selector(NSWindowDelegate.windowDidMove(_:))))
         window.setContentSize(NSSize(width: 320, height: 240))
-        XCTAssertGreaterThan(delegate.resized, 0)
+        #expect(delegate.resized > 0)
     }
 
-    func testAWindowWithNoDelegateClosesAndUninstallingPutsTheDelegateBack() {
+    @Test func testAWindowWithNoDelegateClosesAndUninstallingPutsTheDelegateBack() {
         let bare = window(delegate: nil)
         let interceptor = HorizontalExportCloseInterceptor()
         interceptor.install(on: bare)
-        XCTAssertTrue(interceptor.windowShouldClose(bare))
+        #expect(interceptor.windowShouldClose(bare))
         interceptor.uninstall()
-        XCTAssertNil(bare.delegate)
+        #expect(bare.delegate == nil)
 
         let delegate = Delegate()
         let window = window(delegate: delegate)
         interceptor.install(on: window)
         interceptor.uninstall()
-        XCTAssertTrue(window.delegate === delegate)
+        #expect(window.delegate === delegate)
     }
 
-    func testACloseWaitsForTheExportAndThenGoesAhead() async {
+    @Test func testACloseWaitsForTheExportAndThenGoesAhead() async {
         let delegate = Delegate()
         let window = window(delegate: delegate)
         let interceptor = HorizontalExportCloseInterceptor()
@@ -85,17 +85,17 @@ final class ExportCloseGuardTests: XCTestCase {
             return true
         }
 
-        XCTAssertFalse(interceptor.windowShouldClose(window), "the close waits for the export")
+        #expect(!interceptor.windowShouldClose(window), "the close waits for the export")
         // A second close while it runs starts no second export.
-        XCTAssertFalse(interceptor.windowShouldClose(window))
+        #expect(!interceptor.windowShouldClose(window))
         for _ in 0..<50 where delegate.asked == 0 {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(exports, 1)
-        XCTAssertEqual(delegate.asked, 1, "the window was closed once its files were written")
+        #expect(exports == 1)
+        #expect(delegate.asked == 1, "the window was closed once its files were written")
     }
 
-    func testAFailedExportLeavesTheWindowOpen() async {
+    @Test func testAFailedExportLeavesTheWindowOpen() async {
         let delegate = Delegate()
         let window = window(delegate: delegate)
         let interceptor = HorizontalExportCloseInterceptor()
@@ -107,15 +107,15 @@ final class ExportCloseGuardTests: XCTestCase {
             return false
         }
 
-        XCTAssertFalse(interceptor.windowShouldClose(window))
+        #expect(!interceptor.windowShouldClose(window))
         for _ in 0..<50 where exports == 0 {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         try? await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(exports, 1)
-        XCTAssertEqual(delegate.asked, 0, "nothing closed the window")
+        #expect(exports == 1)
+        #expect(delegate.asked == 0, "nothing closed the window")
         // And closing it again tries again.
-        XCTAssertFalse(interceptor.windowShouldClose(window))
+        #expect(!interceptor.windowShouldClose(window))
     }
 }
 #endif

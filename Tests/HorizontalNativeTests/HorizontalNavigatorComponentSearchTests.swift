@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Find in the navigator matches what a sheet draws, not only its name:
 /// components by refdes, value, MPN, manufacturer and description.
-final class HorizontalNavigatorComponentSearchTests: XCTestCase {
+@Suite struct HorizontalNavigatorComponentSearchTests {
     private func symbol(_ id: String, component: String, refdes: String, value: String, mpn: String?,
                         manufacturer: String? = nil, description: String? = nil, x: Double = 0) -> HorizontalPlacement {
         var details = HorizontalComponentDetails(componentID: component, refdes: refdes, value: value, partID: nil)
@@ -26,39 +27,39 @@ final class HorizontalNavigatorComponentSearchTests: XCTestCase {
         return sheet
     }
 
-    func testAnMPNFindsItsComponentsInRefdesOrder() {
+    @Test func testAnMPNFindsItsComponentsInRefdesOrder() {
         let matches = HorizontalNavigatorComponentSearch.matches(on: sheet(), tokens: HorizontalNavigatorComponentSearch.tokens("rc0402"))
-        XCTAssertEqual(matches.map(\.refdes), ["R2", "R10"], "refdes in natural order")
-        XCTAssertEqual(matches.first?.detail, "4k7 · RC0402FR-074K7L")
-        XCTAssertEqual(matches.first?.componentID, "c-r2")
+        #expect(matches.map(\.refdes) == ["R2", "R10"], "refdes in natural order")
+        #expect(matches.first?.detail == "4k7 · RC0402FR-074K7L")
+        #expect(matches.first?.componentID == "c-r2")
     }
 
-    func testEveryWordHasToMatchAndAComponentIsListedOnce() {
+    @Test func testEveryWordHasToMatchAndAComponentIsListedOnce() {
         let sheet = sheet()
-        XCTAssertEqual(HorizontalNavigatorComponentSearch.matches(on: sheet, tokens: ["yageo", "10k"]).map(\.refdes), ["R10"])
+        #expect(HorizontalNavigatorComponentSearch.matches(on: sheet, tokens: ["yageo", "10k"]).map(\.refdes) == ["R10"])
         let opAmps = HorizontalNavigatorComponentSearch.matches(on: sheet, tokens: ["op", "amp"])
-        XCTAssertEqual(opAmps.map(\.refdes), ["U1"], "two gates, one row")
-        XCTAssertEqual(opAmps.first?.position, HorizontalPoint(x: 3, y: 0), "its first symbol")
-        XCTAssertEqual(HorizontalNavigatorComponentSearch.matches(on: sheet, tokens: ["U1"].map { $0.lowercased() }).map(\.refdes), ["U1"])
-        XCTAssertTrue(HorizontalNavigatorComponentSearch.matches(on: sheet, tokens: []).isEmpty)
+        #expect(opAmps.map(\.refdes) == ["U1"], "two gates, one row")
+        #expect(opAmps.first?.position == HorizontalPoint(x: 3, y: 0), "its first symbol")
+        #expect(HorizontalNavigatorComponentSearch.matches(on: sheet, tokens: ["U1"].map { $0.lowercased() }).map(\.refdes) == ["U1"])
+        #expect(HorizontalNavigatorComponentSearch.matches(on: sheet, tokens: []).isEmpty)
     }
 
-    func testAValueThatIsTheMPNIsShownOnce() {
+    @Test func testAValueThatIsTheMPNIsShownOnce() {
         let matches = HorizontalNavigatorComponentSearch.matches(on: sheet(), tokens: ["murata"])
-        XCTAssertEqual(matches.first?.detail, "GRM155R71C104KA88D")
+        #expect(matches.first?.detail == "GRM155R71C104KA88D")
     }
 
     /// The navigator marks the sheets that draw a selected part, as it marks
     /// those that draw a highlighted net.
-    func testASheetDrawingASelectedPartIsMarked() {
+    @Test func testASheetDrawingASelectedPartIsMarked() {
         let sheet = sheet()
-        XCTAssertTrue(sheet.containsAnyComponent(["c-u1"]), "one of its gates is on the sheet")
-        XCTAssertTrue(sheet.containsAnyComponent(["elsewhere", "c-r2"]))
-        XCTAssertFalse(sheet.containsAnyComponent(["elsewhere"]))
-        XCTAssertFalse(sheet.containsAnyComponent([]))
+        #expect(sheet.containsAnyComponent(["c-u1"]), "one of its gates is on the sheet")
+        #expect(sheet.containsAnyComponent(["elsewhere", "c-r2"]))
+        #expect(!sheet.containsAnyComponent(["elsewhere"]))
+        #expect(!sheet.containsAnyComponent([]))
     }
 
-    func testWordsSplitOnSpacesAndCommasWithoutCase() {
-        XCTAssertEqual(HorizontalNavigatorComponentSearch.tokens(" R1, OPA2328  x"), ["r1", "opa2328", "x"])
+    @Test func testWordsSplitOnSpacesAndCommasWithoutCase() {
+        #expect(HorizontalNavigatorComponentSearch.tokens(" R1, OPA2328  x") == ["r1", "opa2328", "x"])
     }
 }

@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 #if os(macOS)
 import AppKit
 import SwiftUI
@@ -11,7 +11,7 @@ import SwiftUI
 /// entries the menu offers, and the edits the commands make on a mounted
 /// board and schematic, the selection left as it was.
 @MainActor
-final class HorizontalDiffpairMenuTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct HorizontalDiffpairMenuTests {
     private let rx = "11111111-1111-4111-8111-111111111111"
     private let rxn = "22222222-2222-4222-8222-222222222222"
     private let tx = "33333333-3333-4333-8333-333333333333"
@@ -33,56 +33,56 @@ final class HorizontalDiffpairMenuTests: XCTestCase {
         }
     }
 
-    func testTwoSelectedNetsOfferSetAndAPairedNetOffersClear() throws {
+    @Test func testTwoSelectedNetsOfferSetAndAPairedNetOffersClear() throws {
         let all: (String) -> Bool = { _ in true }
         // Two free nets selected: Set, on an object of either.
         for net in [rx, rxn.uppercased()] {
             let entries = HorizontalDiffpairProperty.menuEntries(for: net, selectedNetIDs: [rx, rxn], in: details, canEdit: all)
-            XCTAssertEqual(titles(entries), ["Set Differential Pair"])
-            guard case .command(_, .setDiffpair(let nets)) = try XCTUnwrap(entries.first) else { return XCTFail() }
-            XCTAssertEqual(Set(nets), [rx, rxn])
+            #expect(titles(entries) == ["Set Differential Pair"])
+            guard case .command(_, .setDiffpair(let nets)) = try #require(entries.first) else { Issue.record(); return }
+            #expect(Set(nets) == [rx, rxn])
             // RX+ sorts before RX-, so it is the primary.
-            let edit = try XCTUnwrap(HorizontalDiffpairProperty.pairing(of: Set(nets), in: details))
-            XCTAssertEqual(edit.ops.first?.string("net"), rxn)
-            XCTAssertEqual(edit.actionName, "Set Differential Pair")
+            let edit = try #require(HorizontalDiffpairProperty.pairing(of: Set(nets), in: details))
+            #expect(edit.ops.first?.string("net") == rxn)
+            #expect(edit.actionName == "Set Differential Pair")
         }
-        XCTAssertEqual(titles(HorizontalDiffpairProperty.menuEntries(for: tx, selectedNetIDs: [rx, rxn], in: details, canEdit: all)),
-                       ["Clear Differential Pair"], "a third net, paired: Clear for it, no Set")
-        XCTAssertEqual(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx], in: details, canEdit: all).count, 0,
-                       "one net selected")
-        XCTAssertEqual(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx, rxn, tx], in: details, canEdit: all).count, 0,
-                       "three nets selected")
+        #expect(titles(HorizontalDiffpairProperty.menuEntries(for: tx, selectedNetIDs: [rx, rxn], in: details, canEdit: all))
+                == ["Clear Differential Pair"], "a third net, paired: Clear for it, no Set")
+        #expect(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx], in: details, canEdit: all).count == 0,
+                "one net selected")
+        #expect(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx, rxn, tx], in: details, canEdit: all).count == 0,
+                "three nets selected")
 
         // A paired net: Clear for its own net; the pair selected is no new pair.
         let paired = HorizontalDiffpairProperty.menuEntries(for: txn, selectedNetIDs: [tx, txn], in: details, canEdit: all)
-        XCTAssertEqual(titles(paired), ["Clear Differential Pair"])
-        guard case .command(_, .clearDiffpair(let net)) = try XCTUnwrap(paired.first) else { return XCTFail() }
-        XCTAssertEqual(net, txn)
-        XCTAssertEqual(HorizontalDiffpairProperty.clearing(of: [net], in: details)?.actionName, "Clear Differential Pair")
+        #expect(titles(paired) == ["Clear Differential Pair"])
+        guard case .command(_, .clearDiffpair(let net)) = try #require(paired.first) else { Issue.record(); return }
+        #expect(net == txn)
+        #expect(HorizontalDiffpairProperty.clearing(of: [net], in: details)?.actionName == "Clear Differential Pair")
 
         // A free net with one paired to another selected can't pair; the paired one can clear.
-        XCTAssertEqual(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx, tx], in: details, canEdit: all).count, 0)
-        XCTAssertEqual(titles(HorizontalDiffpairProperty.menuEntries(for: tx, selectedNetIDs: [rx, tx], in: details, canEdit: all)),
-                       ["Clear Differential Pair"])
+        #expect(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx, tx], in: details, canEdit: all).count == 0)
+        #expect(titles(HorizontalDiffpairProperty.menuEntries(for: tx, selectedNetIDs: [rx, tx], in: details, canEdit: all))
+                == ["Clear Differential Pair"])
 
         // A power net, no net, and nets the canvas can't edit offer nothing.
-        XCTAssertEqual(HorizontalDiffpairProperty.menuEntries(for: gnd, selectedNetIDs: [gnd, rx], in: details, canEdit: all).count, 0)
-        XCTAssertEqual(HorizontalDiffpairProperty.menuEntries(for: nil, selectedNetIDs: [rx, rxn], in: details, canEdit: all).count, 0)
-        XCTAssertEqual(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx, rxn], in: details,
-                                                              canEdit: { $0 != rxn }).count, 0)
-        XCTAssertEqual(HorizontalDiffpairProperty.menuEntries(for: tx, selectedNetIDs: [tx], in: details,
-                                                              canEdit: { $0 != tx }).count, 0)
+        #expect(HorizontalDiffpairProperty.menuEntries(for: gnd, selectedNetIDs: [gnd, rx], in: details, canEdit: all).count == 0)
+        #expect(HorizontalDiffpairProperty.menuEntries(for: nil, selectedNetIDs: [rx, rxn], in: details, canEdit: all).count == 0)
+        #expect(HorizontalDiffpairProperty.menuEntries(for: rx, selectedNetIDs: [rx, rxn], in: details,
+                                                              canEdit: { $0 != rxn }).count == 0)
+        #expect(HorizontalDiffpairProperty.menuEntries(for: tx, selectedNetIDs: [tx], in: details,
+                                                              canEdit: { $0 != tx }).count == 0)
 
     }
 
     /// What Horizon calls a diff pair or diffpair is spelled out wherever
     /// Horizontal shows it.
-    func testTheLabelsSpellOutDifferential() {
-        XCTAssertEqual(HorizontalDiffpairProperty.property(for: tx, in: details, editable: true)?.label, "Differential pair")
-        XCTAssertEqual(HorizontalDiffpairProperty.property(for: rx, in: details, editable: false)?.label, "Differential pair")
-        XCTAssertEqual(HorizontalBoardRuleKind.diffpair.title, "Differential pair")
-        XCTAssertEqual(HorizontalColorRole.diffPair.title, "Differential Pair")
-        XCTAssertEqual(HorizontalDiffpairs.PairingError.sameNet("x").errorDescription, "A net can't be its own differential pair.")
+    @Test func testTheLabelsSpellOutDifferential() {
+        #expect(HorizontalDiffpairProperty.property(for: tx, in: details, editable: true)?.label == "Differential pair")
+        #expect(HorizontalDiffpairProperty.property(for: rx, in: details, editable: false)?.label == "Differential pair")
+        #expect(HorizontalBoardRuleKind.diffpair.title == "Differential pair")
+        #expect(HorizontalColorRole.diffPair.title == "Differential Pair")
+        #expect(HorizontalDiffpairs.PairingError.sameNet("x").errorDescription == "A net can't be its own differential pair.")
     }
 
     #if os(macOS)
@@ -156,39 +156,38 @@ final class HorizontalDiffpairMenuTests: XCTestCase {
     /// On the board, Set Differential Pair pairs the two nets it names and
     /// Clear Differential Pair clears the one, as project edits, and the
     /// two tracks selected stay selected.
-    func testTheBoardsCommandsEditTheNetsTheyName() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheBoardsCommandsEditTheNetsTheyName() async throws {
         let host = Host()
         let window = mount(BoardPane(board: board(), host: host))
         defer { window.close() }
         let mounted = await settle { host.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         host.actions?.dispatch(.selectAll)
         func selected() -> Int { host.details.groups.first { $0.type == .track }?.items.count ?? 0 }
         let both = await settle { selected() == 2 }
-        XCTAssertTrue(both)
+        #expect(both)
 
         host.actions?.dispatch(.setDiffpair([rx, rxn]))
         let paired = await settle { host.edits.count == 1 }
-        XCTAssertTrue(paired)
-        XCTAssertEqual(host.edits.first?.actionName, "Set Differential Pair")
-        XCTAssertEqual(host.edits.first?.ops.first?.string("op"), "set_diffpair")
-        XCTAssertEqual(host.edits.first?.ops.first?.string("net"), rxn, "RX+ the primary")
-        XCTAssertEqual(host.edits.first?.ops.first?.string("partner"), rx)
-        XCTAssertEqual(selected(), 2, "the selection stays")
+        #expect(paired)
+        #expect(host.edits.first?.actionName == "Set Differential Pair")
+        #expect(host.edits.first?.ops.first?.string("op") == "set_diffpair")
+        #expect(host.edits.first?.ops.first?.string("net") == rxn, "RX+ the primary")
+        #expect(host.edits.first?.ops.first?.string("partner") == rx)
+        #expect(selected() == 2, "the selection stays")
 
         host.actions?.dispatch(.clearDiffpair(txn))
         let cleared = await settle { host.edits.count == 2 }
-        XCTAssertTrue(cleared)
-        XCTAssertEqual(host.edits.last?.actionName, "Clear Differential Pair")
-        XCTAssertEqual(host.edits.last?.ops.first?.string("op"), "clear_diffpair")
-        XCTAssertEqual(host.edits.last?.ops.first?.string("net"), txn)
+        #expect(cleared)
+        #expect(host.edits.last?.actionName == "Clear Differential Pair")
+        #expect(host.edits.last?.ops.first?.string("op") == "clear_diffpair")
+        #expect(host.edits.last?.ops.first?.string("net") == txn)
 
         // Nets that can't pair make no edit.
         host.actions?.dispatch(.setDiffpair([rx, tx]))
         host.actions?.dispatch(.clearDiffpair(rx))
         try? await Task.sleep(for: .milliseconds(150))
-        XCTAssertEqual(host.edits.count, 2)
+        #expect(host.edits.count == 2)
     }
 
     private struct SchematicPane: View {
@@ -215,31 +214,30 @@ final class HorizontalDiffpairMenuTests: XCTestCase {
     }
 
     /// On the schematic too, through its project edit, the selection kept.
-    func testTheSchematicsCommandsEditTheNetsTheyName() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTheSchematicsCommandsEditTheNetsTheyName() async throws {
         let host = Host()
         let window = mount(SchematicPane(sheet: sheet(), host: host))
         defer { window.close() }
         let mounted = await settle { host.actions != nil }
-        XCTAssertTrue(mounted)
+        #expect(mounted)
         host.actions?.dispatch(.selectAll)
         func selected() -> Int { host.details.groups.flatMap(\.items).count }
         let all = await settle { selected() == 3 }
-        XCTAssertTrue(all, "\(host.details.groups.map(\.title))")
+        #expect(all, "\(host.details.groups.map(\.title))")
 
         host.actions?.dispatch(.setDiffpair([rx, rxn]))
         let paired = await settle { host.edits.count == 1 }
-        XCTAssertTrue(paired)
-        XCTAssertEqual(host.edits.first?.actionName, "Set Differential Pair")
-        XCTAssertEqual(host.edits.first?.ops.first?.string("net"), rxn)
-        XCTAssertEqual(host.edits.first?.ops.first?.string("partner"), rx)
+        #expect(paired)
+        #expect(host.edits.first?.actionName == "Set Differential Pair")
+        #expect(host.edits.first?.ops.first?.string("net") == rxn)
+        #expect(host.edits.first?.ops.first?.string("partner") == rx)
 
         host.actions?.dispatch(.clearDiffpair(tx))
         let cleared = await settle { host.edits.count == 2 }
-        XCTAssertTrue(cleared)
-        XCTAssertEqual(host.edits.last?.actionName, "Clear Differential Pair")
-        XCTAssertEqual(host.edits.last?.ops.first?.string("net"), tx)
-        XCTAssertEqual(selected(), 3, "the selection stays")
+        #expect(cleared)
+        #expect(host.edits.last?.actionName == "Clear Differential Pair")
+        #expect(host.edits.last?.ops.first?.string("net") == tx)
+        #expect(selected() == 3, "the selection stays")
     }
     #endif
 }

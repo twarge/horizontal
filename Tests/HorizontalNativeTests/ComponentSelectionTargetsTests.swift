@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A component selection made in the board or the schematic stays there: a
@@ -7,16 +8,16 @@ import XCTest
 /// the Parts pane, `select` from the live channel — goes into both canvases.
 /// Both workspaces put a selection into the canvases this names, and only
 /// those.
-final class ComponentSelectionTargetsTests: XCTestCase {
-    func testACanvasKeepsItsSelectionToItself() {
-        XCTAssertEqual(HorizontalPane.componentSelectionTargets(from: .board), [])
-        XCTAssertEqual(HorizontalPane.componentSelectionTargets(from: .schematic), [])
+@Suite struct ComponentSelectionTargetsTests {
+    @Test func testACanvasKeepsItsSelectionToItself() {
+        #expect(HorizontalPane.componentSelectionTargets(from: .board) == [])
+        #expect(HorizontalPane.componentSelectionTargets(from: .schematic) == [])
     }
 
-    func testASelectionFromAnywhereElseLandsInBothCanvases() {
-        XCTAssertEqual(HorizontalPane.componentSelectionTargets(from: nil), [.board, .schematic])
-        XCTAssertEqual(HorizontalPane.componentSelectionTargets(from: .threeD), [.board, .schematic])
-        XCTAssertEqual(HorizontalPane.componentSelectionTargets(from: .parts), [.board, .schematic])
-        XCTAssertEqual(HorizontalPane.componentSelectionTargets(from: .library), [.board, .schematic])
+    @Test func testASelectionFromAnywhereElseLandsInBothCanvases() {
+        #expect(HorizontalPane.componentSelectionTargets(from: nil) == [.board, .schematic])
+        #expect(HorizontalPane.componentSelectionTargets(from: .threeD) == [.board, .schematic])
+        #expect(HorizontalPane.componentSelectionTargets(from: .parts) == [.board, .schematic])
+        #expect(HorizontalPane.componentSelectionTargets(from: .library) == [.board, .schematic])
     }
 }

@@ -22,6 +22,12 @@ enum TestEnvironment {
         let folder = URL(fileURLWithPath: path)
         return FileManager.default.fileExists(atPath: folder.appendingPathComponent("board.json").path) ? folder : nil
     }
+
+    /// `HORIZONTAL_GOLDEN_BOARD`, when the file it names is there.
+    static var goldenBoardPath: String? {
+        guard let path = string("HORIZONTAL_GOLDEN_BOARD"), FileManager.default.fileExists(atPath: path) else { return nil }
+        return path
+    }
 }
 
 extension Trait where Self == ConditionTrait {
@@ -29,6 +35,24 @@ extension Trait where Self == ConditionTrait {
     static var requiresRealBoard: Self {
         .enabled(if: TestEnvironment.realBoardFolder != nil,
                  "set HORIZONTAL_REAL_BOARD_FOLDER to a real board's project folder to run")
+    }
+
+    /// Runs the test only on a machine with the golden board to read.
+    static var requiresGoldenBoard: Self {
+        .enabled(if: TestEnvironment.goldenBoardPath != nil,
+                 "set HORIZONTAL_GOLDEN_BOARD to a real board's project file to run")
+    }
+
+    /// Runs the test only on a machine with a horizon-pool checkout at
+    /// ~/Repositories/horizon-pool.
+    static var requiresStockPool: Self {
+        .enabled(if: FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Repositories/horizon-pool/pool.json"),
+                 "horizon-pool checkout not available")
+    }
+
+    /// Runs a test that reaches outside the machine only when asked to.
+    static var requiresNetwork: Self {
+        .enabled(if: TestEnvironment.string("HORIZONTAL_NETWORK_TESTS") == "1", "set HORIZONTAL_NETWORK_TESTS=1")
     }
 
     /// Runs the test only when `name` is set to something.

@@ -1,12 +1,13 @@
 import Foundation
-import XCTest
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
 /// The Parts pane leaves out what isn't bought for the board: parts flagged
 /// exclude from BOM, and parts only Do Not Populate components use.
-final class HorizontalPartBrowserExclusionTests: XCTestCase {
-    func testAPartOnlyDoNotPopulateComponentsUseIsNotPopulated() throws {
+@MainActor
+@Suite struct HorizontalPartBrowserExclusionTests {
+    @Test func testAPartOnlyDoNotPopulateComponentsUseIsNotPopulated() throws {
         let block: JSONDictionary = [
             "type": "block",
             "uuid": "block-1",
@@ -20,12 +21,12 @@ final class HorizontalPartBrowserExclusionTests: XCTestCase {
         var archive = HorizontalProjectArchive(root: .directory([:]))
         try archive.replaceRegularFileData(relativePath: "blocks/block.json", with: JSONSerialization.data(withJSONObject: block))
 
-        XCTAssertEqual(HorizontalPoolCacheUpdater.populatedPartIDs(in: archive), ["part-a", "part-c"],
-                       "a part one fitted component uses is populated, whatever its others are")
-        XCTAssertEqual(Set(HorizontalPoolCacheUpdater.references(in: archive).keys), ["part-a", "part-b", "part-c"])
+        #expect(HorizontalPoolCacheUpdater.populatedPartIDs(in: archive) == ["part-a", "part-c"],
+                "a part one fitted component uses is populated, whatever its others are")
+        #expect(Set(HorizontalPoolCacheUpdater.references(in: archive).keys) == ["part-a", "part-b", "part-c"])
     }
 
-    func testTheTogglesHideTestPadsAndDoNotPopulateParts() {
+    @Test func testTheTogglesHideTestPadsAndDoNotPopulateParts() {
         let resistor = part("resistor")
         var testPad = part("test-pad")
         testPad.excludeFromBOM = true
@@ -39,11 +40,11 @@ final class HorizontalPartBrowserExclusionTests: XCTestCase {
                 .filter { HorizontalPartBrowserView.isHidden($0, used: used, populated: populated, hidesExcludedFromBOM: excluded) }
                 .map(\.id)
         }
-        XCTAssertEqual(hidden(populated: populated, excluded: true), ["test-pad", "dnp"],
-                       "a part no component uses isn't Do Not Populate")
-        XCTAssertEqual(hidden(populated: populated, excluded: false), ["dnp"])
-        XCTAssertEqual(hidden(populated: nil, excluded: true), ["test-pad"], "nil hides nothing for Do Not Populate")
-        XCTAssertEqual(hidden(populated: nil, excluded: false), [])
+        #expect(hidden(populated: populated, excluded: true) == ["test-pad", "dnp"],
+                "a part no component uses isn't Do Not Populate")
+        #expect(hidden(populated: populated, excluded: false) == ["dnp"])
+        #expect(hidden(populated: nil, excluded: true) == ["test-pad"], "nil hides nothing for Do Not Populate")
+        #expect(hidden(populated: nil, excluded: false) == [])
     }
 
     private func part(_ id: String) -> HorizontalPoolPart {

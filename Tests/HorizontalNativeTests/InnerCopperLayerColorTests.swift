@@ -1,11 +1,11 @@
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Inner copper defaults to a rainbow, In1 first: orange, cyan, magenta,
 /// lavender, grey-yellow, pink, brown and pea soup.
 @MainActor
-final class InnerCopperLayerColorTests: XCTestCase {
+@Suite(.serialized(on: .standardDefaults)) struct InnerCopperLayerColorTests {
     private let rainbow: [Color] = [
         Color(red: 1, green: 0.5, blue: 0),
         Color(red: 0, green: 0.85, blue: 0.9),
@@ -24,10 +24,10 @@ final class InnerCopperLayerColorTests: XCTestCase {
         HorizontalBoardLayers.in7Copper, HorizontalBoardLayers.in8Copper,
     ]
 
-    func testFreshSettingsGiveEachInnerLayerItsRainbowColour() throws {
+    @Test func testFreshSettingsGiveEachInnerLayerItsRainbowColour() throws {
         let name = "horizontal-inner-copper-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let settings = HorizontalAppearanceSettings(defaults: defaults)
 
         for (index, layer) in innerLayers.enumerated() {
@@ -39,27 +39,27 @@ final class InnerCopperLayerColorTests: XCTestCase {
         let colours = innerLayers.map {
             HorizontalAppearanceSettings.hexString(from: settings.layerColorBinding(for: $0, mode: .dark).wrappedValue)
         }
-        XCTAssertEqual(Set(colours).count, 8, "no two inner layers share a colour")
+        #expect(Set(colours).count == 8, "no two inner layers share a colour")
     }
 
-    func testAChosenInnerLayerColourStillWins() throws {
+    @Test func testAChosenInnerLayerColourStillWins() throws {
         let name = "horizontal-inner-copper-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         HorizontalAppearanceSettings(defaults: defaults).layerColorBinding(for: HorizontalBoardLayers.in2Copper, mode: .dark).wrappedValue = Color(red: 1, green: 1, blue: 0)
 
         let settings = HorizontalAppearanceSettings(defaults: defaults)
-        XCTAssertEqual(HorizontalAppearanceSettings.hexString(from: settings.layerColorBinding(for: HorizontalBoardLayers.in2Copper, mode: .dark).wrappedValue), "#FFFF00")
+        #expect(HorizontalAppearanceSettings.hexString(from: settings.layerColorBinding(for: HorizontalBoardLayers.in2Copper, mode: .dark).wrappedValue) == "#FFFF00")
         assertColor(settings.layerColorBinding(for: HorizontalBoardLayers.in1Copper, mode: .dark).wrappedValue, rainbow[0], "In1 keeps its default")
     }
 
     /// Within one step of 255 a channel: a component that lands on a half,
     /// as 0.9 does, rounds either way once it has been through NSColor.
-    private func assertColor(_ color: Color, _ expected: Color, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertColor(_ color: Color, _ expected: Color, _ message: String, sourceLocation: SourceLocation = #_sourceLocation) {
         let actual = NSColor(color).usingColorSpace(.sRGB) ?? .clear
         let wanted = NSColor(expected).usingColorSpace(.sRGB) ?? .white
-        XCTAssertEqual(actual.redComponent, wanted.redComponent, accuracy: 1 / 255, message, file: file, line: line)
-        XCTAssertEqual(actual.greenComponent, wanted.greenComponent, accuracy: 1 / 255, message, file: file, line: line)
-        XCTAssertEqual(actual.blueComponent, wanted.blueComponent, accuracy: 1 / 255, message, file: file, line: line)
+        expectEqual(actual.redComponent, wanted.redComponent, accuracy: 1 / 255, Comment(rawValue: message), sourceLocation: sourceLocation)
+        expectEqual(actual.greenComponent, wanted.greenComponent, accuracy: 1 / 255, Comment(rawValue: message), sourceLocation: sourceLocation)
+        expectEqual(actual.blueComponent, wanted.blueComponent, accuracy: 1 / 255, Comment(rawValue: message), sourceLocation: sourceLocation)
     }
 }

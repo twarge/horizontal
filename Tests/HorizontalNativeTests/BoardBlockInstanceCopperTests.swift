@@ -10,7 +10,7 @@ import HorizontalProjectIO
 /// a part by its refdes or flat uuid, a net by `I1/MID` or its flat uuid.
 /// The board is `BlockLayoutFixture`'s: R1 at the origin and R2 5 mm right of
 /// it, pads at ±0.75 mm, MID on R1's pad 2 and R2's and R3's pad 1.
-@Suite final class BoardBlockInstanceCopperTests {
+@Suite(.serialized(on: .dispatchSessions)) final class BoardBlockInstanceCopperTests {
     private var fixture: BlockLayoutFixture!
 
     deinit {

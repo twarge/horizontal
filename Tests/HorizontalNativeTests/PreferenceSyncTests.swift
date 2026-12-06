@@ -1,11 +1,17 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The user's preferences travel between their devices through iCloud's
 /// key-value store: what one device sets or resets, the others take.
 @MainActor
-final class PreferenceSyncTests: XCTestCase {
+@Suite(.serialized(on: .standardDefaults)) final class PreferenceSyncTests {
+    private let teardown = Teardown()
+
+    isolated deinit {
+        teardown.run()
+    }
+
     private final class Cloud: SettingsSyncStore {
         var values = [String: Any]()
         func object(forKey key: String) -> Any? { values[key] }
@@ -33,14 +39,14 @@ final class PreferenceSyncTests: XCTestCase {
 
     private func makeDevice(_ cloud: any SettingsSyncStore, account: Data? = Data([1])) throws -> Device {
         let name = "horizontal-preference-sync-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let defaults = try #require(UserDefaults(suiteName: name))
+        teardown.add { UserDefaults.standard.removePersistentDomain(forName: name) }
         return Device(defaults: defaults,
                       sync: SettingsSync(defaults: defaults, store: cloud, domain: name, account: { account }),
                       domain: name)
     }
 
-    func testAStoreThatTakesNothingRemovesNothingAtTheNextLaunch() throws {
+    @Test func testAStoreThatTakesNothingRemovesNothingAtTheNextLaunch() throws {
         let cloud = DeafCloud()
         let mac = try makeDevice(cloud)
         mac.defaults.set(0.2, forKey: lineWidthKey)
@@ -48,46 +54,46 @@ final class PreferenceSyncTests: XCTestCase {
 
         let relaunched = SettingsSync(defaults: mac.defaults, store: cloud, domain: mac.domain, account: { Data([1]) })
         relaunched.start()
-        XCTAssertEqual(mac.defaults.object(forKey: lineWidthKey) as? Double, 0.2)
+        #expect((mac.defaults.object(forKey: lineWidthKey) as? Double) == 0.2)
     }
 
-    func testAChoiceReachesTheCloudAndAnotherDevice() throws {
+    @Test func testAChoiceReachesTheCloudAndAnotherDevice() throws {
         let cloud = Cloud()
         let mac = try makeDevice(cloud)
         mac.defaults.set(0.2, forKey: lineWidthKey)
         mac.sync.start()
-        XCTAssertEqual(cloud.values[lineWidthKey] as? Double, 0.2)
+        #expect((cloud.values[lineWidthKey] as? Double) == 0.2)
 
         let pad = try makeDevice(cloud)
         pad.sync.start()
-        XCTAssertEqual(pad.defaults.double(forKey: lineWidthKey), 0.2)
+        #expect(pad.defaults.double(forKey: lineWidthKey) == 0.2)
     }
 
-    func testOnlySyncedKeysTravel() throws {
+    @Test func testOnlySyncedKeysTravel() throws {
         let cloud = Cloud()
         let mac = try makeDevice(cloud)
         mac.defaults.set("dark", forKey: "appearance.appTheme")
         mac.defaults.set(["/pool"], forKey: "HorizontalPoolPaths")
         mac.defaults.set(true, forKey: hoverKey)
         mac.sync.start()
-        XCTAssertEqual(Set(cloud.values.keys), [hoverKey])
+        #expect(Set(cloud.values.keys) == [hoverKey])
 
         cloud.values["operation.readOnly"] = false
         mac.sync.storeChanged(reason: NSUbiquitousKeyValueStoreServerChange, keys: ["operation.readOnly"])
-        XCTAssertNil(mac.defaults.object(forKey: "operation.readOnly"))
+        #expect(mac.defaults.object(forKey: "operation.readOnly") == nil)
     }
 
-    func testAnUnsetDefaultDoesNotOverwriteTheCloud() throws {
+    @Test func testAnUnsetDefaultDoesNotOverwriteTheCloud() throws {
         let cloud = Cloud()
         cloud.values[hoverKey] = true
         let pad = try makeDevice(cloud)
         pad.defaults.register(defaults: [hoverKey: false])
         pad.sync.start()
-        XCTAssertEqual(cloud.values[hoverKey] as? Bool, true)
-        XCTAssertTrue(pad.defaults.bool(forKey: hoverKey))
+        #expect((cloud.values[hoverKey] as? Bool) == true)
+        #expect(pad.defaults.bool(forKey: hoverKey))
     }
 
-    func testAResetTravelsBothWays() throws {
+    @Test func testAResetTravelsBothWays() throws {
         let cloud = Cloud()
         let mac = try makeDevice(cloud)
         let pad = try makeDevice(cloud)
@@ -97,14 +103,14 @@ final class PreferenceSyncTests: XCTestCase {
 
         mac.defaults.removeObject(forKey: lineWidthKey)
         mac.sync.push()
-        XCTAssertNil(cloud.values[lineWidthKey], "the reset leaves the cloud")
+        #expect(cloud.values[lineWidthKey] == nil, "the reset leaves the cloud")
 
         pad.sync.storeChanged(reason: NSUbiquitousKeyValueStoreServerChange, keys: [lineWidthKey])
-        XCTAssertNil(pad.defaults.object(forKey: lineWidthKey), "and the other device")
-        XCTAssertNil(cloud.values[lineWidthKey], "which does not put it back")
+        #expect(pad.defaults.object(forKey: lineWidthKey) == nil, "and the other device")
+        #expect(cloud.values[lineWidthKey] == nil, "which does not put it back")
     }
 
-    func testAnotherAccountsEmptyStoreRemovesNothing() throws {
+    @Test func testAnotherAccountsEmptyStoreRemovesNothing() throws {
         let cloud = Cloud()
         let mac = try makeDevice(cloud)
         mac.defaults.set(0.2, forKey: lineWidthKey)
@@ -112,52 +118,52 @@ final class PreferenceSyncTests: XCTestCase {
 
         cloud.values = [:]
         mac.sync.storeChanged(reason: NSUbiquitousKeyValueStoreAccountChange, keys: nil)
-        XCTAssertEqual(mac.defaults.double(forKey: lineWidthKey), 0.2)
+        #expect(mac.defaults.double(forKey: lineWidthKey) == 0.2)
     }
 
-    func testOpenSettingsTakeWhatArrives() throws {
+    @Test func testOpenSettingsTakeWhatArrives() throws {
         let cloud = Cloud()
         let pad = try makeDevice(cloud)
         pad.sync.start()
         let settings = HorizontalAppearanceSettings(defaults: pad.defaults)
-        XCTAssertFalse(settings.shouldShowHoverPopover)
+        #expect(!settings.shouldShowHoverPopover)
 
         cloud.values[hoverKey] = true
         pad.sync.storeChanged(reason: NSUbiquitousKeyValueStoreServerChange, keys: [hoverKey])
-        XCTAssertTrue(settings.shouldShowHoverPopover)
+        #expect(settings.shouldShowHoverPopover)
     }
 
-    func testOpenRouterOptionsTakeWhatArrivesAndAResetStaysReset() throws {
+    @Test func testOpenRouterOptionsTakeWhatArrivesAndAResetStaysReset() throws {
         let cloud = Cloud()
         let pad = try makeDevice(cloud)
         pad.sync.start()
         let tools = HorizontalBoardToolSettings(defaults: pad.defaults)
-        XCTAssertTrue(tools.removeLoops)
+        #expect(tools.removeLoops)
 
         cloud.values["boardTool.removeLoops"] = false
         pad.sync.storeChanged(reason: NSUbiquitousKeyValueStoreServerChange, keys: ["boardTool.removeLoops"])
-        XCTAssertFalse(tools.removeLoops)
+        #expect(!tools.removeLoops)
 
         cloud.values["boardTool.removeLoops"] = nil
         pad.sync.storeChanged(reason: NSUbiquitousKeyValueStoreServerChange, keys: ["boardTool.removeLoops"])
-        XCTAssertTrue(tools.removeLoops)
-        XCTAssertNil(pad.defaults.object(forKey: "boardTool.removeLoops"), "the open settings do not write it back")
+        #expect(tools.removeLoops)
+        #expect(pad.defaults.object(forKey: "boardTool.removeLoops") == nil, "the open settings do not write it back")
         pad.sync.push()
-        XCTAssertNil(cloud.values["boardTool.removeLoops"])
+        #expect(cloud.values["boardTool.removeLoops"] == nil)
     }
 
-    func testColoursFromAnotherDeviceDoNotSeedTheLightLayerSet() throws {
+    @Test func testColoursFromAnotherDeviceDoNotSeedTheLightLayerSet() throws {
         let cloud = Cloud()
         let darkTopCopper = "appearance.board.shared.layer.\(HorizontalBoardLayers.topCopper)"
         let lightTopCopper = "appearance.board.shared.light.layer.\(HorizontalBoardLayers.topCopper)"
-        XCTAssertTrue(SettingsSync.syncedKeys.contains(darkTopCopper))
+        #expect(SettingsSync.syncedKeys.contains(darkTopCopper))
         cloud.values[darkTopCopper] = "#112233"
 
         let pad = try makeDevice(cloud)
         pad.sync.start()
         _ = HorizontalAppearanceSettings(defaults: pad.defaults)
-        XCTAssertEqual(pad.defaults.string(forKey: darkTopCopper), "#112233")
-        XCTAssertNil(pad.defaults.object(forKey: lightTopCopper))
-        XCTAssertNil(cloud.values[lightTopCopper])
+        #expect(pad.defaults.string(forKey: darkTopCopper) == "#112233")
+        #expect(pad.defaults.object(forKey: lightTopCopper) == nil)
+        #expect(cloud.values[lightTopCopper] == nil)
     }
 }

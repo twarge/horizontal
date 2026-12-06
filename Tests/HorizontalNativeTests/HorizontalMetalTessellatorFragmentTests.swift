@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Clipper fragments (outer contour first, then holes) triangulate to
 /// exactly their area, whichever way the contours were wound.
-final class HorizontalMetalTessellatorFragmentTests: XCTestCase {
+@Suite struct HorizontalMetalTessellatorFragmentTests {
     private func area(_ points: [HorizontalPoint]) -> Double {
         var area = 0.0
         for index in points.indices {
@@ -22,7 +23,7 @@ final class HorizontalMetalTessellatorFragmentTests: XCTestCase {
         return clockwise ? points.reversed() : points
     }
 
-    func testSlabWithManyHolesTriangulatesToItsArea() {
+    @Test func testSlabWithManyHolesTriangulatesToItsArea() {
         let mm = 1_000_000.0
         var paths = [[HorizontalPoint]]()
         // A clockwise outer: the orientation must not matter.
@@ -44,15 +45,15 @@ final class HorizontalMetalTessellatorFragmentTests: XCTestCase {
             }
         }
         let triangles = HorizontalMetalTessellator.fragmentTriangles(paths, color: HorizontalMetalRGBA(red: 1, green: 1, blue: 1, alpha: 1))
-        XCTAssertFalse(triangles.isEmpty)
+        #expect(!triangles.isEmpty)
         let triangleArea = triangles.reduce(0.0) { $0 + area([$1.a, $1.b, $1.c]) }
         let expected = area(paths[0]) - holeArea
-        XCTAssertEqual(triangleArea, expected, accuracy: expected * 1e-6)
+        expectEqual(triangleArea, expected, accuracy: expected * 1e-6)
     }
 
-    func testDegenerateFragmentsProduceNothing() {
+    @Test func testDegenerateFragmentsProduceNothing() {
         let black = HorizontalMetalRGBA(red: 0, green: 0, blue: 0, alpha: 1)
-        XCTAssertTrue(HorizontalMetalTessellator.fragmentTriangles([], color: black).isEmpty)
-        XCTAssertTrue(HorizontalMetalTessellator.fragmentTriangles([[HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: 1, y: 1)]], color: black).isEmpty)
+        #expect(HorizontalMetalTessellator.fragmentTriangles([], color: black).isEmpty)
+        #expect(HorizontalMetalTessellator.fragmentTriangles([[HorizontalPoint(x: 0, y: 0), HorizontalPoint(x: 1, y: 1)]], color: black).isEmpty)
     }
 }

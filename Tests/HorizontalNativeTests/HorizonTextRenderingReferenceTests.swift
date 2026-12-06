@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Texts drawn as Horizon EDA draws them, against Horizon's own output.
@@ -15,7 +16,7 @@ import XCTest
 /// Each line is `name;text;has parent;parent x;y;angle;flip;text x;y;angle;
 /// mirror;rev;origin;allow upside down;size;width;probe x;y;segments`. The
 /// probe is where the parent's placement puts the point (1 mm, 0.25 mm).
-final class HorizonTextRenderingReferenceTests: XCTestCase {
+@Suite struct HorizonTextRenderingReferenceTests {
     private struct Case {
         var name: String
         var text: String
@@ -97,10 +98,10 @@ final class HorizonTextRenderingReferenceTests: XCTestCase {
 
     /// Every stroke drawn is one of Horizon's and every one of Horizon's is
     /// drawn, to the tolerance, in whatever order each lists them.
-    private func assertDrawsAsHorizon(_ text: HorizontalText, _ item: Case, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertDrawsAsHorizon(_ text: HorizontalText, _ item: Case, sourceLocation: SourceLocation = #_sourceLocation) {
         let drawn = HorizontalOutlineTextRenderer.outlineSegments(for: text).map { ordered([$0.0.x, $0.0.y, $0.1.x, $0.1.y]) }
         let expected = item.segments.map(ordered)
-        XCTAssertEqual(drawn.count, expected.count, "\(item.name): stroke count", file: file, line: line)
+        #expect(drawn.count == expected.count, "\(item.name): stroke count", sourceLocation: sourceLocation)
         func distance(_ a: [Double], _ b: [Double]) -> Double {
             // Ends within a nanometre of each other can order either way.
             let swapped = [b[2], b[3], b[0], b[1]]
@@ -109,37 +110,37 @@ final class HorizonTextRenderingReferenceTests: XCTestCase {
         for stroke in drawn {
             let nearest = expected.map { distance(stroke, $0) }.min() ?? .infinity
             if nearest > tolerance {
-                XCTFail("\(item.name): drew \(stroke), which is none of Horizon's strokes (nearest is \(nearest) nm off)", file: file, line: line)
+                Issue.record("\(item.name): drew \(stroke), which is none of Horizon's strokes (nearest is \(nearest) nm off)", sourceLocation: sourceLocation)
                 return
             }
         }
         for stroke in expected {
             let nearest = drawn.map { distance(stroke, $0) }.min() ?? .infinity
             if nearest > tolerance {
-                XCTFail("\(item.name): Horizon draws \(stroke), which was not drawn (nearest is \(nearest) nm off)", file: file, line: line)
+                Issue.record("\(item.name): Horizon draws \(stroke), which was not drawn (nearest is \(nearest) nm off)", sourceLocation: sourceLocation)
                 return
             }
         }
     }
 
-    func testEveryReferenceCaseDrawsAsHorizonDrawsIt() {
+    @Test func testEveryReferenceCaseDrawsAsHorizonDrawsIt() {
         let cases = Self.cases()
-        XCTAssertEqual(cases.count, 85)
+        #expect(cases.count == 85)
         for item in cases {
             assertDrawsAsHorizon(text(for: item), item)
         }
     }
 
-    func testAPackageOrDecalPlacementPutsItsGeometryWhereHorizonDoes() {
+    @Test func testAPackageOrDecalPlacementPutsItsGeometryWhereHorizonDoes() {
         for item in Self.cases() {
             guard let parent = item.parent else { continue }
             let probe = parent.applying(to: HorizontalPoint(x: 1_000_000, y: 250_000))
-            XCTAssertEqual(probe.x, item.probe.x, accuracy: 1, item.name)
-            XCTAssertEqual(probe.y, item.probe.y, accuracy: 1, item.name)
+            expectEqual(probe.x, item.probe.x, accuracy: 1, Comment(rawValue: item.name))
+            expectEqual(probe.y, item.probe.y, accuracy: 1, Comment(rawValue: item.name))
         }
     }
 
-    func testATextOnAReverseLayerIsTheMirrorImageOfTheSameTextOnTop() {
+    @Test func testATextOnAReverseLayerIsTheMirrorImageOfTheSameTextOnTop() {
         // One angle and one mirror flag say the same on either side: moving a
         // text to the bottom silkscreen flips its glyphs top to bottom about
         // its baseline's direction, which seen from below is the text upright.
@@ -149,8 +150,8 @@ final class HorizonTextRenderingReferenceTests: XCTestCase {
                 layer: HorizontalBoardLayers.topSilkscreen, angle: angle, allowUpsideDown: true)
             var bottom = top
             bottom.layer = HorizontalBoardLayers.bottomSilkscreen
-            XCTAssertTrue(bottom.readsFromBelow)
-            XCTAssertFalse(top.readsFromBelow)
+            #expect(bottom.readsFromBelow)
+            #expect(!top.readsFromBelow)
             let radians = Double(angle) / 65_536 * 2 * .pi
             // Reflect a point across the line through the anchor along the
             // text's direction.
@@ -164,30 +165,30 @@ final class HorizonTextRenderingReferenceTests: XCTestCase {
             }
             let expected = HorizontalOutlineTextRenderer.outlineSegments(for: top).map { (reflected($0.0), reflected($0.1)) }
             let drawn = HorizontalOutlineTextRenderer.outlineSegments(for: bottom)
-            XCTAssertEqual(drawn.count, expected.count)
+            #expect(drawn.count == expected.count)
             for (mine, theirs) in zip(drawn, expected) {
-                XCTAssertEqual(mine.0.x, theirs.0.x, accuracy: 1e-3, "angle \(angle)")
-                XCTAssertEqual(mine.0.y, theirs.0.y, accuracy: 1e-3, "angle \(angle)")
-                XCTAssertEqual(mine.1.x, theirs.1.x, accuracy: 1e-3, "angle \(angle)")
-                XCTAssertEqual(mine.1.y, theirs.1.y, accuracy: 1e-3, "angle \(angle)")
+                expectEqual(mine.0.x, theirs.0.x, accuracy: 1e-3, "angle \(angle)")
+                expectEqual(mine.0.y, theirs.0.y, accuracy: 1e-3, "angle \(angle)")
+                expectEqual(mine.1.x, theirs.1.x, accuracy: 1e-3, "angle \(angle)")
+                expectEqual(mine.1.y, theirs.1.y, accuracy: 1e-3, "angle \(angle)")
             }
         }
     }
 
-    func testOnlyTheLayersHorizonReversesAreReadFromBelow() {
+    @Test func testOnlyTheLayersHorizonReversesAreReadFromBelow() {
         let reversed = HorizontalBoardLayers.all.filter(HorizontalBoardLayers.isReverse)
-        XCTAssertEqual(Set(reversed), [
+        #expect(Set(reversed) == [
             HorizontalBoardLayers.bottomCopper,
             HorizontalBoardLayers.bottomMask,
             HorizontalBoardLayers.bottomSilkscreen,
             HorizontalBoardLayers.bottomAssembly,
             HorizontalBoardLayers.bottomNotes,
         ])
-        XCTAssertFalse(HorizontalBoardLayers.isReverse(HorizontalBoardLayers.in1Copper))
-        XCTAssertFalse(HorizontalText(id: "s", text: "x", position: .zero, size: 1, layer: nil).readsFromBelow)
+        #expect(!HorizontalBoardLayers.isReverse(HorizontalBoardLayers.in1Copper))
+        #expect(!HorizontalText(id: "s", text: "x", position: .zero, size: 1, layer: nil).readsFromBelow)
     }
 
-    func testAFlippedDecalIsTurnedByItsAngleAsHorizonTurnsIt() throws {
+    @Test func testAFlippedDecalIsTurnedByItsAngleAsHorizonTurnsIt() throws {
         // A logo flipped, at 270 degrees and half size. Horizon puts its
         // point (2 mm, 0.5 mm) at (41.75 mm, 1.35 mm); with the angle
         // inverted a second time it was half a turn round, at (41.25 mm,
@@ -223,20 +224,20 @@ final class HorizonTextRenderingReferenceTests: XCTestCase {
             flip: true,
             scale: 0.5
         )
-        let decal = try XCTUnwrap(HorizontalBoard.boardDecal(id: "logo", entry: entry, decalJSON: decalJSON, nInnerLayers: 4))
+        let decal = try #require(HorizontalBoard.boardDecal(id: "logo", entry: entry, decalJSON: decalJSON, nInnerLayers: 4))
 
-        let polygon = try XCTUnwrap(decal.polygons.first)
-        XCTAssertEqual(polygon.layer, HorizontalBoardLayers.bottomSilkscreen)
-        let first = try XCTUnwrap(polygon.vertices.first)
-        XCTAssertEqual(first.x, 41_750_000, accuracy: 1)
-        XCTAssertEqual(first.y, 1_350_000, accuracy: 1)
+        let polygon = try #require(decal.polygons.first)
+        #expect(polygon.layer == HorizontalBoardLayers.bottomSilkscreen)
+        let first = try #require(polygon.vertices.first)
+        expectEqual(first.x, 41_750_000, accuracy: 1)
+        expectEqual(first.y, 1_350_000, accuracy: 1)
 
         // Its text, half size, is the reference's text of a parent flipped
         // at 270 degrees, moved to where this decal lies.
-        let text = try XCTUnwrap(decal.texts.first)
-        XCTAssertEqual(text.layer, HorizontalBoardLayers.bottomSilkscreen)
-        let item = try XCTUnwrap(Self.cases().first { $0.name == "parent a49152 flip1 text a0 m0" })
-        let parent = try XCTUnwrap(item.parent)
+        let text = try #require(decal.texts.first)
+        #expect(text.layer == HorizontalBoardLayers.bottomSilkscreen)
+        let item = try #require(Self.cases().first { $0.name == "parent a49152 flip1 text a0 m0" })
+        let parent = try #require(item.parent)
         var moved = text
         moved.position = HorizontalPoint(
             x: text.position.x - 41_500_000 + parent.shift.x,

@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Tab on the schematic or the board asks the workspace for the other pane,
@@ -10,7 +10,7 @@ import XCTest
 /// is taken and does nothing, and a canvas the workspace gave no pane to
 /// switch to leaves Tab to the window.
 @MainActor
-final class CanvasTabSwitchesPaneTests: XCTestCase {
+@Suite(.serialized(on: .appKit)) struct CanvasTabSwitchesPaneTests {
     @MainActor private final class State {
         var actions: HorizontalCanvasCommandActions?
         var switches = 0
@@ -93,7 +93,7 @@ final class CanvasTabSwitchesPaneTests: XCTestCase {
     /// Mounts `view` and returns a key sender, which says whether the canvas
     /// took the key.
     private func mount(_ view: some View, _ state: State) async throws -> (window: NSWindow, key: (UInt16, String) throws -> Bool) {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+        guard HorizontalMetalBackdropView.isSupported else { try Test.cancel("Metal device required") }
         _ = NSApplication.shared
         let hosted = NSHostingView(rootView: view
             .environment(HorizontalAppearanceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)))
@@ -104,10 +104,10 @@ final class CanvasTabSwitchesPaneTests: XCTestCase {
         window.contentView = hosted
         window.orderFront(nil)
         let mounted = await settle { state.actions != nil && self.monitor(in: hosted) != nil }
-        XCTAssertTrue(mounted)
-        let handle = try XCTUnwrap(monitor(in: hosted)).makeEventHandler()
+        #expect(mounted)
+        let handle = try #require(monitor(in: hosted)).makeEventHandler()
         let key: (UInt16, String) throws -> Bool = { code, characters in
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
             return handle(event) == nil
@@ -115,75 +115,75 @@ final class CanvasTabSwitchesPaneTests: XCTestCase {
         return (window, key)
     }
 
-    func testTabOnTheSchematicAsksForTheOtherPaneButNotMidMove() async throws {
+    @Test(.requiresMetal) func testTabOnTheSchematicAsksForTheOtherPaneButNotMidMove() async throws {
         let state = State()
         let (window, key) = try await mount(Schematic(state: state, sheet: sheet(), switchesPanes: true), state)
         defer { window.close() }
-        XCTAssertTrue(try key(48, "\t"))
-        XCTAssertEqual(state.switches, 1)
+        #expect(try key(48, "\t"))
+        #expect(state.switches == 1)
 
         // An arrow starts a move of the selection; Tab is the canvas's then,
         // and the pane stays.
         state.actions?.selectComponents?(["component"])
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
-        XCTAssertTrue(try key(126, "\u{f700}"))
+        #expect(selected)
+        #expect(try key(126, "\u{f700}"))
         let moving = await settle { state.actions?.canCommitInteraction == true }
-        XCTAssertTrue(moving)
-        XCTAssertTrue(try key(48, "\t"))
-        XCTAssertEqual(state.switches, 1)
+        #expect(moving)
+        #expect(try key(48, "\t"))
+        #expect(state.switches == 1)
 
-        XCTAssertTrue(try key(53, "\u{1b}"))
+        #expect(try key(53, "\u{1b}"))
         let cancelled = await settle { state.actions?.canCancelInteraction == false }
-        XCTAssertTrue(cancelled)
-        XCTAssertTrue(try key(48, "\t"))
-        XCTAssertEqual(state.switches, 2)
+        #expect(cancelled)
+        #expect(try key(48, "\t"))
+        #expect(state.switches == 2)
     }
 
     /// A canvas with no area is one kept mounted in a hidden pane: it takes
     /// no key, though its pane had the keyboard when it was hidden.
-    func testACanvasWithNoAreaTakesNoKeys() async throws {
+    @Test(.requiresMetal) func testACanvasWithNoAreaTakesNoKeys() async throws {
         let state = State()
         let (window, key) = try await mount(Schematic(state: state, sheet: sheet(), switchesPanes: true).frame(width: 0), state)
         defer { window.close() }
         state.actions?.selectComponents?(["component"])
         let selected = await settle { state.actions?.canMoveSelection == true }
-        XCTAssertTrue(selected)
-        XCTAssertFalse(try key(48, "\t"))
-        XCTAssertEqual(state.switches, 0)
-        XCTAssertFalse(try key(126, "\u{f700}"), "No move starts")
-        XCTAssertFalse(state.actions?.canCommitInteraction == true)
+        #expect(selected)
+        #expect(try !key(48, "\t"))
+        #expect(state.switches == 0)
+        #expect(try !key(126, "\u{f700}"), "No move starts")
+        #expect(!(state.actions?.canCommitInteraction == true))
     }
 
-    func testTabIsLeftToTheWindowWhereThereIsNoPaneToSwitchTo() async throws {
+    @Test(.requiresMetal) func testTabIsLeftToTheWindowWhereThereIsNoPaneToSwitchTo() async throws {
         let state = State()
         let (window, key) = try await mount(Schematic(state: state, sheet: sheet(), switchesPanes: false), state)
         defer { window.close() }
-        XCTAssertFalse(try key(48, "\t"))
-        XCTAssertEqual(state.switches, 0)
+        #expect(try !key(48, "\t"))
+        #expect(state.switches == 0)
     }
 
-    func testTabShowsTheOtherPaneInThisOnesPlaceOnlyWhenItIsNotOpen() {
-        XCTAssertEqual(HorizontalPane.schematic.tabCounterpart, .board)
-        XCTAssertEqual(HorizontalPane.board.tabCounterpart, .schematic)
-        XCTAssertNil(HorizontalPane.threeD.tabCounterpart)
+    @Test func testTabShowsTheOtherPaneInThisOnesPlaceOnlyWhenItIsNotOpen() {
+        #expect(HorizontalPane.schematic.tabCounterpart == .board)
+        #expect(HorizontalPane.board.tabCounterpart == .schematic)
+        #expect(HorizontalPane.threeD.tabCounterpart == nil)
         // One open: the other takes its place.
-        XCTAssertEqual(HorizontalPane.schematic.panesAfterTab(from: [.schematic]), [.board])
-        XCTAssertEqual(HorizontalPane.board.panesAfterTab(from: [.board]), [.schematic])
+        #expect(HorizontalPane.schematic.panesAfterTab(from: [.schematic]) == [.board])
+        #expect(HorizontalPane.board.panesAfterTab(from: [.board]) == [.schematic])
         // Both open: Tab only moves the keyboard, so the panes stay.
-        XCTAssertEqual(HorizontalPane.schematic.panesAfterTab(from: [.schematic, .board]), [.schematic, .board])
-        XCTAssertEqual(HorizontalPane.board.panesAfterTab(from: [.schematic, .board, .threeD]), [.schematic, .board, .threeD])
+        #expect(HorizontalPane.schematic.panesAfterTab(from: [.schematic, .board]) == [.schematic, .board])
+        #expect(HorizontalPane.board.panesAfterTab(from: [.schematic, .board, .threeD]) == [.schematic, .board, .threeD])
         // The rest stay open beside it.
-        XCTAssertEqual(HorizontalPane.schematic.panesAfterTab(from: [.library, .schematic, .threeD]), [.library, .board, .threeD])
-        XCTAssertEqual(HorizontalPane.threeD.panesAfterTab(from: [.threeD]), [.threeD])
+        #expect(HorizontalPane.schematic.panesAfterTab(from: [.library, .schematic, .threeD]) == [.library, .board, .threeD])
+        #expect(HorizontalPane.threeD.panesAfterTab(from: [.threeD]) == [.threeD])
     }
 
-    func testTabOnTheBoardAsksForTheOtherPane() async throws {
+    @Test(.requiresMetal) func testTabOnTheBoardAsksForTheOtherPane() async throws {
         let state = State()
         let (window, key) = try await mount(Board(state: state, board: board()), state)
         defer { window.close() }
-        XCTAssertTrue(try key(48, "\t"))
-        XCTAssertEqual(state.switches, 1)
+        #expect(try key(48, "\t"))
+        #expect(state.switches == 1)
     }
 }
 #endif

@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A symbol's or package's Replace submenu: the parts for the component's
@@ -8,7 +8,7 @@ import XCTest
 /// offered the 10 kΩ 0402. Each says whether the project pool already holds
 /// it, the part the component has is checked, and several components
 /// right-clicked together are replaced together where one list answers them.
-final class PartReplaceMenuTests: XCTestCase {
+@Suite struct PartReplaceMenuTests {
     private let projectPool = URL(fileURLWithPath: "/replace-menu/project/pool")
     private let stockPool = URL(fileURLWithPath: "/replace-menu/stock")
 
@@ -92,161 +92,161 @@ final class PartReplaceMenuTests: XCTestCase {
 
     // MARK: - Values
 
-    func testAValueIsWhatItIsHoweverItIsWritten() {
+    @Test func testAValueIsWhatItIsHoweverItIsWritten() {
         let tenK = HorizontalPartValue("10 kΩ", parametric: ["table": "resistors", "value": "10000"])
         for same in ["10k", "10K", "10 kΩ", "10k0", "10 kOhm", " 10000 "] {
-            XCTAssertTrue(tenK.matches(HorizontalPartValue(same)), same)
-            XCTAssertTrue(HorizontalPartValue(same).matches(tenK), same)
+            #expect(tenK.matches(HorizontalPartValue(same)), Comment(rawValue: same))
+            #expect(HorizontalPartValue(same).matches(tenK), Comment(rawValue: same))
         }
         for other in ["22k", "10", "10M", "10m", "", "LM358"] {
-            XCTAssertFalse(tenK.matches(HorizontalPartValue(other)), other)
+            #expect(!tenK.matches(HorizontalPartValue(other)), Comment(rawValue: other))
         }
         // The table's number is the value, whatever the text says.
-        XCTAssertTrue(HorizontalPartValue("", parametric: ["value": "1e4"]).matches(tenK))
-        XCTAssertTrue(HorizontalPartValue("100n").matches(HorizontalPartValue("0.1 µF")), "one number, to nine digits")
-        XCTAssertTrue(HorizontalPartValue("4k7").matches(HorizontalPartValue("4.7 kΩ")))
-        XCTAssertTrue(HorizontalPartValue("0R").matches(HorizontalPartValue("0 Ω")))
+        #expect(HorizontalPartValue("", parametric: ["value": "1e4"]).matches(tenK))
+        #expect(HorizontalPartValue("100n").matches(HorizontalPartValue("0.1 µF")), "one number, to nine digits")
+        #expect(HorizontalPartValue("4k7").matches(HorizontalPartValue("4.7 kΩ")))
+        #expect(HorizontalPartValue("0R").matches(HorizontalPartValue("0 Ω")))
 
         // What is no number is its text, whatever its case and spacing.
-        XCTAssertTrue(HorizontalPartValue("LM358").matches(HorizontalPartValue(" lm358 ")))
-        XCTAssertTrue(HorizontalPartValue("8 MHz").matches(HorizontalPartValue("8MHz")))
-        XCTAssertFalse(HorizontalPartValue("LM358").matches(HorizontalPartValue("TL072")))
+        #expect(HorizontalPartValue("LM358").matches(HorizontalPartValue(" lm358 ")))
+        #expect(HorizontalPartValue("8 MHz").matches(HorizontalPartValue("8MHz")))
+        #expect(!HorizontalPartValue("LM358").matches(HorizontalPartValue("TL072")))
         // No value matches only no value.
-        XCTAssertTrue(HorizontalPartValue("").matches(HorizontalPartValue("  ")))
-        XCTAssertFalse(HorizontalPartValue("").matches(HorizontalPartValue("LM358")))
+        #expect(HorizontalPartValue("").matches(HorizontalPartValue("  ")))
+        #expect(!HorizontalPartValue("").matches(HorizontalPartValue("LM358")))
     }
 
     // MARK: - The parts offered
 
-    func testAResistorIsOfferedThePartsOfItsValueInEveryPackage() throws {
-        let offer = try XCTUnwrap(offer(["c-r1"]))
-        XCTAssertEqual(offer.parts.map(\.uuid), ["p-10k-0402", "p-10k-0603", "p-10k-0805"],
-                       "by package; not the 22 kΩ, the capacitor entity's 10k, the valueless part or the base part")
-        XCTAssertEqual(offer.parts.map(\.isInProjectPool), [true, true, false], "a part both pools hold is the project's")
-        XCTAssertEqual(offer.parts.map(\.packageName), ["0402", "0603", "0805"])
-        XCTAssertEqual(offer.parts.map(offer.isCurrent), [false, true, false])
-        XCTAssertEqual(offer.others.map(\.uuid), ["p-10k-0402", "p-10k-0805"])
-        XCTAssertEqual(offer.value, "10 kΩ")
+    @Test func testAResistorIsOfferedThePartsOfItsValueInEveryPackage() throws {
+        let offer = try #require(offer(["c-r1"]))
+        #expect(offer.parts.map(\.uuid) == ["p-10k-0402", "p-10k-0603", "p-10k-0805"],
+                "by package; not the 22 kΩ, the capacitor entity's 10k, the valueless part or the base part")
+        #expect(offer.parts.map(\.isInProjectPool) == [true, true, false], "a part both pools hold is the project's")
+        #expect(offer.parts.map(\.packageName) == ["0402", "0603", "0805"])
+        #expect(offer.parts.map(offer.isCurrent) == [false, true, false])
+        #expect(offer.others.map(\.uuid) == ["p-10k-0402", "p-10k-0805"])
+        #expect(offer.value == "10 kΩ")
         // Replace takes the project pool's copy of a part both pools hold.
-        XCTAssertEqual(offer.parts.first?.item.poolURL, projectPool)
+        #expect(offer.parts.first?.item.poolURL == projectPool)
     }
 
-    func testAComponentWithNoPartIsOfferedThePartsOfTheValueItStores() throws {
-        let offer = try XCTUnwrap(offer(["c-r4"]))
-        XCTAssertEqual(offer.parts.map(\.uuid), ["p-10k-0402", "p-10k-0603", "p-10k-0805"])
-        XCTAssertEqual(offer.parts.map(offer.isCurrent), [false, false, false])
-        XCTAssertEqual(offer.value, "10K")
+    @Test func testAComponentWithNoPartIsOfferedThePartsOfTheValueItStores() throws {
+        let offer = try #require(offer(["c-r4"]))
+        #expect(offer.parts.map(\.uuid) == ["p-10k-0402", "p-10k-0603", "p-10k-0805"])
+        #expect(offer.parts.map(offer.isCurrent) == [false, false, false])
+        #expect(offer.value == "10K")
     }
 
-    func testAPartWithNoValueIsOfferedItsEntitysOtherPartsWithNone() throws {
-        let offer = try XCTUnwrap(offer(["c-u1"]))
-        XCTAssertEqual(offer.parts.map(\.uuid), ["p-ncp1117", "p-ams1117"], "DPAK before SOT-223")
-        XCTAssertEqual(offer.value, "")
+    @Test func testAPartWithNoValueIsOfferedItsEntitysOtherPartsWithNone() throws {
+        let offer = try #require(offer(["c-u1"]))
+        #expect(offer.parts.map(\.uuid) == ["p-ncp1117", "p-ams1117"], "DPAK before SOT-223")
+        #expect(offer.value == "")
     }
 
-    func testComponentsAreOfferedOneListOnlyWhereTheyShareAnEntityAndAValue() throws {
-        XCTAssertEqual(try XCTUnwrap(offer(["c-r1", "c-r2"])).replacement.targets.map(\.refdes), ["R1", "R2"])
-        XCTAssertEqual(try XCTUnwrap(offer(["c-r1", "c-r4"])).parts.count, 3, "10 kΩ by part and 10K by hand are one value")
-        XCTAssertNil(offer(["c-r1", "c-r3"]), "10 kΩ and 22 kΩ")
-        XCTAssertNil(offer(["c-r1", "c-c1"]), "two entities")
+    @Test func testComponentsAreOfferedOneListOnlyWhereTheyShareAnEntityAndAValue() throws {
+        #expect(try unwrap(offer(["c-r1", "c-r2"])).replacement.targets.map(\.refdes) == ["R1", "R2"])
+        #expect(try unwrap(offer(["c-r1", "c-r4"])).parts.count == 3, "10 kΩ by part and 10K by hand are one value")
+        #expect(offer(["c-r1", "c-r3"]) == nil, "10 kΩ and 22 kΩ")
+        #expect(offer(["c-r1", "c-c1"]) == nil, "two entities")
     }
 
     // MARK: - The submenu
 
-    func testTheSubmenuListsEachPartByItsPackageBadgesTheProjectsAndChecksTheOneInUse() throws {
-        let content = HorizontalPartReplaceMenu.content(for: try XCTUnwrap(offer(["c-r1"])))
-        XCTAssertEqual(content.title, "Replace")
-        XCTAssertEqual(choices(content.entries), [
+    @Test func testTheSubmenuListsEachPartByItsPackageBadgesTheProjectsAndChecksTheOneInUse() throws {
+        let content = HorizontalPartReplaceMenu.content(for: try #require(offer(["c-r1"])))
+        #expect(content.title == "Replace")
+        #expect(choices(content.entries) == [
             Choice(title: "0402 · RC0402-10K · Yageo", badge: "In Project", isOn: false, part: "p-10k-0402", components: ["c-r1"]),
             Choice(title: "0603 · RC0603-10K · Yageo", badge: "In Project", isOn: true, part: "p-10k-0603", components: ["c-r1"]),
             Choice(title: "0805 · CPL-RES-0805-10K · CPL", badge: nil, isOn: false, part: "p-10k-0805", components: ["c-r1"]),
         ])
-        XCTAssertEqual(content.entries.count, 3)
+        #expect(content.entries.count == 3)
         guard case .choice(_, _, let help?, _, _) = content.entries[2] else {
-            return XCTFail("the 0805 has help")
+            Issue.record("the 0805 has help"); return
         }
-        XCTAssertEqual(help, "Thick film, 1 %, 0.125 W\nFrom Stock. Replace copies it into the project pool.")
+        #expect(help == "Thick film, 1 %, 0.125 W\nFrom Stock. Replace copies it into the project pool.")
         guard case .choice(_, _, let inProject?, _, _) = content.entries[0] else {
-            return XCTFail("the 0402 has help")
+            Issue.record("the 0402 has help"); return
         }
-        XCTAssertEqual(inProject, "Already in the project pool.")
+        #expect(inProject == "Already in the project pool.")
     }
 
-    func testAPackageNamedForItsPartIsNotSaidTwice() throws {
+    @Test func testAPackageNamedForItsPartIsNotSaidTwice() throws {
         let catalog = HorizontalPartAlternatesCatalog(items: [
             part("p-sma", mpn: "142-0761-881", value: "", entity: "e-coax", package: "pkg-sma", in: stockPool, manufacturer: "Cinch"),
             part("p-bare", mpn: "Test point", value: "", entity: "e-coax", package: "", in: stockPool, manufacturer: ""),
             package("pkg-sma", name: "142-0761-881"),
         ], projectPoolURL: projectPool)
-        XCTAssertEqual(HorizontalPartReplaceMenu.title(of: try XCTUnwrap(catalog.part("p-sma"))), "142-0761-881 · Cinch")
-        XCTAssertEqual(HorizontalPartReplaceMenu.title(of: try XCTUnwrap(catalog.part("P-BARE"))), "Test point")
+        #expect(HorizontalPartReplaceMenu.title(of: try unwrap(catalog.part("p-sma"))) == "142-0761-881 · Cinch")
+        #expect(HorizontalPartReplaceMenu.title(of: try unwrap(catalog.part("P-BARE"))) == "Test point")
     }
 
-    func testAComponentWithNoAlternateSaysSo() throws {
-        let content = HorizontalPartReplaceMenu.content(for: try XCTUnwrap(offer(["c-c1"])))
-        guard case .unavailable(let title, let reason) = try XCTUnwrap(content.entries.first), content.entries.count == 1 else {
-            return XCTFail("one dimmed item")
+    @Test func testAComponentWithNoAlternateSaysSo() throws {
+        let content = HorizontalPartReplaceMenu.content(for: try #require(offer(["c-c1"])))
+        guard case .unavailable(let title, let reason) = try #require(content.entries.first), content.entries.count == 1 else {
+            Issue.record("one dimmed item"); return
         }
-        XCTAssertEqual(title, "No Other Parts")
-        XCTAssertEqual(reason, "No pool this project draws on has another part for the same entity with the value “100 nF”.")
+        #expect(title == "No Other Parts")
+        #expect(reason == "No pool this project draws on has another part for the same entity with the value “100 nF”.")
     }
 
-    func testALongListKeepsThePartInUseAndTheProjectsAndSaysHowManyMore() throws {
-        let content = HorizontalPartReplaceMenu.content(for: try XCTUnwrap(offer(["c-r4"])), limit: 2)
-        XCTAssertEqual(choices(content.entries).map(\.part), ["p-10k-0402", "p-10k-0603"], "the project pool's two")
-        guard case .unavailable(let title, _) = try XCTUnwrap(content.entries.last) else {
-            return XCTFail("a count of the rest")
+    @Test func testALongListKeepsThePartInUseAndTheProjectsAndSaysHowManyMore() throws {
+        let content = HorizontalPartReplaceMenu.content(for: try #require(offer(["c-r4"])), limit: 2)
+        #expect(choices(content.entries).map(\.part) == ["p-10k-0402", "p-10k-0603"], "the project pool's two")
+        guard case .unavailable(let title, _) = try #require(content.entries.last) else {
+            Issue.record("a count of the rest"); return
         }
-        XCTAssertEqual(title, "1 More…")
+        #expect(title == "1 More…")
     }
 
-    func testARightClickAmongASelectionReplacesItWhereOneListAnswersIt() throws {
+    @Test func testARightClickAmongASelectionReplacesItWhereOneListAnswersIt() throws {
         func content(_ componentID: String, _ selection: Set<String>) -> HorizontalPartReplaceMenu.Content? {
             HorizontalPartReplaceMenu.content(catalog: catalog, componentID: componentID, selection: selection,
                                               replacement: replacement)
         }
-        let together = try XCTUnwrap(content("c-r1", ["c-r1", "c-r2", "c-r4"]))
-        XCTAssertEqual(together.title, "Replace R1, R2, R4")
-        XCTAssertEqual(choices(together.entries).first?.components, ["c-r1", "c-r2", "c-r4"])
-        XCTAssertEqual(choices(together.entries).map(\.isOn), [false, false, false], "R4 has no part, so none is every one's")
+        let together = try #require(content("c-r1", ["c-r1", "c-r2", "c-r4"]))
+        #expect(together.title == "Replace R1, R2, R4")
+        #expect(choices(together.entries).first?.components == ["c-r1", "c-r2", "c-r4"])
+        #expect(choices(together.entries).map(\.isOn) == [false, false, false], "R4 has no part, so none is every one's")
 
         // Different values: the one right-clicked alone.
-        let alone = try XCTUnwrap(content("c-r1", ["c-r1", "c-r3"]))
-        XCTAssertEqual(alone.title, "Replace")
-        XCTAssertEqual(choices(alone.entries).first?.components, ["c-r1"])
+        let alone = try #require(content("c-r1", ["c-r1", "c-r3"]))
+        #expect(alone.title == "Replace")
+        #expect(choices(alone.entries).first?.components == ["c-r1"])
         // Right-clicked outside the selection: itself alone.
-        XCTAssertEqual(choices(try XCTUnwrap(content("c-r1", [])).entries).first?.components, ["c-r1"])
-        XCTAssertNil(content("c-missing", []), "a component no block has")
+        #expect(choices(try unwrap(content("c-r1", [])).entries).first?.components == ["c-r1"])
+        #expect(content("c-missing", []) == nil, "a component no block has")
     }
 
     // MARK: - A part's row in the Parts pane
 
-    func testAPartsRowOffersReplaceAndChangeValueForEveryComponentFittedWithIt() throws {
+    @Test func testAPartsRowOffersReplaceAndChangeValueForEveryComponentFittedWithIt() throws {
         let entries = HorizontalPartReplaceMenu.rowEntries(catalog: catalog, componentIDs: ["c-r1", "c-r2"], replacement: replacement)
-        XCTAssertEqual(entries.count, 2)
+        #expect(entries.count == 2)
         guard case .submenu(let replaceTitle, let parts) = entries[0] else {
-            return XCTFail("Replace")
+            Issue.record("Replace"); return
         }
-        XCTAssertEqual(replaceTitle, "Replace R1, R2")
-        XCTAssertEqual(choices(parts).map(\.part), ["p-10k-0402", "p-10k-0603", "p-10k-0805"])
-        XCTAssertEqual(choices(parts).map(\.isOn), [false, true, false], "the part the row is for")
-        XCTAssertEqual(Set(choices(parts).map(\.components)), [["c-r1", "c-r2"]])
+        #expect(replaceTitle == "Replace R1, R2")
+        #expect(choices(parts).map(\.part) == ["p-10k-0402", "p-10k-0603", "p-10k-0805"])
+        #expect(choices(parts).map(\.isOn) == [false, true, false], "the part the row is for")
+        #expect(Set(choices(parts).map(\.components)) == [["c-r1", "c-r2"]])
         // Change Value, and with Option held the same in the footprint.
         guard case .optionAlternate(.submenu(let anyTitle, _), .submenu(let sameTitle, _)) = entries[1] else {
-            return XCTFail("Change Value and its Option alternate")
+            Issue.record("Change Value and its Option alternate"); return
         }
-        XCTAssertEqual(anyTitle, "Change Value of R1, R2")
-        XCTAssertEqual(sameTitle, "Change Value, Same Footprint of R1, R2")
+        #expect(anyTitle == "Change Value of R1, R2")
+        #expect(sameTitle == "Change Value, Same Footprint of R1, R2")
     }
 
-    func testAPartsRowOffersNothingForComponentsNoOneBlockHas() {
-        XCTAssertTrue(HorizontalPartReplaceMenu.rowEntries(catalog: catalog, componentIDs: ["c-r1", "c-elsewhere"],
+    @Test func testAPartsRowOffersNothingForComponentsNoOneBlockHas() {
+        #expect(HorizontalPartReplaceMenu.rowEntries(catalog: catalog, componentIDs: ["c-r1", "c-elsewhere"],
                                                            replacement: replacement).isEmpty,
-                      "one of them is in another block: a list for R1 alone would not be the row's")
-        XCTAssertTrue(HorizontalPartReplaceMenu.rowEntries(catalog: catalog, componentIDs: ["c-missing"], replacement: replacement).isEmpty)
+                "one of them is in another block: a list for R1 alone would not be the row's")
+        #expect(HorizontalPartReplaceMenu.rowEntries(catalog: catalog, componentIDs: ["c-missing"], replacement: replacement).isEmpty)
     }
 
-    func testAPartsUsesAreGroupedByBlockTheTopBlockFirst() {
+    @Test func testAPartsUsesAreGroupedByBlockTheTopBlockFirst() {
         let blocks = [
             HorizontalProjectBlock(uuid: "B-TOP", isTop: true, name: "Main"),
             HorizontalProjectBlock(uuid: "b-amp", isTop: false, name: "Amplifier"),
@@ -257,33 +257,33 @@ final class PartReplaceMenuTests: XCTestCase {
             ("c-r5", "p-22k", nil), ("c-r6", nil, nil),
         ]
         let groups = HorizontalPartUseGroup.groups(usingPart: "p-10k", components: components, blocks: blocks)
-        XCTAssertEqual(groups.map(\.blockName), ["Main", "ADC", "Amplifier"])
-        XCTAssertEqual(groups.map(\.componentIDs), [["c-r1", "c-r2"], ["c-r4"], ["c-r3"]])
-        XCTAssertEqual(HorizontalPartUseGroup.componentIDs(in: groups), ["c-r1", "c-r2", "c-r3", "c-r4"])
-        XCTAssertTrue(HorizontalPartUseGroup.groups(usingPart: "p-unused", components: components, blocks: blocks).isEmpty)
+        #expect(groups.map(\.blockName) == ["Main", "ADC", "Amplifier"])
+        #expect(groups.map(\.componentIDs) == [["c-r1", "c-r2"], ["c-r4"], ["c-r3"]])
+        #expect(HorizontalPartUseGroup.componentIDs(in: groups) == ["c-r1", "c-r2", "c-r3", "c-r4"])
+        #expect(HorizontalPartUseGroup.groups(usingPart: "p-unused", components: components, blocks: blocks).isEmpty)
     }
 
-    func testTheSubmenuClosesWithAlternatePartsWhichStandsAloneWhereNothingCanBeReplaced() throws {
-        let content = HorizontalPartReplaceMenu.content(for: try XCTUnwrap(offer(["c-r1"])))
+    @Test func testTheSubmenuClosesWithAlternatePartsWhichStandsAloneWhereNothingCanBeReplaced() throws {
+        let content = HorizontalPartReplaceMenu.content(for: try #require(offer(["c-r1"])))
         guard case .submenu(let title, let entries)? = HorizontalPartReplaceMenu.entry(content, browses: true) else {
-            return XCTFail("a submenu")
+            Issue.record("a submenu"); return
         }
-        XCTAssertEqual(title, "Replace")
-        XCTAssertEqual(entries.count, 5)
+        #expect(title == "Replace")
+        #expect(entries.count == 5)
         guard case .separator = entries[3], case .command("Alternate Parts…", .showAlternateParts) = entries[4] else {
-            return XCTFail("a separator, then Alternate Parts…")
+            Issue.record("a separator, then Alternate Parts…"); return
         }
         guard case .submenu(_, let plain)? = HorizontalPartReplaceMenu.entry(content, browses: false) else {
-            return XCTFail("a submenu")
+            Issue.record("a submenu"); return
         }
-        XCTAssertEqual(plain.count, 3, "no Pools pane to show them in")
+        #expect(plain.count == 3, "no Pools pane to show them in")
         guard case .command("Alternate Parts…", .showAlternateParts)? = HorizontalPartReplaceMenu.entry(nil, browses: true) else {
-            return XCTFail("Alternate Parts… alone")
+            Issue.record("Alternate Parts… alone"); return
         }
-        XCTAssertNil(HorizontalPartReplaceMenu.entry(nil, browses: false))
+        #expect(HorizontalPartReplaceMenu.entry(nil, browses: false) == nil)
         // Before the pools are read, the submenu says so.
         guard case .unavailable("Reading the Pools…", _)? = HorizontalPartReplaceMenu.loading.entries.first else {
-            return XCTFail("a dimmed item")
+            Issue.record("a dimmed item"); return
         }
     }
 }

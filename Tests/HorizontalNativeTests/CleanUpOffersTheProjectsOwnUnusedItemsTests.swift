@@ -1,6 +1,6 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Clean Up Project Pool offers, after the cached copies, the items the
@@ -16,7 +16,13 @@ import XCTest
 /// a pool padstack, a package with a padstack and a 3D model, and the part;
 /// beside them a frame, a decal, a stray model, and the frame and via its
 /// `pool.json` names as defaults. One part in its cache is a library's copy.
-final class CleanUpOffersTheProjectsOwnUnusedItemsTests: XCTestCase {
+@Suite(.serialized(on: .poolRegistry, .dispatchSessions)) final class CleanUpOffersTheProjectsOwnUnusedItemsTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private var root: URL!
     private var packageURL: URL!
     private var handle = 0
@@ -28,14 +34,14 @@ final class CleanUpOffersTheProjectsOwnUnusedItemsTests: XCTestCase {
     ]
     private let ownStrays = ["local|frames/own/a4.json", "local|decals/own/logo.json"]
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("horizontal-own-cleanup-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { [root] in try? FileManager.default.removeItem(at: root!) }
-        HorizontalPoolRegistryStore.defaults = try XCTUnwrap(UserDefaults(suiteName: "CleanUpOwnItemsTests-\(UUID().uuidString)"))
+        teardown.add { [root] in try? FileManager.default.removeItem(at: root!) }
+        HorizontalPoolRegistryStore.defaults = try #require(UserDefaults(suiteName: "CleanUpOwnItemsTests-\(UUID().uuidString)"))
         HorizontalPoolLibrary.invalidateCache()
-        addTeardownBlock {
+        teardown.add {
             HorizontalPoolRegistryStore.defaults = .standard
             HorizontalPoolLibrary.invalidateCache()
         }
@@ -43,9 +49,9 @@ final class CleanUpOffersTheProjectsOwnUnusedItemsTests: XCTestCase {
         packageURL = root.appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject().write(to: packageURL)
         try writeTheProjectsOwnItems()
-        let summary = try XCTUnwrap(try result("open_project", ["path": packageURL.path]) as? [String: Any])
-        handle = try XCTUnwrap(summary["handle"] as? Int)
-        addTeardownBlock { [handle] in _ = HorizontalDispatch.call(#"{"jsonrpc":"2.0","id":0,"method":"close_project","params":{"handle":\#(handle)}}"#) }
+        let summary = try #require(try result("open_project", ["path": packageURL.path]) as? [String: Any])
+        handle = try #require(summary["handle"] as? Int)
+        teardown.add { [handle] in _ = HorizontalDispatch.call(#"{"jsonrpc":"2.0","id":0,"method":"close_project","params":{"handle":\#(handle)}}"#) }
     }
 
     // MARK: - The project
@@ -155,19 +161,19 @@ final class CleanUpOffersTheProjectsOwnUnusedItemsTests: XCTestCase {
         }
         let request: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": method, "params": params]
         let requestJSON = String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(HorizontalDispatch.call(requestJSON).utf8)) as? [String: Any])
+        return try #require(JSONSerialization.jsonObject(with: Data(HorizontalDispatch.call(requestJSON).utf8)) as? [String: Any])
     }
 
     private func result(_ method: String, _ params: [String: Any] = [:]) throws -> Any {
         let response = try call(method, params)
         if let error = response["error"] as? [String: Any] {
-            XCTFail("\(method) failed: \(error["message"] ?? error)")
+            Issue.record("\(method) failed: \(error["message"] ?? error)")
         }
-        return try XCTUnwrap(response["result"])
+        return try #require(response["result"])
     }
 
     private func cleanUp(_ params: [String: Any] = [:]) throws -> JSONDictionary {
-        try XCTUnwrap(try result("clean_up_project_pool", params) as? JSONDictionary)
+        try #require(try result("clean_up_project_pool", params) as? JSONDictionary)
     }
 
     // MARK: - What is offered
@@ -176,56 +182,56 @@ final class CleanUpOffersTheProjectsOwnUnusedItemsTests: XCTestCase {
     /// unused, and is listed after the cache's part: each item by its file,
     /// a package with the padstack in its folder, a model by itself. The
     /// frame and via `pool.json` names as the pool's defaults are not.
-    func testTheProjectsOwnUnusedItemsFollowTheCachedOnes() throws {
+    @MainActor @Test func testTheProjectsOwnUnusedItemsFollowTheCachedOnes() throws {
         let review = try review()
-        XCTAssertEqual(review.items.map(\.id), ["part|stray-part"] + ownTree + ownStrays
+        #expect(review.items.map(\.id) == ["part|stray-part"] + ownTree + ownStrays
                        + ["local|3d_models/own/r0603.step", "local|3d_models/own/stray.step"])
-        XCTAssertEqual(review.items.filter(\.isProjectLocal).map(\.id), Array(review.items.map(\.id).dropFirst()))
+        #expect(review.items.filter(\.isProjectLocal).map(\.id) == Array(review.items.map(\.id).dropFirst()))
 
-        let part = try XCTUnwrap(review.items.first { $0.id == "local|parts/own/res.json" })
-        XCTAssertEqual(part.kind, "part")
-        XCTAssertEqual(part.uuid, "part-own")
-        XCTAssertEqual(part.name, "OWN-10K / Twinleaf", "named as the cache's parts are")
-        XCTAssertEqual(part.paths, ["parts/own/res.json"])
+        let part = try #require(review.items.first { $0.id == "local|parts/own/res.json" })
+        #expect(part.kind == "part")
+        #expect(part.uuid == "part-own")
+        #expect(part.name == "OWN-10K / Twinleaf", "named as the cache's parts are")
+        #expect(part.paths == ["parts/own/res.json"])
 
-        let package = try XCTUnwrap(review.items.first { $0.kind == "package" })
-        XCTAssertEqual(package.name, "R0603")
-        XCTAssertEqual(package.paths, ["packages/own/r0603/package.json", "packages/own/r0603/padstacks/pad.json"],
-                       "its folder, with the padstack beside it")
-        XCTAssertEqual(review.items.last?.kind, "model")
-        XCTAssertEqual(review.items.last?.bytes, "stray solid".utf8.count)
+        let package = try #require(review.items.first { $0.kind == "package" })
+        #expect(package.name == "R0603")
+        #expect(package.paths == ["packages/own/r0603/package.json", "packages/own/r0603/padstacks/pad.json"],
+                "its folder, with the padstack beside it")
+        #expect(review.items.last?.kind == "model")
+        #expect(review.items.last?.bytes == "stray solid".utf8.count)
     }
 
     /// Placed on the sheet, the part keeps its tree: entity, unit, both
     /// symbols, package, the pool padstack a pad names and the package's
     /// model. What it never used is still offered.
-    func testWhatTheDesignUsesOfItsOwnStays() throws {
+    @MainActor @Test func testWhatTheDesignUsesOfItsOwnStays() throws {
         _ = try result("apply", ["ops": [["op": "ensure_component", "refdes": "R1", "part": "part-own"]]])
         let block = try JSONHelper.loadDictionary(from: packageURL.appendingPathComponent("top_block.json"))
-        XCTAssertEqual(block.dictionaryMap("components").values.first?.string("part"), "part-own")
+        #expect(block.dictionaryMap("components").values.first?.string("part") == "part-own")
 
-        XCTAssertEqual(try review().items.map(\.id), ["part|stray-part"] + ownStrays + ["local|3d_models/own/stray.step"])
+        #expect(try review().items.map(\.id) == ["part|stray-part"] + ownStrays + ["local|3d_models/own/stray.step"])
 
         _ = try result("apply", ["ops": [["op": "remove_component", "component": "R1"]]])
-        XCTAssertEqual(try review().items.filter(\.isProjectLocal).count, ownTree.count + ownStrays.count + 2,
-                       "taken off the sheet again, it is all unused")
+        #expect(try review().items.filter(\.isProjectLocal).count == ownTree.count + ownStrays.count + 2,
+                "taken off the sheet again, it is all unused")
     }
 
     /// A cached copy and one of the project's own can share a uuid, the
     /// project's overriding the library's. Unused, each is offered under its
     /// own id.
-    func testAnOverriddenCachedCopyIsOfferedBesideTheProjectsOwn() throws {
+    @MainActor @Test func testAnOverriddenCachedCopyIsOfferedBesideTheProjectsOwn() throws {
         try write(part("part-own", mpn: "OWN-10K"), to: "parts/cache/part-own.json")
         let ids = try review().items.map(\.id)
-        XCTAssertEqual(Array(ids.prefix(2)), ["part|part-own", "part|stray-part"])
-        XCTAssertTrue(ids.contains("local|parts/own/res.json"))
-        XCTAssertEqual(Set(ids).count, ids.count, "no two share an id")
+        #expect(Array(ids.prefix(2)) == ["part|part-own", "part|stray-part"])
+        #expect(ids.contains("local|parts/own/res.json"))
+        #expect(Set(ids).count == ids.count, "no two share an id")
     }
 
     /// A package folder that holds another package below is not that
     /// package's alone: it goes as its file. The one below goes as its
     /// folder.
-    func testAPackageWithAnotherBelowItGoesAsItsFileAlone() throws {
+    @MainActor @Test func testAPackageWithAnotherBelowItGoesAsItsFileAlone() throws {
         func package(_ id: String) -> JSONDictionary {
             ["type": "package", "uuid": id, "name": id, "manufacturer": "", "tags": [], "pads": [:], "models": [:],
              "junctions": [:], "lines": [:], "arcs": [:], "texts": [:], "polygons": [:]]
@@ -236,63 +242,63 @@ final class CleanUpOffersTheProjectsOwnUnusedItemsTests: XCTestCase {
         try write(padstack("ps-variant", name: "Its own"), to: "packages/family/variant/padstacks/pad.json")
 
         let items = try review().items
-        XCTAssertEqual(items.first { $0.id == "local|packages/family/package.json" }?.paths, ["packages/family/package.json"])
-        XCTAssertEqual(items.first { $0.id == "local|packages/family/variant/package.json" }?.paths,
-                       ["packages/family/variant/package.json", "packages/family/variant/padstacks/pad.json"])
+        #expect(items.first { $0.id == "local|packages/family/package.json" }?.paths == ["packages/family/package.json"])
+        #expect(items.first { $0.id == "local|packages/family/variant/package.json" }?.paths
+                == ["packages/family/variant/package.json", "packages/family/variant/padstacks/pad.json"])
     }
 
     // MARK: - What a cleanup removes
 
     /// Only the cached copies are chosen to begin with, which is what the
     /// sheet ticks.
-    func testOnlyTheCachedCopiesAreChosenToBeginWith() throws {
+    @MainActor @Test func testOnlyTheCachedCopiesAreChosenToBeginWith() throws {
         let review = try review()
-        XCTAssertEqual(review.defaultSelection, ["part|stray-part"])
-        XCTAssertTrue(review.items.count > 1)
+        #expect(review.defaultSelection == ["part|stray-part"])
+        #expect(review.items.count > 1)
     }
 
     /// A dry run lists the project's own marked `project_local`. Left to
     /// itself the cleanup removes the cache's part and none of them; named,
     /// they go, a package with its folder.
-    func testACleanUpRemovesTheProjectsOwnOnlyWhenNamed() throws {
+    @MainActor @Test func testACleanUpRemovesTheProjectsOwnOnlyWhenNamed() throws {
         let dry = try cleanUp(["dry_run": true])
-        let rows = try XCTUnwrap(dry["items"] as? [JSONDictionary])
-        XCTAssertEqual(rows.count, 1 + ownTree.count + ownStrays.count + 2)
-        XCTAssertEqual(rows.filter { $0.bool("project_local") == true }.compactMap { $0.string("id") }.prefix(ownTree.count).map { $0 }, ownTree)
-        XCTAssertNil(rows.first { $0.string("id") == "part|stray-part" }?["project_local"], "a cached copy is not marked")
-        XCTAssertEqual(dry["remove"] as? [String], ["part|stray-part"], "what it would remove by itself")
+        let rows = try #require(dry["items"] as? [JSONDictionary])
+        #expect(rows.count == 1 + ownTree.count + ownStrays.count + 2)
+        #expect(rows.filter { $0.bool("project_local") == true }.compactMap { $0.string("id") }.prefix(ownTree.count).map { $0 } == ownTree)
+        #expect(rows.first { $0.string("id") == "part|stray-part" }?["project_local"] == nil, "a cached copy is not marked")
+        #expect((dry["remove"] as? [String]) == ["part|stray-part"], "what it would remove by itself")
 
-        let committed = try cleanUp(["plan_digest": try XCTUnwrap(dry.string("plan_digest")),
-                                     "review_digest": try XCTUnwrap(dry.string("review_digest"))])
-        XCTAssertEqual(committed.string("status"), "committed")
-        XCTAssertEqual(committed["remove"] as? [String], ["part|stray-part"])
-        XCTAssertFalse(exists("parts/cache/stray-part.json"))
+        let committed = try cleanUp(["plan_digest": try #require(dry.string("plan_digest")),
+                                     "review_digest": try #require(dry.string("review_digest"))])
+        #expect(committed.string("status") == "committed")
+        #expect((committed["remove"] as? [String]) == ["part|stray-part"])
+        #expect(!exists("parts/cache/stray-part.json"))
         for path in ["parts/own/res.json", "entities/own/resistor.json", "packages/own/r0603/package.json",
                      "3d_models/own/stray.step", "frames/own/a4.json"] {
-            XCTAssertTrue(exists(path), "\(path) is the project's own, and stays")
+            #expect(exists(path), "\(path) is the project's own, and stays")
         }
 
         // Nothing is left in the cache: run again, it removes nothing and
         // still lists what the project keeps.
         let again = try cleanUp()
-        XCTAssertEqual(again["remove"] as? [String], [])
-        XCTAssertEqual((again["items"] as? [JSONDictionary])?.count, ownTree.count + ownStrays.count + 2)
-        XCTAssertTrue(exists("parts/own/res.json"))
+        #expect((again["remove"] as? [String]) == [])
+        #expect((again["items"] as? [JSONDictionary])?.count == ownTree.count + ownStrays.count + 2)
+        #expect(exists("parts/own/res.json"))
 
         // The default frame is not an unused item, so it can't be named.
-        XCTAssertNotNil(try call("clean_up_project_pool", ["remove": ["local|frames/own/default.json"], "dry_run": true])["error"])
+        #expect(try call("clean_up_project_pool", ["remove": ["local|frames/own/default.json"], "dry_run": true])["error"] != nil)
 
         let named = ["local|parts/own/res.json", "local|packages/own/r0603/package.json", "local|3d_models/own/stray.step"]
         let plan = try cleanUp(["dry_run": true, "remove": named])
-        XCTAssertEqual(plan["remove"] as? [String], named)
-        let removed = try cleanUp(["remove": named, "plan_digest": try XCTUnwrap(plan.string("plan_digest")),
-                                   "review_digest": try XCTUnwrap(plan.string("review_digest"))])
-        XCTAssertEqual(removed.string("status"), "committed")
-        XCTAssertFalse(exists("parts/own/res.json"))
-        XCTAssertFalse(exists("packages/own/r0603"), "the package's folder went with it")
-        XCTAssertFalse(exists("3d_models/own/stray.step"))
-        XCTAssertTrue(exists("entities/own/resistor.json"), "not named, it stays")
-        XCTAssertTrue(exists("3d_models/own/r0603.step"))
-        XCTAssertEqual((try result("list_parts") as? [[String: Any]])?.count, 0, "the part has left the project's parts")
+        #expect((plan["remove"] as? [String]) == named)
+        let removed = try cleanUp(["remove": named, "plan_digest": try #require(plan.string("plan_digest")),
+                                   "review_digest": try #require(plan.string("review_digest"))])
+        #expect(removed.string("status") == "committed")
+        #expect(!exists("parts/own/res.json"))
+        #expect(!exists("packages/own/r0603"), "the package's folder went with it")
+        #expect(!exists("3d_models/own/stray.step"))
+        #expect(exists("entities/own/resistor.json"), "not named, it stays")
+        #expect(exists("3d_models/own/r0603.step"))
+        #expect((try result("list_parts") as? [[String: Any]])?.count == 0, "the part has left the project's parts")
     }
 }

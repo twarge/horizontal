@@ -1,13 +1,12 @@
 #if os(macOS)
 import Metal
 import SwiftUI
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 @MainActor
-final class HorizontalMetalMovePatchTests: XCTestCase {
-    func testEndingPreviewRestoresBaseWhenSceneKeyAlreadyMatches() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+@Suite struct HorizontalMetalMovePatchTests {
+    @Test(.requiresMetal) func testEndingPreviewRestoresBaseWhenSceneKeyAlreadyMatches() throws {
         let layer = HorizontalMetalCanvasLayer(device: MTLCreateSystemDefaultDevice())
         let base = line(y: 0)
         let placed = line(y: 1_250_000)
@@ -17,27 +16,25 @@ final class HorizontalMetalMovePatchTests: XCTestCase {
         update(layer, line: base, key: 1)
         update(layer, line: base, key: 1, patch: placed)
         update(layer, line: placed, key: 2, patch: line(y: 2_500_000))
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 4).first?.from.y, 2_500_000)
+        #expect(layer.residentLineEndpoints(compositeGroup: 4).first?.from.y == 2_500_000)
         update(layer, line: placed, key: 2)
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 4).first?.from.y, 1_250_000)
+        #expect(layer.residentLineEndpoints(compositeGroup: 4).first?.from.y == 1_250_000)
     }
 
-    func testCancellingPreviewRestoresUnchangedBaseAndSelectionBuffers() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testCancellingPreviewRestoresUnchangedBaseAndSelectionBuffers() throws {
         for group in [0, 4] {
             let layer = HorizontalMetalCanvasLayer(device: MTLCreateSystemDefaultDevice())
             let base = line(y: 0, group: group)
             update(layer, line: base, key: 1, patch: line(y: 1_250_000, group: group))
             update(layer, line: base, key: 1)
-            XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: group).first?.from.y, 0)
+            #expect(layer.residentLineEndpoints(compositeGroup: group).first?.from.y == 0)
         }
     }
 
     /// A turn during a move (122) rides the translation patches: each is where
     /// the move puts its run of the resident scene, turn and shift together,
     /// and the buffers apply only what changed since the last one.
-    func testTurnedTranslationPatchesPlaceTheResidentRunFromTheBase() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testTurnedTranslationPatchesPlaceTheResidentRunFromTheBase() throws {
         let layer = HorizontalMetalCanvasLayer(device: MTLCreateSystemDefaultDevice())
         let base = line(y: 0)
         func placed(x: Double, y: Double, angle: Int) -> HorizontalMetalBufferPatches {
@@ -50,31 +47,30 @@ final class HorizontalMetalMovePatchTests: XCTestCase {
         }
 
         update(layer, line: base, key: 1, patches: placed(x: 1_000_000, y: 0, angle: 0))
-        XCTAssertEqual(resident()?.from, SIMD2(1_000_000, 0))
-        XCTAssertEqual(resident()?.to, SIMD2(3_500_000, 0))
+        #expect(resident()?.from == SIMD2(1_000_000, 0))
+        #expect(resident()?.to == SIMD2(3_500_000, 0))
         // A quarter turn anticlockwise about the origin, then the shift.
         update(layer, line: base, key: 1, patches: placed(x: 1_000_000, y: 0, angle: 16_384))
-        XCTAssertEqual(resident()?.from, SIMD2(1_000_000, 0))
-        XCTAssertEqual(resident()?.to, SIMD2(1_000_000, 2_500_000))
+        #expect(resident()?.from == SIMD2(1_000_000, 0))
+        #expect(resident()?.to == SIMD2(1_000_000, 2_500_000))
         update(layer, line: base, key: 1, patches: placed(x: 0, y: 0, angle: 32_768))
-        XCTAssertEqual(resident()?.from, SIMD2(0, 0))
-        XCTAssertEqual(resident()?.to, SIMD2(-2_500_000, 0))
+        #expect(resident()?.from == SIMD2(0, 0))
+        #expect(resident()?.to == SIMD2(-2_500_000, 0))
         update(layer, line: base, key: 1, patches: placed(x: 0, y: 5_000_000, angle: -16_384))
-        XCTAssertEqual(resident()?.from, SIMD2(0, 5_000_000))
-        XCTAssertEqual(resident()?.to, SIMD2(0, 2_500_000))
+        #expect(resident()?.from == SIMD2(0, 5_000_000))
+        #expect(resident()?.to == SIMD2(0, 2_500_000))
         // A plain shift again, and the base once the move is over.
         update(layer, line: base, key: 1, patches: placed(x: 5_000_000, y: 0, angle: 0))
-        XCTAssertEqual(resident()?.from, SIMD2(5_000_000, 0))
-        XCTAssertEqual(resident()?.to, SIMD2(7_500_000, 0))
+        #expect(resident()?.from == SIMD2(5_000_000, 0))
+        #expect(resident()?.to == SIMD2(7_500_000, 0))
         update(layer, line: base, key: 1)
-        XCTAssertEqual(resident()?.from, SIMD2(0, 0))
-        XCTAssertEqual(resident()?.to, SIMD2(2_500_000, 0))
+        #expect(resident()?.from == SIMD2(0, 0))
+        #expect(resident()?.to == SIMD2(2_500_000, 0))
     }
 
     /// A text a turn redraws is written over the translation that also covers
     /// it, on every pass, so the translation's own work on it never shows.
-    func testRedrawPatchesLandOverTheTranslationsTheyOverlap() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testRedrawPatchesLandOverTheTranslationsTheyOverlap() throws {
         let layer = HorizontalMetalCanvasLayer(device: MTLCreateSystemDefaultDevice())
         let base = line(y: 0)
         func frame(shift: Double) -> HorizontalMetalBufferPatches {
@@ -87,12 +83,12 @@ final class HorizontalMetalMovePatchTests: XCTestCase {
             return patches
         }
         update(layer, line: base, key: 1, patches: frame(shift: 0))
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 4).first?.from, SIMD2(0, 7_500_000))
+        #expect(layer.residentLineEndpoints(compositeGroup: 4).first?.from == SIMD2(0, 7_500_000))
         update(layer, line: base, key: 1, patches: frame(shift: 1_250_000))
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 4).first?.from, SIMD2(1_250_000, 7_500_000))
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 4).first?.to, SIMD2(3_750_000, 7_500_000))
+        #expect(layer.residentLineEndpoints(compositeGroup: 4).first?.from == SIMD2(1_250_000, 7_500_000))
+        #expect(layer.residentLineEndpoints(compositeGroup: 4).first?.to == SIMD2(3_750_000, 7_500_000))
         update(layer, line: base, key: 1)
-        XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 4).first?.from, SIMD2(0, 0))
+        #expect(layer.residentLineEndpoints(compositeGroup: 4).first?.from == SIMD2(0, 0))
     }
 
     /// A buffer uploaded whole again during a move starts its runs over from
@@ -102,8 +98,7 @@ final class HorizontalMetalMovePatchTests: XCTestCase {
     /// buffer over, so the selection's handles, which had not been uploaded
     /// again, were moved by the whole move once more each step: a track's end
     /// marks ran ahead of the package and track moved with them.
-    func testABufferUploadedAgainDuringAMoveLeavesTheOthersWhereTheMovePutThem() throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required") }
+    @Test(.requiresMetal) func testABufferUploadedAgainDuringAMoveLeavesTheOthersWhereTheMovePutThem() throws {
         let layer = HorizontalMetalCanvasLayer(device: MTLCreateSystemDefaultDevice())
         let handle = HorizontalMetalHandlePrimitive(
             center: .init(x: 0, y: 1_000_000), outerColor: HorizontalMetalRGBA(Color.yellow), innerColor: HorizontalMetalRGBA(Color.black))
@@ -127,14 +122,14 @@ final class HorizontalMetalMovePatchTests: XCTestCase {
 
         for (index, shift) in [1_000_000.0, 2_000_000, 3_000_000].enumerated() {
             step(shift: shift, lineKey: 10 + index, handleKey: 1)
-            XCTAssertEqual(layer.residentHandleCenters(), [SIMD2(Float(shift), 1_000_000)], "the handle where the move put it")
-            XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 0).first?.from, SIMD2(Float(shift), 0), "and the outline")
+            #expect(layer.residentHandleCenters() == [SIMD2(Float(shift), 1_000_000)], "the handle where the move put it")
+            #expect(layer.residentLineEndpoints(compositeGroup: 0).first?.from == SIMD2(Float(shift), 0), "and the outline")
         }
         // And the other way round: the handles uploaded again, the lines not.
         for (index, shift) in [4_000_000.0, 5_000_000].enumerated() {
             step(shift: shift, lineKey: 12, handleKey: 2 + index)
-            XCTAssertEqual(layer.residentHandleCenters(), [SIMD2(Float(shift), 1_000_000)])
-            XCTAssertEqual(layer.residentLineEndpoints(compositeGroup: 0).first?.from, SIMD2(Float(shift), 0))
+            #expect(layer.residentHandleCenters() == [SIMD2(Float(shift), 1_000_000)])
+            #expect(layer.residentLineEndpoints(compositeGroup: 0).first?.from == SIMD2(Float(shift), 0))
         }
     }
 

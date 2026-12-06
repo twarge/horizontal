@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A route started on a pad a track already leaves continues that track: its
 /// width, and whether the width is the rules', as a route started on the
 /// track itself does. A bare pad still takes the rules' width.
-final class RouteFromPadContinuesItsTrackTests: XCTestCase {
+@Suite struct RouteFromPadContinuesItsTrackTests {
     private let top = HorizontalBoardLayers.topCopper
     private let bottom = HorizontalBoardLayers.bottomCopper
     private let pad = HorizontalPoint(x: 2_000_000, y: 3_000_000)
@@ -39,64 +40,64 @@ final class RouteFromPadContinuesItsTrackTests: XCTestCase {
             net: "vcc", layer: top, rules: rules, tracks: tracks)
     }
 
-    func testAPadWithOneTrackGivesThatTracksWidth() {
+    @Test func testAPadWithOneTrackGivesThatTracksWidth() {
         let existing = track("t", to: HorizontalPoint(x: 5_000_000, y: 3_000_000), width: 330_000)
         let width = start(tracks: [existing])
-        XCTAssertEqual(width, .init(width: 330_000, source: .track(id: "t")))
+        #expect(width == .init(width: 330_000, source: .track(id: "t")))
         // A width of the track's own: what the route lays isn't the rules'.
-        XCTAssertFalse(width.source.isRule)
+        #expect(!width.source.isRule)
 
         // The track may run to the pad as well as from it.
         var reversed = existing
         reversed.from = existing.to
         reversed.to = pad
-        XCTAssertEqual(start(tracks: [reversed]), .init(width: 330_000, source: .track(id: "t")))
+        #expect(start(tracks: [reversed]) == .init(width: 330_000, source: .track(id: "t")))
     }
 
-    func testAPadWhoseTrackFollowsTheRulesGivesTheRulesWidth() {
+    @Test func testAPadWhoseTrackFollowsTheRulesGivesTheRulesWidth() {
         // The track's width is stale; the rule's is the one the route takes,
         // and what it lays follows the rules as the track does.
         let existing = track("t", to: HorizontalPoint(x: 5_000_000, y: 3_000_000), width: 330_000, fromRules: true)
         let width = start(tracks: [existing])
-        XCTAssertEqual(width, .init(width: 500_000, source: .rule(id: "all")))
-        XCTAssertTrue(width.source.isRule)
+        #expect(width == .init(width: 500_000, source: .rule(id: "all")))
+        #expect(width.source.isRule)
     }
 
-    func testAPadWithNoTrackTakesTheRulesWidthAsBefore() {
-        XCTAssertNil(BoardTrackRouting.startTrack(at: pad, onPad: true, layer: top, tracks: []))
-        XCTAssertEqual(start(tracks: []), .init(width: 500_000, source: .rule(id: "all")))
+    @Test func testAPadWithNoTrackTakesTheRulesWidthAsBefore() {
+        #expect(BoardTrackRouting.startTrack(at: pad, onPad: true, layer: top, tracks: []) == nil)
+        #expect(start(tracks: []) == .init(width: 500_000, source: .rule(id: "all")))
         // A custom width doesn't hold on a pad.
-        XCTAssertEqual(start(explicit: 420_000, tracks: []), .init(width: 500_000, source: .rule(id: "all")))
+        #expect(start(explicit: 420_000, tracks: []) == .init(width: 500_000, source: .rule(id: "all")))
     }
 
-    func testACustomWidthGivesWayToThePadsTrackAsItDoesToATrack() {
+    @Test func testACustomWidthGivesWayToThePadsTrackAsItDoesToATrack() {
         let existing = track("t", to: HorizontalPoint(x: 5_000_000, y: 3_000_000), width: 330_000)
         let onPad = start(explicit: 420_000, tracks: [existing])
         // The same start on the track itself, off any pad.
         let onTrack = HorizontalRouteWidth.start(
             explicit: 420_000, startTrack: existing, net: "vcc", layer: top, rules: rules, tracks: [existing])
-        XCTAssertEqual(onPad, .init(width: 330_000, source: .track(id: "t")))
-        XCTAssertEqual(onPad, onTrack)
+        #expect(onPad == .init(width: 330_000, source: .track(id: "t")))
+        #expect(onPad == onTrack)
     }
 
-    func testATrackPassingOverThePadOrOnAnotherLayerDoesNotCount() {
+    @Test func testATrackPassingOverThePadOrOnAnotherLayerDoesNotCount() {
         // Through the pad's center, ending on neither side of it.
         let passing = HorizontalSegment(
             id: "through", from: HorizontalPoint(x: 0, y: 3_000_000), to: HorizontalPoint(x: 5_000_000, y: 3_000_000),
             width: 330_000, layer: top, netID: "vcc")
         let below = track("below", to: HorizontalPoint(x: 5_000_000, y: 3_000_000), width: 330_000, layer: bottom)
-        XCTAssertNil(BoardTrackRouting.startTrack(at: pad, onPad: true, layer: top, tracks: [passing, below]))
-        XCTAssertEqual(start(tracks: [passing, below]), .init(width: 500_000, source: .rule(id: "all")))
+        #expect(BoardTrackRouting.startTrack(at: pad, onPad: true, layer: top, tracks: [passing, below]) == nil)
+        #expect(start(tracks: [passing, below]) == .init(width: 500_000, source: .rule(id: "all")))
         // Off a pad the track under the point is still the one continued.
-        XCTAssertEqual(start(onPad: false, tracks: [passing]), .init(width: 330_000, source: .track(id: "through")))
+        #expect(start(onPad: false, tracks: [passing]) == .init(width: 330_000, source: .track(id: "through")))
     }
 
-    func testOfSeveralTracksLeavingThePadTheWidestIsContinued() {
+    @Test func testOfSeveralTracksLeavingThePadTheWidestIsContinued() {
         let narrow = track("narrow", to: HorizontalPoint(x: 5_000_000, y: 3_000_000), width: 200_000)
         let wide = track("wide", to: HorizontalPoint(x: 2_000_000, y: 6_000_000), width: 800_000)
         let alsoWide = track("also-wide", to: HorizontalPoint(x: 0, y: 3_000_000), width: 800_000)
         // Whatever the board's order; of equally wide ones, the first.
-        XCTAssertEqual(start(tracks: [narrow, wide, alsoWide]), .init(width: 800_000, source: .track(id: "wide")))
-        XCTAssertEqual(start(tracks: [alsoWide, wide, narrow]), .init(width: 800_000, source: .track(id: "also-wide")))
+        #expect(start(tracks: [narrow, wide, alsoWide]) == .init(width: 800_000, source: .track(id: "wide")))
+        #expect(start(tracks: [alsoWide, wide, narrow]) == .init(width: 800_000, source: .track(id: "also-wide")))
     }
 }

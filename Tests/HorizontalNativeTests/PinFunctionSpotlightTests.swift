@@ -1,12 +1,12 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// The pin Spotlight: every pin of a microcontroller that offers a function
 /// (`USART1_TX`), lit as pins on the schematic and as pads on the board,
 /// and a click on a free one moving the function's net there.
-final class PinFunctionSpotlightTests: XCTestCase {
+@Suite final class PinFunctionSpotlightTests {
     private struct MCU {
         var items: [JSONDictionary]
         var part: String
@@ -63,14 +63,14 @@ final class PinFunctionSpotlightTests: XCTestCase {
     private var session: HorizontalDispatchSession!
     private var handle = 0
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("pin-functions-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject(blankBoard: true).write(to: root)
         session = HorizontalDispatchSession()
         handle = try session.open(url: root).handle
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -89,18 +89,18 @@ final class PinFunctionSpotlightTests: XCTestCase {
     @discardableResult
     private func apply(_ ops: [JSONDictionary], _ extra: JSONDictionary = [:]) throws -> JSONDictionary {
         let response = try call("apply", extra.merging(["ops": ops]) { new, _ in new })
-        XCTAssertNil(response["error"], "\(response)")
-        return try XCTUnwrap(response["result"] as? JSONDictionary)
+        #expect(response["error"] == nil, "\(response)")
+        return try #require(response["result"] as? JSONDictionary)
     }
 
     private func error(_ ops: [JSONDictionary]) throws -> String {
         let response = try call("apply", ["ops": ops])
-        return try XCTUnwrap((response["error"] as? JSONDictionary)?.string("message"), "expected an error: \(response)")
+        return try #require((response["error"] as? JSONDictionary)?.string("message"), "expected an error: \(response)")
     }
 
     private func pins() throws -> [String: JSONDictionary] {
         let response = try call("get_component", ["refdes": "U1"])
-        let rows = try XCTUnwrap(response["result"] as? JSONDictionary, "\(response)").dictionaryArray("pins")
+        let rows = try #require(response["result"] as? JSONDictionary, "\(response)").dictionaryArray("pins")
         return Dictionary(uniqueKeysWithValues: rows.map { ($0.string("pin") ?? "", $0) })
     }
 
@@ -130,133 +130,133 @@ final class PinFunctionSpotlightTests: XCTestCase {
 
     private func spotlight(askedFrom name: String? = nil, _ mcu: MCU, function: String = "usart1_tx") throws -> HorizontalPinFunctionSpotlight {
         let entry = try session.entry(handle: handle)
-        let component = try XCTUnwrap(entry.index.component(refdes: "U1"))
+        let component = try #require(entry.index.component(refdes: "U1"))
         let path = name.flatMap { mcu.pins[$0] }.map { "\(mcu.gate)/\($0)" }
-        return try XCTUnwrap(HorizontalPinFunctionSpotlight(component: component, askedFrom: path, function: function))
+        return try #require(HorizontalPinFunctionSpotlight(component: component, askedFrom: path, function: function))
     }
 
-    func testAnAlternateNameHoldsEachFunctionItJoinsWithASlash() {
-        XCTAssertEqual(HorizontalPinFunctions.names(in: "SPI1_SCK/I2S1_CK"), ["SPI1_SCK", "I2S1_CK"])
-        XCTAssertEqual(HorizontalPinFunctions.names(in: "USART1_TX"), ["USART1_TX"])
-        XCTAssertEqual(HorizontalPinFunctions.names(in: ["TIM2_CH3", "SPI1_SCK/USART1_TX", "USART1_TX"]),
-                       ["SPI1_SCK", "TIM2_CH3", "USART1_TX"], "each once, in natural order")
-        XCTAssertTrue(HorizontalPinFunctions.offers("SPI1_SCK/USART1_TX", "usart1_tx"))
-        XCTAssertFalse(HorizontalPinFunctions.offers("USART1_TX", "USART1_T"), "a whole name, not a prefix")
+    @MainActor @Test func testAnAlternateNameHoldsEachFunctionItJoinsWithASlash() {
+        #expect(HorizontalPinFunctions.names(in: "SPI1_SCK/I2S1_CK") == ["SPI1_SCK", "I2S1_CK"])
+        #expect(HorizontalPinFunctions.names(in: "USART1_TX") == ["USART1_TX"])
+        #expect(HorizontalPinFunctions.names(in: ["TIM2_CH3", "SPI1_SCK/USART1_TX", "USART1_TX"])
+                == ["SPI1_SCK", "TIM2_CH3", "USART1_TX"], "each once, in natural order")
+        #expect(HorizontalPinFunctions.offers("SPI1_SCK/USART1_TX", "usart1_tx"))
+        #expect(!HorizontalPinFunctions.offers("USART1_TX", "USART1_T"), "a whole name, not a prefix")
     }
 
-    func testEveryPinOfferingTheFunctionIsLitAndStandsAsItIs() throws {
+    @MainActor @Test func testEveryPinOfferingTheFunctionIsLitAndStandsAsItIs() throws {
         let mcu = mcu()
         try placed(mcu)
         // Asked from a free pin: the pin drawn as the function carries it.
         let lit = try spotlight(askedFrom: "PB6", mcu)
-        XCTAssertEqual(lit.function, "USART1_TX", "as the unit spells it")
-        XCTAssertEqual(lit.pins.map(\.name), ["PA2", "PA9", "PB6"], "PA10 offers USART1_RX only")
-        XCTAssertEqual(lit.pins.map(\.standing), [.taken, .carrying, .free])
-        XCTAssertEqual(lit.carrying?.name, "PA9")
-        XCTAssertEqual(lit.pin(padID: try XCTUnwrap(mcu.pads["PB6"]))?.name, "PB6", "each with its pad")
-        XCTAssertNil(lit.pin(padID: try XCTUnwrap(mcu.pads["VSS"])))
-        XCTAssertTrue(lit.summary.contains("click a free one (PB6) to move it from PA9"), lit.summary)
+        #expect(lit.function == "USART1_TX", "as the unit spells it")
+        #expect(lit.pins.map(\.name) == ["PA2", "PA9", "PB6"], "PA10 offers USART1_RX only")
+        #expect(lit.pins.map(\.standing) == [.taken, .carrying, .free])
+        #expect(lit.carrying?.name == "PA9")
+        #expect(lit.pin(padID: try unwrap(mcu.pads["PB6"]))?.name == "PB6", "each with its pad")
+        #expect(lit.pin(padID: try unwrap(mcu.pads["VSS"])) == nil)
+        #expect(lit.summary.contains("click a free one (PB6) to move it from PA9"), Comment(rawValue: lit.summary))
 
         // Asked from a pin on a net, that pin carries it, drawn as it or not.
-        XCTAssertEqual(try spotlight(askedFrom: "PA2", mcu).carrying?.name, "PA2")
+        #expect(try spotlight(askedFrom: "PA2", mcu).carrying?.name == "PA2")
         // A function no pin offers lights nothing.
         let entry = try session.entry(handle: handle)
-        XCTAssertNil(HorizontalPinFunctionSpotlight(component: try XCTUnwrap(entry.index.component(refdes: "U1")), function: "CAN1_TX"))
+        #expect(HorizontalPinFunctionSpotlight(component: try unwrap(entry.index.component(refdes: "U1")), function: "CAN1_TX") == nil)
     }
 
-    func testTheSheetLightsOnlyThosePinsAndTheBoardOnlyTheirPads() throws {
+    @MainActor @Test func testTheSheetLightsOnlyThosePinsAndTheBoardOnlyTheirPads() throws {
         let mcu = mcu()
         let drawn = try placed(mcu)
         var lit = try spotlight(askedFrom: "PA9", mcu)
         let project = try session.entry(handle: handle).project
-        let sheet = try XCTUnwrap(project.schematic?.sheets.first)
+        let sheet = try #require(project.schematic?.sheets.first)
         let keys = lit.pinKeys(in: sheet)
-        XCTAssertEqual(keys, Set(["PA9", "PB6", "PA2"].compactMap { mcu.pins[$0] }.map { "\(drawn.symbol)/\($0)" }))
+        #expect(keys == Set(["PA9", "PB6", "PA2"].compactMap { mcu.pins[$0] }.map { "\(drawn.symbol)/\($0)" }))
 
         let subset = SchematicHighlightSubset.sheet(sheet, netIDs: [], componentIDs: [], pinKeys: keys)
-        XCTAssertEqual(Set(subset.symbolPins.compactMap { HorizontalPinFunctionSpotlight.pinKey(forGeometryID: $0.id) }), keys)
-        XCTAssertFalse(subset.symbolPins.isEmpty)
-        XCTAssertTrue(subset.symbols.isEmpty, "the symbol's body stays dimmed")
-        XCTAssertTrue(subset.netLines.isEmpty, "and so does the wiring")
+        #expect(Set(subset.symbolPins.compactMap { HorizontalPinFunctionSpotlight.pinKey(forGeometryID: $0.id) }) == keys)
+        #expect(!subset.symbolPins.isEmpty)
+        #expect(subset.symbols.isEmpty, "the symbol's body stays dimmed")
+        #expect(subset.netLines.isEmpty, "and so does the wiring")
         let names = subset.symbolTexts.filter { $0.id.contains("/pin-name/") }
-        XCTAssertEqual(names.count, 3, "each lit pin with its name")
-        XCTAssertTrue(SchematicHighlightSubset.sheet(sheet, netIDs: [], componentIDs: []).symbolPins.isEmpty, "none without a Spotlight")
+        #expect(names.count == 3, "each lit pin with its name")
+        #expect(SchematicHighlightSubset.sheet(sheet, netIDs: [], componentIDs: []).symbolPins.isEmpty, "none without a Spotlight")
 
-        let board = try XCTUnwrap(project.board)
-        let package = try XCTUnwrap(board.packages.first)
-        lit.boardComponentIDs = [try XCTUnwrap(package.componentID).lowercased()]
+        let board = try #require(project.board)
+        let package = try #require(board.packages.first)
+        lit.boardComponentIDs = [try #require(package.componentID).lowercased()]
         let paths = lit.padPaths(in: board)
-        XCTAssertEqual(paths, Set(["PA9", "PB6", "PA2"].compactMap { mcu.pads[$0] }.map { "\(package.id.lowercased())/\($0)" }))
+        #expect(paths == Set(["PA9", "PB6", "PA2"].compactMap { mcu.pads[$0] }.map { "\(package.id.lowercased())/\($0)" }))
         let boardSubset = BoardHighlightSubset.board(board, netIDs: [], componentIDs: [], padPaths: paths)
-        XCTAssertEqual(Set(boardSubset.packagePads.compactMap { HorizontalBoard.padPath(forPadPolygonID: $0.id) }), paths)
-        XCTAssertTrue(boardSubset.packages.isEmpty)
+        #expect(Set(boardSubset.packagePads.compactMap { HorizontalBoard.padPath(forPadPolygonID: $0.id) }) == paths)
+        #expect(boardSubset.packages.isEmpty)
 
         // The pad under a point is found as its component's.
-        let center = try XCTUnwrap(board.packagePadPositions["\(package.id.lowercased())/\(try XCTUnwrap(mcu.pads["PB6"]))"])
-        let pad = try XCTUnwrap(HorizontalPinFunctionMenu.pad(at: center, in: board))
-        XCTAssertEqual(pad.padID, mcu.pads["PB6"])
-        XCTAssertEqual(pad.componentID, package.componentID?.lowercased())
-        XCTAssertNil(HorizontalPinFunctionMenu.pad(at: HorizontalPoint(x: center.x + 50_000_000, y: center.y), in: board))
+        let center = try #require(board.packagePadPositions["\(package.id.lowercased())/\(try unwrap(mcu.pads["PB6"]))"])
+        let pad = try #require(HorizontalPinFunctionMenu.pad(at: center, in: board))
+        #expect(pad.padID == mcu.pads["PB6"])
+        #expect(pad.componentID == package.componentID?.lowercased())
+        #expect(HorizontalPinFunctionMenu.pad(at: HorizontalPoint(x: center.x + 50_000_000, y: center.y), in: board) == nil)
     }
 
-    func testMovingTheFunctionTakesItsNetItsWiresAndItsName() throws {
+    @MainActor @Test func testMovingTheFunctionTakesItsNetItsWiresAndItsName() throws {
         let mcu = mcu()
         try placed(mcu)
         let lit = try spotlight(askedFrom: "PA9", mcu)
-        let free = try XCTUnwrap(lit.pins.first { $0.name == "PB6" })
-        XCTAssertNil(lit.move(to: try XCTUnwrap(lit.pins.first { $0.name == "PA2" })), "a taken pin takes nothing")
-        let edit = try XCTUnwrap(lit.move(to: free))
-        XCTAssertEqual(edit.actionName, "Move USART1_TX to PB6")
-        let change = try XCTUnwrap(try apply(edit.ops).dictionaryArray("changes").first)
-        XCTAssertEqual(change.string("to_pin_name"), "PB6")
-        XCTAssertEqual((change["net_lines"] as? [String])?.count, 1)
+        let free = try #require(lit.pins.first { $0.name == "PB6" })
+        #expect(lit.move(to: try unwrap(lit.pins.first { $0.name == "PA2" })) == nil, "a taken pin takes nothing")
+        let edit = try #require(lit.move(to: free))
+        #expect(edit.actionName == "Move USART1_TX to PB6")
+        let change = try #require(try apply(edit.ops).dictionaryArray("changes").first)
+        #expect(change.string("to_pin_name") == "PB6")
+        #expect((change["net_lines"] as? [String])?.count == 1)
 
         let rows = try pins()
-        XCTAssertEqual(rows["PB6"]?.string("net"), "TX")
-        XCTAssertEqual(chosen(rows["PB6"]), ["USART1_TX"])
-        XCTAssertNil(rows["PA9"]?.string("net"))
-        XCTAssertNil(rows["PA9"]?["selected"], "the old pin is back to its own name")
-        let lines = try XCTUnwrap(try call("list_net_lines", ["net": "TX"])["result"] as? [JSONDictionary])
-        XCTAssertEqual(lines.count, 1)
-        XCTAssertEqual(lines.first?.dictionary("from")?.string("pin_name"), "PB6", "the wire ends on the new pin")
+        #expect(rows["PB6"]?.string("net") == "TX")
+        #expect(chosen(rows["PB6"]) == ["USART1_TX"])
+        #expect(rows["PA9"]?.string("net") == nil)
+        #expect(rows["PA9"]?["selected"] == nil, "the old pin is back to its own name")
+        let lines = try #require(try call("list_net_lines", ["net": "TX"])["result"] as? [JSONDictionary])
+        #expect(lines.count == 1)
+        #expect(lines.first?.dictionary("from")?.string("pin_name") == "PB6", "the wire ends on the new pin")
 
         // The Spotlight made again from the new pin: the pins have traded places.
         let after = try spotlight(askedFrom: "PB6", mcu)
-        XCTAssertEqual(after.pins.map(\.standing), [.taken, .free, .carrying])
+        #expect(after.pins.map(\.standing) == [.taken, .free, .carrying])
     }
 
-    func testTheMoveKeepsWhatElseTheOldPinShowed() throws {
+    @MainActor @Test func testTheMoveKeepsWhatElseTheOldPinShowed() throws {
         let mcu = mcu()
         try placed(mcu)
         try apply([["op": "set_pin_alternate", "component": "U1", "pin": "PA9", "alternate": ["USART1_TX", "TIM1_CH2"],
                     "use_primary_name": true]])
         try apply([["op": "move_pin_net", "component": "U1", "pin": "PA9", "to_pin": "PB6", "function": "USART1_TX"]])
         let rows = try pins()
-        XCTAssertEqual(chosen(rows["PA9"]), ["TIM1_CH2"])
+        #expect(chosen(rows["PA9"]) == ["TIM1_CH2"])
         // Without a function only the net moves.
         try apply([["op": "move_pin_net", "component": "U1", "pin": "PB6", "to_pin": "PA9"]])
         let back = try pins()
-        XCTAssertEqual(back["PA9"]?.string("net"), "TX")
-        XCTAssertEqual(chosen(back["PB6"]), ["USART1_TX"], "what it is drawn as is left")
+        #expect(back["PA9"]?.string("net") == "TX")
+        #expect(chosen(back["PB6"]) == ["USART1_TX"], "what it is drawn as is left")
     }
 
-    func testANetMovesOnlyFromAPinOnOneToAPinThatIsFree() throws {
+    @MainActor @Test func testANetMovesOnlyFromAPinOnOneToAPinThatIsFree() throws {
         let mcu = mcu()
         try placed(mcu)
         let taken = try error([["op": "move_pin_net", "component": "U1", "pin": "PA9", "to_pin": "PA2"]])
-        XCTAssertTrue(taken.contains("PA2 is on SCK"), taken)
+        #expect(taken.contains("PA2 is on SCK"), Comment(rawValue: taken))
         let nothing = try error([["op": "move_pin_net", "component": "U1", "pin": "PB6", "to_pin": "PA10"]])
-        XCTAssertTrue(nothing.contains("on no net"), nothing)
+        #expect(nothing.contains("on no net"), Comment(rawValue: nothing))
         let unoffered = try error([["op": "move_pin_net", "component": "U1", "pin": "PA9", "to_pin": "PA10", "function": "USART1_TX"]])
-        XCTAssertTrue(unoffered.contains("USART1_RX"), "the alternates the pin does offer: \(unoffered)")
+        #expect(unoffered.contains("USART1_RX"), "the alternates the pin does offer: \(unoffered)")
         try apply([["op": "set_no_connect", "component": "U1", "pin": "PB6"]])
         let marked = try error([["op": "move_pin_net", "component": "U1", "pin": "PA9", "to_pin": "PB6"]])
-        XCTAssertTrue(marked.contains("no-connect"), marked)
-        XCTAssertEqual(try spotlight(askedFrom: "PA9", mcu).pins.first { $0.name == "PB6" }?.standing, .taken, "a pin marked NC isn't free")
-        XCTAssertEqual(try pins()["PA9"]?.string("net"), "TX", "and nothing moved")
+        #expect(marked.contains("no-connect"), Comment(rawValue: marked))
+        #expect(try spotlight(askedFrom: "PA9", mcu).pins.first { $0.name == "PB6" }?.standing == .taken, "a pin marked NC isn't free")
+        #expect(try pins()["PA9"]?.string("net") == "TX", "and nothing moved")
     }
 
-    func testTheMenuOffersEachFunctionAndTheMoveToAFreePin() throws {
+    @MainActor @Test func testTheMenuOffersEachFunctionAndTheMoveToAFreePin() throws {
         let mcu = mcu()
         try placed(mcu)
         let lit = try spotlight(askedFrom: "PA9", mcu)
@@ -267,7 +267,7 @@ final class PinFunctionSpotlightTests: XCTestCase {
             padTarget: { _, _ in nil }
         )
         func target(_ name: String) throws -> HorizontalPinFunctionTarget {
-            HorizontalPinFunctionTarget(componentID: lit.componentID, gateID: mcu.gate, pinID: try XCTUnwrap(mcu.pins[name]), pinName: name,
+            HorizontalPinFunctionTarget(componentID: lit.componentID, gateID: mcu.gate, pinID: try #require(mcu.pins[name]), pinName: name,
                                         functions: HorizontalPinFunctions.names(in: Self.alternates[name] ?? []))
         }
         func titles(_ entries: [HorizontalTargetItemMenuEntry]) -> [String] {
@@ -279,32 +279,32 @@ final class PinFunctionSpotlightTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(titles(HorizontalPinFunctionMenu.entries(for: try target("PB6"), actions: actions)),
-                       ["Move USART1_TX to PB6", "Spotlight Pins Offering ▸", "I2C1_SCL", "USART1_TX"])
-        XCTAssertEqual(titles(HorizontalPinFunctionMenu.entries(for: try target("PA10"), actions: actions)),
-                       ["Spotlight Pins Offering USART1_RX"], "one function needs no submenu, and PA10 isn't lit")
-        XCTAssertEqual(titles(HorizontalPinFunctionMenu.entries(for: try target("PA2"), actions: actions)),
-                       ["Spotlight Pins Offering ▸", "SPI1_SCK", "TIM2_CH3", "USART1_TX"], "a taken pin is offered no move")
-        XCTAssertTrue(HorizontalPinFunctionMenu.entries(for: try target("VSS"), actions: actions).isEmpty)
+        #expect(titles(HorizontalPinFunctionMenu.entries(for: try target("PB6"), actions: actions))
+                == ["Move USART1_TX to PB6", "Spotlight Pins Offering ▸", "I2C1_SCL", "USART1_TX"])
+        #expect(titles(HorizontalPinFunctionMenu.entries(for: try target("PA10"), actions: actions))
+                == ["Spotlight Pins Offering USART1_RX"], "one function needs no submenu, and PA10 isn't lit")
+        #expect(titles(HorizontalPinFunctionMenu.entries(for: try target("PA2"), actions: actions))
+                == ["Spotlight Pins Offering ▸", "SPI1_SCK", "TIM2_CH3", "USART1_TX"], "a taken pin is offered no move")
+        #expect(HorizontalPinFunctionMenu.entries(for: try target("VSS"), actions: actions).isEmpty)
         var readOnly = actions
         readOnly.canMove = false
-        XCTAssertNil(HorizontalPinFunctionMenu.movable(try target("PB6"), actions: readOnly))
+        #expect(HorizontalPinFunctionMenu.movable(try target("PB6"), actions: readOnly) == nil)
 
         // The pin under the pointer on the sheet, with what it offers.
-        let sheet = try XCTUnwrap(try session.entry(handle: handle).project.schematic?.sheets.first)
-        let stem = try XCTUnwrap(sheet.symbolPins.first {
+        let sheet = try #require(try session.entry(handle: handle).project.schematic?.sheets.first)
+        let stem = try #require(sheet.symbolPins.first {
             $0.id.lowercased().hasSuffix("/pin/\(mcu.pins["PB6"] ?? "")")
         })
-        let found = try XCTUnwrap(HorizontalPinFunctionMenu.target(at: stem.from, in: sheet))
-        XCTAssertEqual(found.pinName, "PB6")
-        XCTAssertEqual(found.functions, ["I2C1_SCL", "USART1_TX"])
-        XCTAssertNotNil(HorizontalPinFunctionMenu.movable(found, actions: actions))
+        let found = try #require(HorizontalPinFunctionMenu.target(at: stem.from, in: sheet))
+        #expect(found.pinName == "PB6")
+        #expect(found.functions == ["I2C1_SCL", "USART1_TX"])
+        #expect(HorizontalPinFunctionMenu.movable(found, actions: actions) != nil)
     }
 
     /// Units written before `alt_names` keep a pin's alternates as a bare
     /// `names` array; the sheet reads them under the ids Horizon derives,
     /// which a component's choice names.
-    func testASheetReadsAlternatesAUnitStillWritesAsAnArrayOfNames() throws {
+    @MainActor @Test func testASheetReadsAlternatesAUnitStillWritesAsAnArrayOfNames() throws {
         let mcu = mcu()
         var items = mcu.items
         var unit = items[0]
@@ -322,12 +322,12 @@ final class PinFunctionSpotlightTests: XCTestCase {
             ["op": "place_symbol", "component": "U1", "x_mm": 100, "y_mm": 100],
             ["op": "set_pin_alternate", "component": "U1", "pin": "PB6", "alternate": "USART1_TX"]
         ], ["pool_items": items])
-        let sheet = try XCTUnwrap(try session.entry(handle: handle).project.schematic?.sheets.first)
-        let pin = try XCTUnwrap(sheet.symbols.first?.symbolPinNames.first { $0.primaryName == "PB6" })
-        XCTAssertEqual(pin.alternateNames.map(\.name), ["I2C1_SCL", "USART1_TX"])
-        XCTAssertEqual(pin.alternateNames.first { $0.name == "USART1_TX" }?.id, UUID.horizonAlternatePinNameID(index: 1))
-        XCTAssertEqual(pin.state.pinNames, [UUID.horizonAlternatePinNameID(index: 1)], "the choice names the same id")
-        XCTAssertEqual(HorizontalPinFunctionMenu.target(at: sheet.symbolPins.first { $0.id.hasSuffix("/pin/\(pin.id)") }?.from, in: sheet)?.functions,
-                       ["I2C1_SCL", "USART1_TX"])
+        let sheet = try #require(try session.entry(handle: handle).project.schematic?.sheets.first)
+        let pin = try #require(sheet.symbols.first?.symbolPinNames.first { $0.primaryName == "PB6" })
+        #expect(pin.alternateNames.map(\.name) == ["I2C1_SCL", "USART1_TX"])
+        #expect(pin.alternateNames.first { $0.name == "USART1_TX" }?.id == UUID.horizonAlternatePinNameID(index: 1))
+        #expect(pin.state.pinNames == [UUID.horizonAlternatePinNameID(index: 1)], "the choice names the same id")
+        #expect(HorizontalPinFunctionMenu.target(at: sheet.symbolPins.first { $0.id.hasSuffix("/pin/\(pin.id)") }?.from, in: sheet)?.functions
+                == ["I2C1_SCL", "USART1_TX"])
     }
 }

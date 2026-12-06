@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 import CryptoKit
 @testable import HorizontalNative
 
@@ -19,14 +20,14 @@ import CryptoKit
 ///
 /// The board lives outside the repository, so these skip when it is absent —
 /// including on CI. Point `HORIZONTAL_GOLDEN_BOARD` at the board's `.hprj` to run them.
-final class PlaneFillGoldenTests: XCTestCase {
+@Suite(.requiresGoldenBoard) struct PlaneFillGoldenTests {
     private static let defaultBoardPath = ""
 
     private func loadGoldenBoard() throws -> HorizontalBoard {
         let path = ProcessInfo.processInfo.environment["HORIZONTAL_GOLDEN_BOARD"]
             ?? Self.defaultBoardPath
         guard FileManager.default.fileExists(atPath: path) else {
-            throw XCTSkip("golden board not present at \(path)")
+            try Test.cancel("golden board not present at \(path)")
         }
 
         // The board is a real design that lives outside this repository and gets
@@ -40,7 +41,7 @@ final class PlaneFillGoldenTests: XCTestCase {
         if let data = try? Data(contentsOf: boardJSON) {
             let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             guard digest == randiShortBoardSHA256 else {
-                throw XCTSkip("""
+                try Test.cancel("""
                     The golden board has been edited since these fills were captured \
                     (board.json is \(digest.prefix(12))…, expected \
                     \(randiShortBoardSHA256.prefix(12))…). This is not a code failure. \
@@ -51,7 +52,7 @@ final class PlaneFillGoldenTests: XCTestCase {
         }
 
         let project = try HorizontalProject.load(from: URL(fileURLWithPath: path))
-        return try XCTUnwrap(project.board, "golden board carries no board")
+        return try #require(project.board, "golden board carries no board")
     }
 
     /// Area is compared to a tolerance rather than exactly: it is a sum of cross
@@ -61,39 +62,39 @@ final class PlaneFillGoldenTests: XCTestCase {
     /// double holds area to roughly 1e-12 mm².
     private let areaToleranceMM2 = 1e-6
 
-    func testPouredFillsMatchTheGolden() throws {
+    @Test func testPouredFillsMatchTheGolden() throws {
         let board = try loadGoldenBoard()
         let poured = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board)
         let byID = Dictionary(uniqueKeysWithValues: poured.planes.map { ($0.id, $0) })
 
-        XCTAssertEqual(poured.planes.count, randiShortPlaneFills.count,
-                       "the golden was captured from a board with a different plane count")
+        #expect(poured.planes.count == randiShortPlaneFills.count,
+                "the golden was captured from a board with a different plane count")
 
         for golden in randiShortPlaneFills {
-            let plane = try XCTUnwrap(byID[golden.id], "golden plane \(golden.id) is missing")
+            let plane = try #require(byID[golden.id], "golden plane \(golden.id) is missing")
             let digest = PlaneFillDigest(plane)
             let label = "\(golden.id.prefix(8)) (layer \(golden.layer), priority \(golden.priority))"
 
-            XCTAssertEqual(digest.fragmentCount, golden.fragments, "\(label): fragment count")
-            XCTAssertEqual(digest.holeCount, golden.holes, "\(label): hole count")
-            XCTAssertEqual(digest.areaMM2, golden.areaMM2, accuracy: areaToleranceMM2,
-                           "\(label): poured copper area")
+            #expect(digest.fragmentCount == golden.fragments, "\(label): fragment count")
+            #expect(digest.holeCount == golden.holes, "\(label): hole count")
+            expectEqual(digest.areaMM2, golden.areaMM2, accuracy: areaToleranceMM2,
+                        "\(label): poured copper area")
         }
     }
 
     /// The cache must not change what is poured, only how long it takes — so a
     /// warm pour has to match the same golden.
-    func testCachedPourMatchesTheGolden() throws {
+    @Test func testCachedPourMatchesTheGolden() throws {
         let board = try loadGoldenBoard()
         let warm = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board, cache: HorizontalPlanePourCache())
         let second = HorizontalBoardPlaneUpdater.updateAllPlanes(in: warm.board, cache: warm.cache).board
         let byID = Dictionary(uniqueKeysWithValues: second.planes.map { ($0.id, $0) })
 
         for golden in randiShortPlaneFills {
-            let digest = PlaneFillDigest(try XCTUnwrap(byID[golden.id]))
-            XCTAssertEqual(digest.fragmentCount, golden.fragments, "\(golden.id.prefix(8)): fragments")
-            XCTAssertEqual(digest.areaMM2, golden.areaMM2, accuracy: areaToleranceMM2,
-                           "\(golden.id.prefix(8)): area")
+            let digest = PlaneFillDigest(try #require(byID[golden.id]))
+            #expect(digest.fragmentCount == golden.fragments, "\(golden.id.prefix(8)): fragments")
+            expectEqual(digest.areaMM2, golden.areaMM2, accuracy: areaToleranceMM2,
+                        "\(golden.id.prefix(8)): area")
         }
     }
 
@@ -104,43 +105,43 @@ final class PlaneFillGoldenTests: XCTestCase {
     /// anchors a fragment only on the layers its copper is on, as Horizon's
     /// orphan test has it. Anchored on every layer, planes 6b0f8dd6 and
     /// b0b31a1f kept two orphan fragments each.
-    func testPourAfterRecomputeMatchesTheGolden() throws {
+    @Test func testPourAfterRecomputeMatchesTheGolden() throws {
         let board = HorizontalBoardConnectivity.recompute(try loadGoldenBoard())
-        XCTAssertFalse(board.junctionNetIDs.isEmpty, "recompute should give the junctions nets")
+        #expect(!board.junctionNetIDs.isEmpty, "recompute should give the junctions nets")
         let poured = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board)
         let byID = Dictionary(uniqueKeysWithValues: poured.planes.map { ($0.id, $0) })
 
         for golden in randiShortPlaneFills {
-            let digest = PlaneFillDigest(try XCTUnwrap(byID[golden.id]))
+            let digest = PlaneFillDigest(try #require(byID[golden.id]))
             let label = "\(golden.id.prefix(8)) (layer \(golden.layer), priority \(golden.priority))"
-            XCTAssertEqual(digest.fragmentCount, golden.fragments, "\(label): fragment count")
-            XCTAssertEqual(digest.holeCount, golden.holes, "\(label): hole count")
-            XCTAssertEqual(digest.areaMM2, golden.areaMM2, accuracy: areaToleranceMM2,
-                           "\(label): poured copper area")
+            #expect(digest.fragmentCount == golden.fragments, "\(label): fragment count")
+            #expect(digest.holeCount == golden.holes, "\(label): hole count")
+            expectEqual(digest.areaMM2, golden.areaMM2, accuracy: areaToleranceMM2,
+                        "\(label): poured copper area")
         }
     }
 
     /// Guards the harness itself: if the digest were not reproducible, every
     /// failure above would be noise. Pouring twice in one process must agree
     /// exactly — no tolerance.
-    func testTheDigestIsReproducible() throws {
+    @Test func testTheDigestIsReproducible() throws {
         let board = try loadGoldenBoard()
         let first = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.map(PlaneFillDigest.init)
         let second = HorizontalBoardPlaneUpdater.updateAllPlanes(in: board).planes.map(PlaneFillDigest.init)
 
-        XCTAssertEqual(first.map(\.fragmentCount), second.map(\.fragmentCount))
-        XCTAssertEqual(first.map(\.holeCount), second.map(\.holeCount))
-        XCTAssertEqual(first.map(\.areaMM2), second.map(\.areaMM2))
+        #expect(first.map(\.fragmentCount) == second.map(\.fragmentCount))
+        #expect(first.map(\.holeCount) == second.map(\.holeCount))
+        #expect(first.map(\.areaMM2) == second.map(\.areaMM2))
     }
 
     /// The board the golden was captured from must still be the board being
     /// poured — otherwise the table silently stops meaning anything.
-    func testTheGoldenDescribesThisBoard() throws {
+    @Test func testTheGoldenDescribesThisBoard() throws {
         let board = try loadGoldenBoard()
         for golden in randiShortPlaneFills {
-            let plane = try XCTUnwrap(board.planes.first { $0.id == golden.id })
-            XCTAssertEqual(plane.layer, golden.layer, "\(golden.id.prefix(8)): layer moved")
-            XCTAssertEqual(plane.priority, golden.priority, "\(golden.id.prefix(8)): priority moved")
+            let plane = try #require(board.planes.first { $0.id == golden.id })
+            #expect(plane.layer == golden.layer, "\(golden.id.prefix(8)): layer moved")
+            #expect(plane.priority == golden.priority, "\(golden.id.prefix(8)): priority moved")
         }
     }
 }

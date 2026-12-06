@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Guards the `renderBoundsPoints` fix: it must be a valid, simple (non
 /// self-intersecting) rectangle so it works as a clip polygon for plane text
 /// cutouts — not the old 5-point Z-order bowtie.
-final class HorizontalTextBoundsTests: XCTestCase {
+@Suite struct HorizontalTextBoundsTests {
     private func makeText() -> HorizontalText {
         HorizontalText(
             id: "t1",
@@ -15,21 +16,21 @@ final class HorizontalTextBoundsTests: XCTestCase {
             angle: 0)
     }
 
-    func testBoundsIsFourCornerSimpleRectangle() {
+    @Test func testBoundsIsFourCornerSimpleRectangle() {
         let points = makeText().renderBoundsPoints
-        XCTAssertEqual(points.count, 4, "should be exactly 4 corners (no appended position point)")
+        #expect(points.count == 4, "should be exactly 4 corners (no appended position point)")
 
         // Proper rectangle winding: consecutive edges are axis-aligned and the
         // polygon is convex with positive area (not a bowtie).
         let area = signedArea(points)
-        XCTAssertGreaterThan(abs(area), 0, "non-degenerate area")
+        #expect(abs(area) > 0, "non-degenerate area")
 
         // A bowtie self-intersects; a simple rectangle does not. Check no two
         // non-adjacent edges cross.
-        XCTAssertFalse(isSelfIntersecting(points), "bounds polygon must be simple, not a bowtie")
+        #expect(!isSelfIntersecting(points), "bounds polygon must be simple, not a bowtie")
     }
 
-    func testMultilineTextFlowsFromAnchorUsingResultingMirrorState() {
+    @Test func testMultilineTextFlowsFromAnchorUsingResultingMirrorState() {
         let size = 21.0
         let lineSkip = size * 1.35
         let anchor = HorizontalPoint(x: 100, y: 200)
@@ -70,8 +71,7 @@ final class HorizontalTextBoundsTests: XCTestCase {
         first: HorizontalPoint,
         second: HorizontalPoint,
         size: Double,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         func singleLine(at position: HorizontalPoint) -> [(HorizontalPoint, HorizontalPoint)] {
             HorizontalOutlineTextRenderer.outlineSegments(
@@ -80,12 +80,12 @@ final class HorizontalTextBoundsTests: XCTestCase {
         }
 
         let expected = singleLine(at: first) + singleLine(at: second)
-        XCTAssertEqual(actual.count, expected.count, file: file, line: line)
+        #expect(actual.count == expected.count, sourceLocation: sourceLocation)
         for (actualSegment, expectedSegment) in zip(actual, expected) {
-            XCTAssertEqual(actualSegment.0.x, expectedSegment.0.x, accuracy: 1e-9, file: file, line: line)
-            XCTAssertEqual(actualSegment.0.y, expectedSegment.0.y, accuracy: 1e-9, file: file, line: line)
-            XCTAssertEqual(actualSegment.1.x, expectedSegment.1.x, accuracy: 1e-9, file: file, line: line)
-            XCTAssertEqual(actualSegment.1.y, expectedSegment.1.y, accuracy: 1e-9, file: file, line: line)
+            expectEqual(actualSegment.0.x, expectedSegment.0.x, accuracy: 1e-9, sourceLocation: sourceLocation)
+            expectEqual(actualSegment.0.y, expectedSegment.0.y, accuracy: 1e-9, sourceLocation: sourceLocation)
+            expectEqual(actualSegment.1.x, expectedSegment.1.x, accuracy: 1e-9, sourceLocation: sourceLocation)
+            expectEqual(actualSegment.1.y, expectedSegment.1.y, accuracy: 1e-9, sourceLocation: sourceLocation)
         }
     }
 

@@ -80,8 +80,13 @@ private final class PourLog: @unchecked Sendable {
         }
     }
 
+    /// How long a test waits for a pour that should land. A pour runs on the
+    /// shared task pool, which the tests running beside this one keep busy,
+    /// so this is generous; a test that passes stops waiting when it lands.
+    private nonisolated static let pourLimit: TimeInterval = 30
+
     private func settle(_ predicate: () -> Bool) async -> Bool {
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(Self.pourLimit)
         while !predicate(), Date() < deadline {
             try? await Task.sleep(for: .milliseconds(5))
         }
@@ -267,7 +272,7 @@ private final class PourLog: @unchecked Sendable {
 
         // The live channel waits on its connection queue, never the main
         // thread, which the pour lands on.
-        let waited = await Task.detached { activity.waitUntilIdle(timeout: 5) }.value
+        let waited = await Task.detached { activity.waitUntilIdle(timeout: Self.pourLimit) }.value
         #expect(waited)
         #expect(delivered, "the wait ends only after the fills are in")
     }

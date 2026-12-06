@@ -11,7 +11,7 @@ import SwiftUI
 /// they are from one of the instance's parts. The board is
 /// `BlockLayoutFixture`'s: each instance's R1, R2 and R3 in a row 5 mm apart,
 /// pads at ±0.75 mm, I2 20 mm right of I1.
-@Suite(.serialized(on: .appKit)) final class BlockInstanceOfTrackTests {
+@Suite(.serialized(on: .appKit, .dispatchSessions)) final class BlockInstanceOfTrackTests {
     private var fixture: BlockLayoutFixture!
     private let mm = 1_000_000.0
 
@@ -155,7 +155,7 @@ import SwiftUI
 /// inspector's track group says which instance and has the button, and the
 /// copy lays the track out in the other instance as one undo step.
 @MainActor
-@Suite(.serialized(on: .appKit)) final class BlockInstanceOfTrackCanvasTests {
+@Suite(.serialized(on: .appKit, .dispatchSessions)) final class BlockInstanceOfTrackCanvasTests {
     @MainActor private final class State: ObservableObject {
         @Published var board: HorizontalBoard
         @Published var command: HorizontalSelectionPropertyChangeCommand?

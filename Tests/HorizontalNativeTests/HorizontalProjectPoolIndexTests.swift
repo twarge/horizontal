@@ -1,22 +1,22 @@
 import Foundation
 import HorizontalProjectIO
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// A project pool's own items: Horizon indexes the whole pool directory, so a
 /// part made in the project (by its editors, or by a generator) sits wherever
 /// they put it under its kind's directory, named for what it is, rather than
 /// at `<kind>/cache/<uuid>.json`. The loaders find them all the same.
-final class HorizontalProjectPoolIndexTests: XCTestCase {
+@Suite final class HorizontalProjectPoolIndexTests {
     private var root: URL!
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("HorizontalProjectPoolIndexTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -54,15 +54,15 @@ final class HorizontalProjectPoolIndexTests: XCTestCase {
             try put("pool/symbols/cache/symbol-1.json", cachedSymbol)
         }
 
-        var schematic = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(archive.regularFileData(relativePath: "top_schematic.json"))) as? JSONDictionary)
-        let sheetID = try XCTUnwrap(schematic.dictionaryMap("sheets").keys.first)
+        var schematic = try #require(JSONSerialization.jsonObject(with: unwrap(archive.regularFileData(relativePath: "top_schematic.json"))) as? JSONDictionary)
+        let sheetID = try #require(schematic.dictionaryMap("sheets").keys.first)
         schematic["sheets"] = [sheetID: [
             "name": "Sheet", "index": 1,
             "symbols": ["placed": ["symbol": "symbol-1", "component": "component-1", "gate": "gate-1",
                                    "placement": ["shift": [0, 0], "angle": 0, "mirror": false]]],
         ]]
         try put("top_schematic.json", schematic)
-        var block = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
+        var block = try #require(JSONSerialization.jsonObject(with: unwrap(archive.regularFileData(relativePath: "top_block.json"))) as? JSONDictionary)
         block["components"] = ["component-1": ["refdes": "W1", "value": "", "part": "part-1", "entity": "entity-1", "connections": [:]]]
         try put("top_block.json", block)
 
@@ -71,39 +71,39 @@ final class HorizontalProjectPoolIndexTests: XCTestCase {
         return try HorizontalProject.load(from: url)
     }
 
-    func testTheProjectsOwnItemsLoadWhereverThePoolKeepsThem() throws {
+    @Test func testTheProjectsOwnItemsLoadWhereverThePoolKeepsThem() throws {
         let project = try loadProject()
-        XCTAssertFalse(project.diagnostics.contains { $0.message.contains("Could not resolve") },
-                       project.diagnostics.map(\.message).joined(separator: "\n"))
+        #expect(!(project.diagnostics.contains { $0.message.contains("Could not resolve") }),
+                Comment(rawValue: project.diagnostics.map(\.message).joined(separator: "\n")))
 
-        let sheet = try XCTUnwrap(project.schematic?.sheets.first)
-        let pin = try XCTUnwrap(sheet.symbolPins.first, "the symbol under symbols/mine/ is drawn")
-        XCTAssertEqual(abs(pin.to.x - pin.from.x) + abs(pin.to.y - pin.from.y), 2_500_000)
-        let component = try XCTUnwrap(sheet.componentInfo["component-1"])
-        XCTAssertEqual(component.gateSymbolIDs.values.first, "symbol-1")
-        XCTAssertEqual(component.details?.mpn, "WIDGET-1")
-        XCTAssertEqual(component.details?.packageName, "WDG-1")
+        let sheet = try #require(project.schematic?.sheets.first)
+        let pin = try #require(sheet.symbolPins.first, "the symbol under symbols/mine/ is drawn")
+        #expect(abs(pin.to.x - pin.from.x) + abs(pin.to.y - pin.from.y) == 2_500_000)
+        let component = try #require(sheet.componentInfo["component-1"])
+        #expect(component.gateSymbolIDs.values.first == "symbol-1")
+        #expect(component.details?.mpn == "WIDGET-1")
+        #expect(component.details?.packageName == "WDG-1")
 
-        let part = try XCTUnwrap(project.poolParts.first { $0.id == "part-1" }, "the part list offers the project's own part")
-        XCTAssertEqual(part.mpn, "WIDGET-1")
-        XCTAssertEqual(part.packageName, "WDG-1")
-        XCTAssertEqual(part.refdesPrefix, "W")
-        XCTAssertEqual(part.gates.map(\.symbolID), ["symbol-1"])
+        let part = try #require(project.poolParts.first { $0.id == "part-1" }, "the part list offers the project's own part")
+        #expect(part.mpn == "WIDGET-1")
+        #expect(part.packageName == "WDG-1")
+        #expect(part.refdesPrefix == "W")
+        #expect(part.gates.map(\.symbolID) == ["symbol-1"])
 
         let poolURL = project.baseURL.appendingPathComponent("pool")
-        XCTAssertEqual(HorizontalSchematic.projectPoolFrames(poolURL: poolURL).map(\.name), ["Our frame"])
-        XCTAssertEqual(HorizontalPoolPart.loadCached(id: "PART-1", from: poolURL)?.mpn, "WIDGET-1")
+        #expect(HorizontalSchematic.projectPoolFrames(poolURL: poolURL).map(\.name) == ["Our frame"])
+        #expect(HorizontalPoolPart.loadCached(id: "PART-1", from: poolURL)?.mpn == "WIDGET-1")
     }
 
-    func testACacheCopyOfTheSameUUIDIsTheOneDrawn() throws {
+    @Test func testACacheCopyOfTheSameUUIDIsTheOneDrawn() throws {
         let project = try loadProject(cachedSymbol: symbol(pinLength: 5_000_000))
-        let pin = try XCTUnwrap(project.schematic?.sheets.first?.symbolPins.first)
-        XCTAssertEqual(abs(pin.to.x - pin.from.x) + abs(pin.to.y - pin.from.y), 5_000_000)
-        XCTAssertEqual(project.poolParts.first { $0.id == "part-1" }?.gates.map(\.symbolID), ["symbol-1"],
-                       "one symbol however many files carry its uuid")
+        let pin = try #require(project.schematic?.sheets.first?.symbolPins.first)
+        #expect(abs(pin.to.x - pin.from.x) + abs(pin.to.y - pin.from.y) == 5_000_000)
+        #expect(project.poolParts.first { $0.id == "part-1" }?.gates.map(\.symbolID) == ["symbol-1"],
+                "one symbol however many files carry its uuid")
     }
 
-    func testABoardPlacesTheProjectsOwnPackage() throws {
+    @Test func testABoardPlacesTheProjectsOwnPackage() throws {
         let pool = root.appendingPathComponent("pool", isDirectory: true)
         try write(["type": "package", "uuid": "package-1", "name": "WDG-1", "pads": [:], "polygons": [
             "polygon-1": ["layer": HorizontalBoardLayers.topCopper, "parameter_class": "", "vertices": [
@@ -129,30 +129,30 @@ final class HorizontalProjectPoolIndexTests: XCTestCase {
             poolURL: pool,
             diagnostics: &diagnostics
         )
-        XCTAssertEqual(board.packages.count, 1, diagnostics.map(\.message).joined(separator: "\n"))
-        XCTAssertEqual(board.packagePolygons.count, 1, "the package under packages/mine/ draws its artwork")
+        #expect(board.packages.count == 1, Comment(rawValue: diagnostics.map(\.message).joined(separator: "\n")))
+        #expect(board.packagePolygons.count == 1, "the package under packages/mine/ draws its artwork")
     }
 
-    func testTheIndexSeesFilesAddedAndRemovedAndLeavesTheCacheOut() throws {
+    @Test func testTheIndexSeesFilesAddedAndRemovedAndLeavesTheCacheOut() throws {
         let pool = root.appendingPathComponent("pool", isDirectory: true)
         try write(["type": "pool", "uuid": HorizontalProjectArchive.projectPoolUUID], to: "pool.json", in: pool)
         try write(["type": "symbol", "uuid": "A"], to: "symbols/mine/A.json", in: pool)
         try write(["type": "symbol", "uuid": "cached"], to: "symbols/cache/cached.json", in: pool)
         // Another kind's file in the directory isn't a symbol.
         try write(["type": "unit", "uuid": "stray"], to: "symbols/mine/Stray.json", in: pool)
-        XCTAssertEqual(Set(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool).keys), ["a"])
+        #expect(Set(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool).keys) == ["a"])
 
         try write(["type": "symbol", "uuid": "b"], to: "symbols/mine/deeper/B.json", in: pool)
-        XCTAssertEqual(Set(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool).keys), ["a", "b"])
+        #expect(Set(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool).keys) == ["a", "b"])
         try FileManager.default.removeItem(at: pool.appendingPathComponent("symbols/mine/A.json"))
-        XCTAssertEqual(Set(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool).keys), ["b"])
-        XCTAssertEqual(HorizontalProjectPoolIndex.url(.symbol, "B", poolURL: pool)?.lastPathComponent, "B.json")
+        #expect(Set(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool).keys) == ["b"])
+        #expect(HorizontalProjectPoolIndex.url(.symbol, "B", poolURL: pool)?.lastPathComponent == "B.json")
     }
 
-    func testAPoolThatIsNotAProjectsIsNotWalked() throws {
+    @Test func testAPoolThatIsNotAProjectsIsNotWalked() throws {
         let pool = root.appendingPathComponent("horizon-pool", isDirectory: true)
         try write(["type": "pool", "uuid": "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6", "name": "horizon-pool"], to: "pool.json", in: pool)
         try write(["type": "symbol", "uuid": "a"], to: "symbols/passive/A.json", in: pool)
-        XCTAssertEqual(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool), [:])
+        #expect(HorizontalProjectPoolIndex.items(.symbol, poolURL: pool) == [:])
     }
 }

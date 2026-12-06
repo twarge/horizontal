@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Measures the router index against a real board.
@@ -11,14 +12,14 @@ import XCTest
 /// Deliberately asserts nothing about elapsed time, following
 /// `BoardMovePerfBenchmarkTests`. A timing assertion fails on a busy machine and
 /// teaches everyone to ignore it; the numbers are written out to be read.
-final class RouterIndexBenchmarkTests: XCTestCase {
-    func testIndexPerformanceOnARealBoard() throws {
+@Suite struct RouterIndexBenchmarkTests {
+    @Test(.requiresGoldenBoard) func testIndexPerformanceOnARealBoard() throws {
         let path = ProcessInfo.processInfo.environment["HORIZONTAL_GOLDEN_BOARD"]
             ?? ""
         guard FileManager.default.fileExists(atPath: path) else {
-            throw XCTSkip("no real board available")
+            try Test.cancel("no real board available")
         }
-        let board = try XCTUnwrap(HorizontalProject.load(from: URL(fileURLWithPath: path)).board)
+        let board = try #require(HorizontalProject.load(from: URL(fileURLWithPath: path)).board)
 
         let extractStart = DispatchTime.now().uptimeNanoseconds
         let world = HorizontalRouterWorld.extract(from: board)
@@ -28,7 +29,7 @@ final class RouterIndexBenchmarkTests: XCTestCase {
         let index = HorizontalRouterIndex(world: world)
         let buildMs = Double(DispatchTime.now().uptimeNanoseconds - buildStart) / 1_000_000
 
-        XCTAssertFalse(index.obstacles.isEmpty, "a real board must produce obstacles")
+        #expect(!index.obstacles.isEmpty, "a real board must produce obstacles")
 
         // A track-sized probe swept over the board, which is the shape of query
         // the router makes while dragging.

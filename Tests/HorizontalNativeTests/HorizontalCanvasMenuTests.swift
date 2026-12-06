@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// A right-click on empty canvas shows the canvas's own menu: Paste, which
 /// says when there is nothing to paste, Select All, and the tools the canvas
 /// has. There used to be no menu there at all.
-final class HorizontalCanvasMenuTests: XCTestCase {
+@Suite struct HorizontalCanvasMenuTests {
     /// What a canvas can do, as its handler set reports it.
     private func actions(_ configure: (inout HorizontalCanvasCommandActions) -> Void = { _ in }) -> HorizontalCanvasCommandActions {
         var actions = HorizontalCanvasCommandActions(
@@ -41,7 +42,7 @@ final class HorizontalCanvasMenuTests: XCTestCase {
         return nil
     }
 
-    func testASchematicSheetOffersPasteSelectAllAndItsTools() {
+    @Test func testASchematicSheetOffersPasteSelectAllAndItsTools() {
         let sheet = actions {
             $0.canPasteSelection = true
             $0.canDrawNetLine = true
@@ -52,31 +53,31 @@ final class HorizontalCanvasMenuTests: XCTestCase {
             $0.canDrawGraphics = true
         }
         let entries = HorizontalCanvasMenu.entries(for: sheet, pasteUnavailableReason: nil)
-        XCTAssertEqual(titles(entries), [
+        #expect(titles(entries) == [
             "Paste", "Select All", "-",
             "Draw Net Line", "Place Net Label", "Place Power Symbol…", "Place Bus Label…", "-",
             "Add Text…", "Draw [Line, Line Rectangle, Line Circle, Arc, Polygon, Polygon Rectangle, Polygon Circle]",
         ])
-        XCTAssertEqual(command("Paste", in: entries), "pasteSelection")
-        XCTAssertEqual(command("Select All", in: entries), "selectAll")
-        XCTAssertEqual(command("Draw Net Line", in: entries), "drawNetLine")
+        #expect(command("Paste", in: entries) == "pasteSelection")
+        #expect(command("Select All", in: entries) == "selectAll")
+        #expect(command("Draw Net Line", in: entries) == "drawNetLine")
     }
 
-    func testPasteSaysWhenTheClipboardHoldsNothingToPaste() {
+    @Test func testPasteSaysWhenTheClipboardHoldsNothingToPaste() {
         let sheet = actions { $0.canPasteSelection = true }
         let entries = HorizontalCanvasMenu.entries(for: sheet, pasteUnavailableReason: "Nothing copied from a schematic is on the clipboard.")
-        XCTAssertEqual(titles(entries), ["Paste (Nothing copied from a schematic is on the clipboard.)", "Select All"])
-        XCTAssertNil(command("Paste", in: entries), "dimmed, it runs nothing")
+        #expect(titles(entries) == ["Paste (Nothing copied from a schematic is on the clipboard.)", "Select All"])
+        #expect(command("Paste", in: entries) == nil, "dimmed, it runs nothing")
     }
 
     /// Locked, the canvas pastes nothing and has no tools: nothing is dimmed
     /// in their place, as the tool rail shows a locked document no tools.
-    func testALockedDocumentsMenuIsSelectAllAlone() {
+    @Test func testALockedDocumentsMenuIsSelectAllAlone() {
         let entries = HorizontalCanvasMenu.entries(for: actions(), pasteUnavailableReason: "Nothing copied from a schematic is on the clipboard.")
-        XCTAssertEqual(titles(entries), ["Select All"])
+        #expect(titles(entries) == ["Select All"])
     }
 
-    func testABoardOffersItsCopperAndDrawingTools() {
+    @Test func testABoardOffersItsCopperAndDrawingTools() {
         let board = actions {
             $0.canPasteSelection = true
             $0.canDrawTrack = true
@@ -90,7 +91,7 @@ final class HorizontalCanvasMenuTests: XCTestCase {
             $0.canUpdateAllPlanes = true
         }
         let entries = HorizontalCanvasMenu.entries(for: board, pasteUnavailableReason: nil)
-        XCTAssertEqual(titles(entries), [
+        #expect(titles(entries) == [
             "Paste", "Select All", "-",
             "Draw Track", "Place Via…", "Place Board Hole…", "-",
             "Add Text…", "Draw Plane", "Draw Dimension", "Place Decal…", "-",
@@ -100,23 +101,23 @@ final class HorizontalCanvasMenuTests: XCTestCase {
 
     /// A symbol editor's P places a pin and reaches it as the board's Place
     /// Pad: there the menu names the pin, once.
-    func testASymbolEditorPlacesPinsNotPads() {
+    @Test func testASymbolEditorPlacesPinsNotPads() {
         let symbol = actions {
             $0.canPlacePad = true
             $0.canPlacePin = true
             $0.canPlaceRefdesAndValue = true
             $0.canPlaceDot = true
         }
-        XCTAssertEqual(titles(HorizontalCanvasMenu.entries(for: symbol, pasteUnavailableReason: nil)),
-                       ["Select All", "-", "Place Pin", "Place Reference and Value", "Place Dot"])
+        #expect(titles(HorizontalCanvasMenu.entries(for: symbol, pasteUnavailableReason: nil))
+                == ["Select All", "-", "Place Pin", "Place Reference and Value", "Place Dot"])
         let padstack = actions {
             $0.canPlaceShape = true
             $0.canPlaceHole = true
         }
-        XCTAssertEqual(titles(HorizontalCanvasMenu.entries(for: padstack, pasteUnavailableReason: nil)),
-                       ["Select All", "-", "Place Shape [Circle, Rectangle, Obround]", "Place Hole [Round, Slot]"])
+        #expect(titles(HorizontalCanvasMenu.entries(for: padstack, pasteUnavailableReason: nil))
+                == ["Select All", "-", "Place Shape [Circle, Rectangle, Obround]", "Place Hole [Round, Slot]"])
         let package = actions { $0.canPlacePad = true }
-        XCTAssertEqual(titles(HorizontalCanvasMenu.entries(for: package, pasteUnavailableReason: nil)),
-                       ["Select All", "-", "Place Pad…"])
+        #expect(titles(HorizontalCanvasMenu.entries(for: package, pasteUnavailableReason: nil))
+                == ["Select All", "-", "Place Pad…"])
     }
 }

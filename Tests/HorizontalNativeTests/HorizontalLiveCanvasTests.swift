@@ -1,14 +1,14 @@
 import AppKit
 import MetalKit
 import SwiftUI
-import XCTest
+import Testing
 import HorizontalProjectIO
 @testable import HorizontalNative
 
 /// Mount the real workspace and issue live edits. Export renders and document
 /// stand-ins cannot detect a canvas that keeps displaying an old scene.
 @MainActor
-final class HorizontalLiveCanvasTests: XCTestCase {
+@Suite(.serialized(on: .appKit, .standardDefaults, .dispatchSessions)) struct HorizontalLiveCanvasTests {
     private final class DocumentState: ObservableObject {
         @Published var document: HorizontalProjectContents
         init(_ archive: HorizontalProjectArchive) {
@@ -42,27 +42,26 @@ final class HorizontalLiveCanvasTests: XCTestCase {
         var result = [HorizontalMetalCanvasLayer]()
         if let metal = view as? MTKView, let renderer = metal.delegate as? HorizontalMetalBackdropView.Renderer,
            let layer = renderer.layer(labeled: "Metal overlay") {
-            XCTAssertFalse(metal.isOpaque, "A canvas's Metal view must not occlude the views under it")
+            #expect(!metal.isOpaque, "A canvas's Metal view must not occlude the views under it")
             result.append(layer)
         }
         return result + view.subviews.flatMap { renderers(in: $0) }
     }
 
-    func testDocumentURLAliasKeepsWorkspaceIdentity() throws {
+    @Test func testDocumentURLAliasKeepsWorkspaceIdentity() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("identity-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let alias = directory.appendingPathComponent("alias")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: directory)
         try Data().write(to: directory.appendingPathComponent("board.hprj"))
-        XCTAssertEqual(ProjectDocumentView.documentIdentity(alias.appendingPathComponent("board.hprj")),
-                       ProjectDocumentView.documentIdentity(directory.appendingPathComponent("board.hprj")))
-        XCTAssertNotEqual(ProjectDocumentView.documentIdentity(directory.appendingPathComponent("a.hprj")),
-                          ProjectDocumentView.documentIdentity(directory.appendingPathComponent("b.hprj")))
+        #expect(ProjectDocumentView.documentIdentity(alias.appendingPathComponent("board.hprj"))
+                == ProjectDocumentView.documentIdentity(directory.appendingPathComponent("board.hprj")))
+        #expect(ProjectDocumentView.documentIdentity(directory.appendingPathComponent("a.hprj"))
+                != ProjectDocumentView.documentIdentity(directory.appendingPathComponent("b.hprj")))
     }
 
-    func testLiveEditsAndUndoReachBothMountedCanvases() async throws {
-        guard HorizontalMetalBackdropView.isSupported else { throw XCTSkip("Metal device required for canvas presentation") }
+    @Test(.requiresMetal) func testLiveEditsAndUndoReachBothMountedCanvases() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("live-canvas-\(UUID().uuidString).horizontal")
         try HorizontalProjectArchive.newProject().write(to: root)
@@ -74,10 +73,10 @@ final class HorizontalLiveCanvasTests: XCTestCase {
             "ops": [["op": "place_board_text", "text": "BOARD", "layer": 0, "x_mm": 1, "y_mm": 1],
                     ["op": "place_text", "text": "SHEET", "x_mm": 1, "y_mm": 1]]
         ]], in: disk)
-        XCTAssertNil(seeded["error"], "\(seeded)")
-        let changes = try XCTUnwrap(seeded.dictionary("result")).dictionaryArray("changes")
-        let boardText = try XCTUnwrap(changes.first?.string("id"))
-        let sheetText = try XCTUnwrap(changes.last?.string("text_id"))
+        #expect(seeded["error"] == nil, "\(seeded)")
+        let changes = try #require(seeded.dictionary("result")).dictionaryArray("changes")
+        let boardText = try #require(changes.first?.string("id"))
+        let sheetText = try #require(changes.last?.string("text_id"))
         let state = DocumentState(try HorizontalProjectArchive.snapshot(from: root))
         let project = try HorizontalProject.load(from: root)
         let defaults = UserDefaults(suiteName: "live-canvas-\(UUID().uuidString)")!
@@ -98,9 +97,9 @@ final class HorizontalLiveCanvasTests: XCTestCase {
         window.orderFront(nil)
         defer { window.close() }
         let mounted = await settle { self.renderers(in: hosted).filter { $0.presentedContentKey != nil }.count >= 2 }
-        XCTAssertTrue(mounted, "Both real canvases must submit a frame")
+        #expect(mounted, "Both real canvases must submit a frame")
         guard mounted else { return }
-        let live = try XCTUnwrap(HorizontalDispatchSession.shared.openEntries.first { $0.live != nil && $0.url.resolvingSymlinksInPath() == root.resolvingSymlinksInPath() })
+        let live = try #require(HorizontalDispatchSession.shared.openEntries.first { $0.live != nil && $0.url.resolvingSymlinksInPath() == root.resolvingSymlinksInPath() })
         let canvases = renderers(in: hosted)
         let initial = canvases.map { $0.presentedContentKey }
         undo.beginUndoGrouping()
@@ -110,19 +109,19 @@ final class HorizontalLiveCanvasTests: XCTestCase {
                     ["op": "place_text", "id": sheetText, "x_mm": 10, "y_mm": 2]]
         ]])
         undo.endUndoGrouping()
-        XCTAssertNil(result["error"], "\(result)")
+        #expect(result["error"] == nil, "\(result)")
         let refreshed = await settle { zip(canvases, initial).allSatisfy { $0.presentedContentKey != $1 } }
-        XCTAssertTrue(refreshed, "Same-count edits must reach every existing canvas without reopening")
-        XCTAssertEqual(renderers(in: hosted).map(ObjectIdentifier.init), canvases.map(ObjectIdentifier.init), "Refresh must preserve canvas identity")
+        #expect(refreshed, "Same-count edits must reach every existing canvas without reopening")
+        #expect(renderers(in: hosted).map(ObjectIdentifier.init) == canvases.map(ObjectIdentifier.init), "Refresh must preserve canvas identity")
         let editedKeys = canvases.map { $0.presentedContentKey }
-        XCTAssertTrue(undo.canUndo)
+        #expect(undo.canUndo)
         undo.undo()
         let undone = await settle { zip(canvases, editedKeys).allSatisfy { $0.presentedContentKey != $1 } }
-        XCTAssertTrue(undone, "Undo must redraw both canvases")
+        #expect(undone, "Undo must redraw both canvases")
         let undoKeys = canvases.map { $0.presentedContentKey }
         undo.redo()
         let redone = await settle { zip(canvases, undoKeys).allSatisfy { $0.presentedContentKey != $1 } }
-        XCTAssertTrue(redone, "Redo must redraw both canvases")
+        #expect(redone, "Redo must redraw both canvases")
         // The drawing caches are now warm. Hide and restore the window
         // around a second edit, as when an MCP client is in the foreground.
         let redoKeys = canvases.map { $0.presentedContentKey }
@@ -135,9 +134,9 @@ final class HorizontalLiveCanvasTests: XCTestCase {
                     ["op": "place_text", "id": sheetText, "x_mm": 20, "y_mm": 3]]
         ]])
         undo.endUndoGrouping()
-        XCTAssertNil(background["error"], "\(background)")
+        #expect(background["error"] == nil, "\(background)")
         window.orderFront(nil)
         let foregrounded = await settle { zip(canvases, redoKeys).allSatisfy { $0.presentedContentKey != $1 } }
-        XCTAssertTrue(foregrounded, "Returning to the window must present the current document")
+        #expect(foregrounded, "Returning to the window must present the current document")
     }
 }

@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HorizontalNative
 
 /// Routing around what is on the board (`docs/push-shove-router.md`, step 3).
@@ -8,7 +9,7 @@ import XCTest
 /// of these re-derive the answer — take the route it produced and verify no
 /// segment of it collides with anything — which is a check that cannot pass by
 /// coincidence.
-final class RouterFinderTests: XCTestCase {
+@Suite struct RouterFinderTests {
     private func p(_ x: Double, _ y: Double) -> HorizontalPoint { HorizontalPoint(x: x, y: y) }
 
     private let width = 200_000.0
@@ -74,61 +75,61 @@ final class RouterFinderTests: XCTestCase {
     }
 
     private func assertLegal45(_ points: [HorizontalPoint],
-                               file: StaticString = #filePath, line: UInt = #line) {
+                               sourceLocation: SourceLocation = #_sourceLocation) {
         for i in 1..<max(points.count, 1) {
-            XCTAssertNotNil(
-                HorizontalDirection45(from: points[i - 1], to: points[i]),
+            #expect(
+                HorizontalDirection45(from: points[i - 1], to: points[i]) != nil,
                 "segment \(points[i - 1]) → \(points[i]) is not a routing direction",
-                file: file, line: line)
+                sourceLocation: sourceLocation)
         }
     }
 
     // MARK: - The empty case
 
-    func testAnEmptyBoardRoutesStraightThrough() {
+    @Test func testAnEmptyBoardRoutesStraightThrough() {
         let result = route(from: p(0, 0), to: p(10_000_000, 3_000_000), index([]))
-        XCTAssertTrue(result.isComplete)
+        #expect(result.isComplete)
         assertLegal45(result.points)
-        XCTAssertEqual(result.points.first, p(0, 0))
-        XCTAssertEqual(result.points.last, p(10_000_000, 3_000_000))
+        #expect(result.points.first == p(0, 0))
+        #expect(result.points.last == p(10_000_000, 3_000_000))
     }
 
     // MARK: - Avoidance
 
     /// One track across the path: the route must go around it and, crucially,
     /// must actually be clear of it afterwards.
-    func testItRoutesAroundASingleObstacle() {
+    @Test func testItRoutesAroundASingleObstacle() {
         let blocker = index([track(1, p(5_000_000, -3_000_000), p(5_000_000, 3_000_000))])
         let result = route(from: p(0, 0), to: p(10_000_000, 0), blocker)
 
-        XCTAssertTrue(result.isComplete, "a track with open board around it is routable")
+        #expect(result.isComplete, "a track with open board around it is routable")
         assertLegal45(result.points)
-        XCTAssertEqual(violations(result, blocker), 0, "the completed route still crosses something")
-        XCTAssertGreaterThan(result.points.count, 2, "it should have detoured, not gone straight")
+        #expect(violations(result, blocker) == 0, "the completed route still crosses something")
+        #expect(result.points.count > 2, "it should have detoured, not gone straight")
     }
 
     /// Two obstacles in series is the case that separates "handles an obstacle"
     /// from "handles the board".
-    func testItRoutesAroundSuccessiveObstacles() {
+    @Test func testItRoutesAroundSuccessiveObstacles() {
         let blockers = index([
             track(1, p(3_000_000, -2_000_000), p(3_000_000, 2_000_000)),
             track(2, p(7_000_000, -2_000_000), p(7_000_000, 2_000_000)),
         ])
         let result = route(from: p(0, 0), to: p(10_000_000, 0), blockers)
 
-        XCTAssertTrue(result.isComplete)
+        #expect(result.isComplete)
         assertLegal45(result.points)
-        XCTAssertEqual(violations(result, blockers), 0)
+        #expect(violations(result, blockers) == 0)
     }
 
     /// Copper of the router's own net is not an obstacle to it, or a track could
     /// never leave its own pad.
-    func testItIgnoresItsOwnNet() {
+    @Test func testItIgnoresItsOwnNet() {
         let sameNet = index([track(1, p(5_000_000, -3_000_000), p(5_000_000, 3_000_000), net: 1)])
         let result = route(from: p(0, 0), to: p(10_000_000, 0), sameNet, net: 1)
 
-        XCTAssertTrue(result.isComplete)
-        XCTAssertEqual(result.points.count, 2, "same-net copper needs no detour at all")
+        #expect(result.isComplete)
+        #expect(result.points.count == 2, "same-net copper needs no detour at all")
     }
 
     // MARK: - Honest failure
@@ -136,7 +137,7 @@ final class RouterFinderTests: XCTestCase {
     /// The requirement that separates a tool from a demo: when it cannot get
     /// through it must SAY so, not return something plausible. A box of tracks
     /// with the target inside has no legal route.
-    func testACompletelyBlockedTargetIsReportedNotFaked() {
+    @Test func testACompletelyBlockedTargetIsReportedNotFaked() {
         let box = index([
             track(1, p(8_000_000, -2_000_000), p(12_000_000, -2_000_000)),
             track(2, p(8_000_000, 2_000_000), p(12_000_000, 2_000_000)),
@@ -145,19 +146,19 @@ final class RouterFinderTests: XCTestCase {
         ])
         let result = route(from: p(0, 0), to: p(10_000_000, 0), box)
 
-        XCTAssertFalse(result.isComplete, "there is no way into a closed box")
+        #expect(!result.isComplete, "there is no way into a closed box")
         switch result.outcome {
         case .blocked(let obstacle), .exhausted(let obstacle):
-            XCTAssertTrue(box.obstacles.indices.contains(obstacle),
-                          "it should name what stopped it, for the UI to highlight")
+            #expect(box.obstacles.indices.contains(obstacle),
+                    "it should name what stopped it, for the UI to highlight")
         case .complete:
-            XCTFail("unreachable")
+            Issue.record("unreachable")
         }
     }
 
     /// It must come back at all. A dense field is where an unbounded search
     /// hangs, and a hung router is worse than one that refuses.
-    func testItTerminatesInADenseField() {
+    @Test func testItTerminatesInADenseField() {
         var tracks: [HorizontalRouterWorld.Track] = []
         for row in 0..<12 {
             for column in 0..<12 {
@@ -171,25 +172,25 @@ final class RouterFinderTests: XCTestCase {
         let result = route(from: p(-2_000_000, 0), to: p(14_000_000, 0), dense)
         assertLegal45(result.points)
         if result.isComplete {
-            XCTAssertEqual(violations(result, dense), 0,
-                           "if it claims success it must actually be clear")
+            #expect(violations(result, dense) == 0,
+                    "if it claims success it must actually be clear")
         }
     }
 
     // MARK: - Reproducibility
 
-    func testTheSameRequestGivesTheSameRoute() {
+    @Test func testTheSameRequestGivesTheSameRoute() {
         let blockers = index([
             track(1, p(3_000_000, -2_000_000), p(3_000_000, 2_000_000)),
             track(2, p(7_000_000, -2_000_000), p(7_000_000, 2_000_000)),
         ])
         let routes = (0..<8).map { _ in route(from: p(0, 0), to: p(10_000_000, 0), blockers).points }
-        XCTAssertEqual(Set(routes.map { "\($0)" }).count, 1, "the route varied between runs")
+        #expect(Set(routes.map { "\($0)" }).count == 1, "the route varied between runs")
     }
 
     /// A wider track needs more room, so it must not reuse a narrower track's
     /// answer. Getting this wrong is how a fat trace ends up too close.
-    func testAWiderTrackKeepsItsOwnDistance() {
+    @Test func testAWiderTrackKeepsItsOwnDistance() {
         let blocker = index([track(1, p(5_000_000, -3_000_000), p(5_000_000, 3_000_000))])
         let narrow = HorizontalRouteFinder.route(
             from: p(0, 0), to: p(10_000_000, 0), layer: 0, net: 1, width: 100_000,
@@ -198,11 +199,11 @@ final class RouterFinderTests: XCTestCase {
             from: p(0, 0), to: p(10_000_000, 0), layer: 0, net: 1, width: 2_000_000,
             index: blocker, clearances: clearances)
 
-        XCTAssertTrue(narrow.isComplete)
-        XCTAssertTrue(wide.isComplete)
+        #expect(narrow.isComplete)
+        #expect(wide.isComplete)
         let narrowExtent = narrow.points.map { abs($0.y) }.max() ?? 0
         let wideExtent = wide.points.map { abs($0.y) }.max() ?? 0
-        XCTAssertGreaterThan(wideExtent, narrowExtent, "a wider track must swing wider")
+        #expect(wideExtent > narrowExtent, "a wider track must swing wider")
     }
 }
 
@@ -217,20 +218,20 @@ extension RouterFinderTests {
 
     /// Going round one small obstacle should cost a handful of corners, not the
     /// whole ring.
-    func testRoutingAroundOneObstacleStaysTidy() {
+    @Test func testRoutingAroundOneObstacleStaysTidy() {
         let blocker = index([track(1, p2(5_000_000, -1_000_000), p2(5_000_000, 1_000_000))])
         let result = route(from: p2(0, 0), to: p2(10_000_000, 0), blocker)
 
-        XCTAssertTrue(result.isComplete)
-        XCTAssertEqual(violations(result, blocker), 0)
+        #expect(result.isComplete)
+        #expect(violations(result, blocker) == 0)
         let corners = HorizontalRoute45.corners(of: result.points)
-        XCTAssertLessThanOrEqual(
-            corners, 4,
+        #expect(
+            corners <= 4,
             "one obstacle should not cost \(corners) corners: \(result.points)")
     }
 
     /// Tightening must never buy a shorter route with a violation.
-    func testTighteningNeverIntroducesACollision() {
+    @Test func testTighteningNeverIntroducesACollision() {
         var tracks: [HorizontalRouterWorld.Track] = []
         for row in 0..<6 {
             let y = Double(row) * 1_200_000 - 3_000_000
@@ -240,21 +241,21 @@ extension RouterFinderTests {
         let result = route(from: p2(0, 0), to: p2(9_000_000, 0), field)
 
         if result.isComplete {
-            XCTAssertEqual(violations(result, field), 0,
-                           "a tightened route must still be clear")
+            #expect(violations(result, field) == 0,
+                    "a tightened route must still be clear")
         }
         assertLegal45(result.points)
     }
 
     /// And it must not tighten a route into a straight line through the thing it
     /// was avoiding.
-    func testTighteningKeepsTheDetour() {
+    @Test func testTighteningKeepsTheDetour() {
         let blocker = index([track(1, p2(5_000_000, -3_000_000), p2(5_000_000, 3_000_000))])
         let result = route(from: p2(0, 0), to: p2(10_000_000, 0), blocker)
 
-        XCTAssertTrue(result.isComplete)
-        XCTAssertGreaterThan(result.points.count, 2, "it still has to go around")
-        XCTAssertEqual(violations(result, blocker), 0)
+        #expect(result.isComplete)
+        #expect(result.points.count > 2, "it still has to go around")
+        #expect(violations(result, blocker) == 0)
     }
 }
 
@@ -272,7 +273,7 @@ extension RouterFinderTests {
     /// A row of pads with no gap a track fits through: the route has to go
     /// around the whole row, not between any two of its members. A greedy walk
     /// detours around one pad, lands on its neighbour, and gives up.
-    func testItRoutesAroundAWallOfPads() {
+    @Test func testItRoutesAroundAWallOfPads() {
         var wall: [HorizontalRouterWorld.Track] = []
         for column in 0..<10 {
             let x = 3_000_000 + Double(column) * 400_000
@@ -281,17 +282,17 @@ extension RouterFinderTests {
         let index = index(wall)
         let result = route(from: p3(0, 0), to: p3(10_000_000, 0), index)
 
-        XCTAssertTrue(result.isComplete, "there is open board above and below the wall")
+        #expect(result.isComplete, "there is open board above and below the wall")
         assertLegal45(result.points)
-        XCTAssertEqual(violations(result, index), 0)
+        #expect(violations(result, index) == 0)
         let swing = result.points.map { abs($0.y) }.max() ?? 0
-        XCTAssertGreaterThan(swing, 2_000_000, "it must clear the whole row, not thread it")
+        #expect(swing > 2_000_000, "it must clear the whole row, not thread it")
     }
 
     /// The start is inside a U that opens AWAY from the target. Every step
     /// towards the target is blocked; the way out is to go the other way first.
     /// A greedy walk never does.
-    func testItEscapesAUTrap() {
+    @Test func testItEscapesAUTrap() {
         let trap = index([
             // The closed side, between the start and the target.
             track(1, p3(2_000_000, -3_000_000), p3(2_000_000, 3_000_000)),
@@ -301,17 +302,17 @@ extension RouterFinderTests {
         ])
         let result = route(from: p3(0, 0), to: p3(6_000_000, 0), trap)
 
-        XCTAssertTrue(result.isComplete, "the U is open at its back")
+        #expect(result.isComplete, "the U is open at its back")
         assertLegal45(result.points)
-        XCTAssertEqual(violations(result, trap), 0)
+        #expect(violations(result, trap) == 0)
         let furthestBack = result.points.map(\.x).min() ?? 0
-        XCTAssertLessThan(furthestBack, -4_000_000, "it has to leave through the open back")
+        #expect(furthestBack < -4_000_000, "it has to leave through the open back")
     }
 
     /// Two long walls with one channel through them, just wide enough for the
     /// track and its clearance. The only route is through the channel, and the
     /// grid has to be fine enough to find it.
-    func testItThreadsANarrowChannel() {
+    @Test func testItThreadsANarrowChannel() {
         // Between the walls' centre lines the track needs half a wall, a
         // clearance, its own width, a clearance and half a wall again — 100 +
         // 150 + 200 + 150 + 100 µm — so its centre may sit anywhere in a band
@@ -323,34 +324,34 @@ extension RouterFinderTests {
         ])
         let result = route(from: p3(0, 1_500_000), to: p3(10_000_000, -1_500_000), walls)
 
-        XCTAssertTrue(result.isComplete, "the channel is wide enough and the walls too long to go around")
+        #expect(result.isComplete, "the channel is wide enough and the walls too long to go around")
         assertLegal45(result.points)
-        XCTAssertEqual(violations(result, walls), 0)
+        #expect(violations(result, walls) == 0)
         let crossing = result.points.filter { abs($0.x - 5_000_000) < 600_000 }
-        XCTAssertFalse(crossing.isEmpty)
+        #expect(!crossing.isEmpty)
         for point in crossing {
-            XCTAssertLessThan(abs(point.y), half, "it crossed the wall line outside the channel")
+            #expect(abs(point.y) < half, "it crossed the wall line outside the channel")
         }
     }
 
     /// Whatever the search did to find it, the route it hands back is a few
     /// elbows, not the staircase of grid steps it was found as.
-    func testASearchedRouteIsPulledTaut() {
+    @Test func testASearchedRouteIsPulledTaut() {
         let blockers = index([
             track(1, p3(3_000_000, -2_000_000), p3(3_000_000, 2_000_000)),
             track(2, p3(7_000_000, -1_000_000), p3(7_000_000, 3_000_000)),
         ])
         let result = route(from: p3(0, 0), to: p3(10_000_000, 0), blockers)
 
-        XCTAssertTrue(result.isComplete)
-        XCTAssertEqual(violations(result, blockers), 0)
+        #expect(result.isComplete)
+        #expect(violations(result, blockers) == 0)
         let corners = HorizontalRoute45.corners(of: result.points)
-        XCTAssertLessThanOrEqual(corners, 8, "two obstacles should not cost \(corners) corners: \(result.points)")
+        #expect(corners <= 8, "two obstacles should not cost \(corners) corners: \(result.points)")
     }
 
     /// The budget is honoured: an enormous unreachable window comes back with
     /// `exhausted`, not a hang.
-    func testAnUnreachableTargetComesBackWithinItsBudget() {
+    @Test func testAnUnreachableTargetComesBackWithinItsBudget() {
         let box = index([
             track(1, p3(8_000_000, -2_000_000), p3(12_000_000, -2_000_000)),
             track(2, p3(8_000_000, 2_000_000), p3(12_000_000, 2_000_000)),
@@ -363,13 +364,13 @@ extension RouterFinderTests {
             from: p3(0, 0), to: p3(10_000_000, 0), layer: 0, net: 1, width: width,
             index: box, clearances: clearances, budget: budget)
 
-        XCTAssertFalse(result.isComplete)
+        #expect(!result.isComplete)
         if case .exhausted(let obstacle) = result.outcome {
-            XCTAssertTrue(box.obstacles.indices.contains(obstacle), "it should still name what was in the way")
+            #expect(box.obstacles.indices.contains(obstacle), "it should still name what was in the way")
         } else if case .blocked = result.outcome {
             // Also acceptable: the search may exhaust the reachable region first.
         } else {
-            XCTFail("unreachable")
+            Issue.record("unreachable")
         }
     }
 }

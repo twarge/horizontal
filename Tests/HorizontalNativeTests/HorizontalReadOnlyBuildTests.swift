@@ -1,41 +1,47 @@
 import Foundation
-import XCTest
+import Testing
 @testable import HorizontalNative
 
 /// Every build starts read-only, and anyone can turn it off.
-final class HorizontalReadOnlyBuildTests: XCTestCase {
+@Suite(.serialized(on: .standardDefaults)) final class HorizontalReadOnlyBuildTests {
+    private let teardown = Teardown()
+
+    deinit {
+        teardown.run()
+    }
+
     private func isolatedDefaults() throws -> UserDefaults {
         let name = "horizontal-readonly-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let defaults = try #require(UserDefaults(suiteName: name))
+        teardown.add { UserDefaults.standard.removePersistentDomain(forName: name) }
         return defaults
     }
 
     @MainActor
-    func testUnsetPreferenceIsReadOnlyOnEveryConfiguration() throws {
+    @Test func testUnsetPreferenceIsReadOnlyOnEveryConfiguration() throws {
         // Read-only is the safe default everywhere, so a fresh install never
         // starts out able to overwrite a project.
         let defaults = try isolatedDefaults()
         defaults.removeObject(forKey: HorizontalOperationDefaults.readOnlyOperationKey)
-        XCTAssertTrue(HorizontalOperationDefaults.readOnlyOperation(defaults: defaults))
-        XCTAssertTrue(HorizontalAppearanceSettings(defaults: defaults).isReadOnlyOperationEnabled)
+        #expect(HorizontalOperationDefaults.readOnlyOperation(defaults: defaults))
+        #expect(HorizontalAppearanceSettings(defaults: defaults).isReadOnlyOperationEnabled)
     }
 
     @MainActor
-    func testTurningItOffIsHonouredInEveryBuild() throws {
+    @Test func testTurningItOffIsHonouredInEveryBuild() throws {
         let defaults = try isolatedDefaults()
         let settings = HorizontalAppearanceSettings(defaults: defaults)
         settings.readOnlyOperationBinding().wrappedValue = false
-        XCTAssertFalse(settings.isReadOnlyOperationEnabled)
-        XCTAssertFalse(HorizontalOperationDefaults.readOnlyOperation(defaults: defaults), "and it stays off on the next launch")
+        #expect(!settings.isReadOnlyOperationEnabled)
+        #expect(!HorizontalOperationDefaults.readOnlyOperation(defaults: defaults), "and it stays off on the next launch")
     }
 
     // The document's write guard itself is covered where the document's
     // writer is: `HorizontalProjectDocumentTests`.
 
-    func testRefusalMessageSaysWhereToTurnItOff() {
+    @Test func testRefusalMessageSaysWhereToTurnItOff() {
         let message = HorizontalProjectDocumentError.readOnlyOperation.errorDescription ?? ""
-        XCTAssertTrue(message.contains("Settings"), message)
+        #expect(message.contains("Settings"), Comment(rawValue: message))
     }
 }
 
@@ -47,7 +53,7 @@ final class HorizontalReadOnlyBuildTests: XCTestCase {
 /// capability that would change the design — so nothing the rails could show
 /// would work anyway, and a command arriving from a menu or a key does
 /// nothing.
-final class HorizontalReadOnlyCanvasCommandTests: XCTestCase {
+@Suite(.serialized(on: .standardDefaults)) struct HorizontalReadOnlyCanvasCommandTests {
     /// Every handler wired, so the only thing deciding the answer is the lock.
     private func handlers(isReadOnly: Bool) -> HorizontalCanvasCommandHandlerSet {
         var set = HorizontalCanvasCommandHandlerSet(
@@ -84,7 +90,7 @@ final class HorizontalReadOnlyCanvasCommandTests: XCTestCase {
         return set
     }
 
-    func testTheLockWithholdsEveryEditingCapability() {
+    @Test func testTheLockWithholdsEveryEditingCapability() {
         let locked = handlers(isReadOnly: true).actions()
         let editing: [(String, Bool)] = [
             ("delete", locked.canDeleteSelection), ("move", locked.canMoveSelection),
@@ -100,33 +106,33 @@ final class HorizontalReadOnlyCanvasCommandTests: XCTestCase {
             ("paste", locked.canPasteSelection), ("duplicate", locked.canDuplicateSelection),
         ]
         for (name, offered) in editing {
-            XCTAssertFalse(offered, "a locked document still offers \(name)")
+            #expect(!offered, "a locked document still offers \(name)")
         }
     }
 
     /// The same set unlocked, so the test above is measuring the lock rather
     /// than a handler nobody wired.
-    func testTheSameHandlersAreOfferedWhenUnlocked() {
+    @Test func testTheSameHandlersAreOfferedWhenUnlocked() {
         let open = handlers(isReadOnly: false).actions()
-        XCTAssertTrue(open.canDrawNetLine)
-        XCTAssertTrue(open.canDrawTrack)
-        XCTAssertTrue(open.canDrawDimension)
-        XCTAssertTrue(open.canAddText)
-        XCTAssertTrue(open.canPlaceNetLabel)
-        XCTAssertTrue(open.canPlaceBusLabel)
-        XCTAssertTrue(open.canPlaceBusRipper)
-        XCTAssertTrue(open.canTieNets)
-        XCTAssertTrue(open.canPlacePowerSymbol)
-        XCTAssertTrue(open.canUpdateAllPlanes)
-        XCTAssertTrue(open.canDeleteSelection)
+        #expect(open.canDrawNetLine)
+        #expect(open.canDrawTrack)
+        #expect(open.canDrawDimension)
+        #expect(open.canAddText)
+        #expect(open.canPlaceNetLabel)
+        #expect(open.canPlaceBusLabel)
+        #expect(open.canPlaceBusRipper)
+        #expect(open.canTieNets)
+        #expect(open.canPlacePowerSymbol)
+        #expect(open.canUpdateAllPlanes)
+        #expect(open.canDeleteSelection)
     }
 
     /// Reading is not editing: selection, highlighting and framing stay, which
     /// is why those rail buttons stay too.
-    func testReadingStaysAvailableWhenLocked() {
+    @Test func testReadingStaysAvailableWhenLocked() {
         let locked = handlers(isReadOnly: true).actions()
-        XCTAssertTrue(locked.canSelectAll)
-        XCTAssertTrue(locked.canHighlightNet)
-        XCTAssertTrue(locked.canCopySelection)
+        #expect(locked.canSelectAll)
+        #expect(locked.canHighlightNet)
+        #expect(locked.canCopySelection)
     }
 }
