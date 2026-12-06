@@ -308,7 +308,7 @@ with its transaction, and `save` says so rather than failing.
 
 Saving goes through the document system rather than around it: SwiftUI's
 `DocumentGroup` offers no API for it, so the document is found by URL through
-`NSDocumentController` and written with `writeSafely`, which keeps the
+`NSDocumentController` and saved as its own Save would, which keeps the
 read-only guard, the write notification the pool editors listen for, and the
 edited flag all behaving as they do when the user presses Save. Targeting by
 URL rather than sending the Save action matters: an automation client is never

@@ -47,13 +47,13 @@ final class BoardCanvasPutsABoardBackTests: XCTestCase {
 @MainActor
 final class BoardCommitWritesItsFileBehindTests: XCTestCase {
     @MainActor private final class Spot: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         @Published var panes: Set<HorizontalPane> = [.board]
         @Published var request = 0
         let shared = HorizontalSharedProject()
         let undo = UndoManager()
         init(_ archive: HorizontalProjectArchive) {
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }

@@ -225,12 +225,12 @@ final class HorizontalSpotlightFramingTests: XCTestCase {
     // MARK: - The workspace
 
     @MainActor private final class Spot: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         @Published var panes: Set<HorizontalPane> = [.board]
         @Published var request = 0
         @Published var highlightedNets = Set<String>()
         init(_ archive: HorizontalProjectArchive) {
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }

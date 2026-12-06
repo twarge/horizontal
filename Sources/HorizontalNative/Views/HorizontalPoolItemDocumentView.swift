@@ -11,7 +11,7 @@ import SwiftUI
 /// checks — ride along in each editor's sidebar.
 struct HorizontalPoolItemDocumentView: View {
     @ObservedObject var session: HorizontalPoolItemEditorSession
-    @Binding var document: HorizontalProjectDocument
+    @Binding var document: HorizontalProjectContents
 
     @Environment(\.undoManager) private var undoManager
     @EnvironmentObject private var appearanceSettings: HorizontalAppearanceSettings
@@ -46,7 +46,7 @@ struct HorizontalPoolItemDocumentView: View {
             }
             .focusedSceneValue(\.horizonReadOnlyOperation, isReadOnly)
             .onReceive(
-                NotificationCenter.default.publisher(for: HorizontalProjectDocument.didWriteNotification)
+                NotificationCenter.default.publisher(for: HorizontalProjectContents.didWriteNotification)
                     .receive(on: RunLoop.main)
             ) { notification in
                 relaySaveIfOurs(notification)

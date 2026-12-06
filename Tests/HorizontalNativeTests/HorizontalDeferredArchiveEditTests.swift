@@ -39,8 +39,8 @@ final class HorizontalDeferredArchiveEditTests: XCTestCase {
         ]), suggestedFilename: "Project.horizontal")
     }
 
-    private func document() -> HorizontalProjectDocument {
-        var document = HorizontalProjectDocument()
+    private func document() -> HorizontalProjectContents {
+        var document = HorizontalProjectContents()
         document.archive = expandedArchive()
         return document
     }
@@ -49,7 +49,7 @@ final class HorizontalDeferredArchiveEditTests: XCTestCase {
         archive.regularFileData(relativePath: "board.json").map { String(decoding: $0, as: UTF8.self) }
     }
 
-    private func writing(_ text: String, _ runs: Runs? = nil) -> HorizontalProjectDocument.DeferredArchiveEdit {
+    private func writing(_ text: String, _ runs: Runs? = nil) -> HorizontalProjectContents.DeferredArchiveEdit {
         { archive in
             runs?.add()
             try archive.replaceRegularFileData(relativePath: "board.json", with: Data(text.utf8))
@@ -188,7 +188,7 @@ final class HorizontalDeferredArchiveEditTests: XCTestCase {
     }
 
     func testAnEditDeferredWhileLoadingIsNotOverwritten() {
-        var document = HorizontalProjectDocument(rawProjectData: Data("project".utf8))
+        var document = HorizontalProjectContents(rawProjectData: Data("project".utf8))
         let loadingDocument = document
         let edited = HorizontalProjectArchive(regularFileData: Data("edited project".utf8))
         document.deferArchiveEdit { $0 = edited }
@@ -199,7 +199,7 @@ final class HorizontalDeferredArchiveEditTests: XCTestCase {
 
     /// As an edit made before a load began is replaced by what was loaded.
     func testLoadedFilesReplaceAnEditDeferredBeforeTheLoadBegan() {
-        var document = HorizontalProjectDocument(rawProjectData: Data("project".utf8))
+        var document = HorizontalProjectContents(rawProjectData: Data("project".utf8))
         let runs = Runs()
         document.deferArchiveEdit { archive in
             runs.add()
@@ -221,7 +221,7 @@ final class HorizontalDeferredArchiveEditTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         try HorizontalProjectArchive.newProject().write(to: package)
-        var document = HorizontalProjectDocument()
+        var document = HorizontalProjectContents()
         document.archive = try HorizontalProjectArchive.completeProject(from: package)
         XCTAssertEqual(document.archive.packageProjectFileName(), "Untitled.hprj", "precondition")
         document.deferArchiveEdit(writing("moved"))

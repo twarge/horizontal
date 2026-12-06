@@ -766,7 +766,7 @@ enum HorizontalMoveCommitDiagnostics {
         """)
     }
 
-    /// The write a board commit deferred (`HorizontalProjectDocument
+    /// The write a board commit deferred (`HorizontalProjectContents
     /// .deferArchiveEdit`), when it is made: how long it took, and whether
     /// the main thread made it, which is something reading the archive
     /// before the background write got to it.

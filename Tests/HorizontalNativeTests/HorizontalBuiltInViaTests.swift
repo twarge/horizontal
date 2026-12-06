@@ -46,7 +46,7 @@ final class HorizontalBuiltInViaTests: XCTestCase {
     /// disk at `directory/Untitled.horizontal`, its board blank (the starter
     /// board's own via would be one more) and edited by `edit`.
     private func newDocument(in directory: URL? = nil, edit: (inout [String: Any]) -> Void = { _ in }) throws -> URL {
-        let pool = HorizontalProjectDocument.projectPoolTemplate()
+        let pool = HorizontalProjectContents.projectPoolTemplate()
         XCTAssertEqual(pool, HorizontalProjectPoolTemplate(), "no pool to include or take a default via from")
         let url = try (directory ?? temporaryRoot()).appendingPathComponent("Untitled.horizontal")
         try HorizontalProjectArchive.newProject(pool: pool, blankBoard: true).write(to: url)

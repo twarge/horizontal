@@ -234,7 +234,7 @@ enum HorizontalProjectJSONApplicator {
            !FileManager.default.fileExists(atPath: poolURL.appendingPathComponent("pool.json").path) {
             try archive.replaceRegularFileData(
                 relativePath: manifest,
-                with: HorizontalProjectArchive.projectPoolData(HorizontalProjectDocument.projectPoolTemplate())
+                with: HorizontalProjectArchive.projectPoolData(HorizontalProjectContents.projectPoolTemplate())
             )
         }
     }

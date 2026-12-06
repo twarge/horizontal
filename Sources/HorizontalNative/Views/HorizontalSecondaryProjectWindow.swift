@@ -84,7 +84,7 @@ enum HorizontalSecondaryProjectWindow {
     /// isn't a project's.
     static func open(
         shared: HorizontalSharedProject,
-        document: Binding<HorizontalProjectDocument>,
+        document: Binding<HorizontalProjectContents>,
         visiblePanes: Set<HorizontalPane>,
         appearanceSettings: HorizontalAppearanceSettings,
         from source: NSWindow?
@@ -145,7 +145,7 @@ enum HorizontalSecondaryProjectWindow {
 /// panes, view and tools of its own.
 struct HorizontalSecondaryProjectView: View {
     @ObservedObject var shared: HorizontalSharedProject
-    let document: Binding<HorizontalProjectDocument>
+    let document: Binding<HorizontalProjectContents>
     /// The document's, which SwiftUI doesn't hand a window it didn't make.
     let undoManager: UndoManager?
     let number: Int
@@ -156,7 +156,7 @@ struct HorizontalSecondaryProjectView: View {
 
     init(
         shared: HorizontalSharedProject,
-        document: Binding<HorizontalProjectDocument>,
+        document: Binding<HorizontalProjectContents>,
         undoManager: UndoManager?,
         number: Int,
         initialPanes: Set<HorizontalPane>

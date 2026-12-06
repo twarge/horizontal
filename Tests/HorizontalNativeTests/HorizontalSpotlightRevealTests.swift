@@ -98,13 +98,13 @@ final class HorizontalSpotlightRevealTests: XCTestCase {
     // MARK: - A part being placed
 
     @MainActor private final class Spot: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         @Published var panes: Set<HorizontalPane> = [.board, .schematic]
         @Published var request = 0
         @Published var highlightedNets = Set<String>()
         @Published var components = Set<String>()
         init(_ archive: HorizontalProjectArchive) {
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }

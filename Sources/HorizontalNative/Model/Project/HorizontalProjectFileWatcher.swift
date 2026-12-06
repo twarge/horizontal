@@ -114,7 +114,7 @@ final class HorizontalDirectoryEvents: @unchecked Sendable {
 final class HorizontalProjectFileWatcher {
     struct Handlers {
         /// The document as it is now.
-        var document: () -> HorizontalProjectDocument
+        var document: () -> HorizontalProjectContents
         /// Whether the document holds a complete copy of the project to
         /// compare with. A project opened read-only holds only its `.hprj`.
         var holdsCompleteArchive: () -> Bool
@@ -170,7 +170,7 @@ final class HorizontalProjectFileWatcher {
         // Posted on the saving thread before the files land, with the archive
         // being written, so the check that follows the write already knows it.
         writeObserver = NotificationCenter.default.addObserver(
-            forName: HorizontalProjectDocument.didWriteNotification, object: nil, queue: nil
+            forName: HorizontalProjectContents.didWriteNotification, object: nil, queue: nil
         ) { [weak self] notification in
             guard let self, let archive = notification.object as? HorizontalProjectArchive, self.writes(archive) else { return }
             let fingerprint = HorizontalProjectFingerprint(archive: archive)

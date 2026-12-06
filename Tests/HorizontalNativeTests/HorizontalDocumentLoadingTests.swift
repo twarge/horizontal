@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class HorizontalDocumentLoadingTests: XCTestCase {
     func testCompletingLoadDoesNotWriteThroughTheDocumentBinding() throws {
-        var document = HorizontalProjectDocument(rawProjectData: Data("project".utf8))
+        var document = HorizontalProjectContents(rawProjectData: Data("project".utf8))
         var edits = 0
         let binding = Binding(
             get: { document },
@@ -32,7 +32,7 @@ final class HorizontalDocumentLoadingTests: XCTestCase {
     }
 
     func testAnEditMadeWhileLoadingIsNotOverwritten() {
-        var document = HorizontalProjectDocument(rawProjectData: Data("project".utf8))
+        var document = HorizontalProjectContents(rawProjectData: Data("project".utf8))
         let loadingDocument = document
         let editedArchive = HorizontalProjectArchive(regularFileData: Data("edited project".utf8))
         document.archive = editedArchive
@@ -42,15 +42,15 @@ final class HorizontalDocumentLoadingTests: XCTestCase {
     }
 
     func testLoadingAnotherDocumentCannotReplaceThisOne() {
-        let document = HorizontalProjectDocument(rawProjectData: Data("project".utf8))
-        let other = HorizontalProjectDocument(rawProjectData: Data("project".utf8))
+        let document = HorizontalProjectContents(rawProjectData: Data("project".utf8))
+        let other = HorizontalProjectContents(rawProjectData: Data("project".utf8))
 
         XCTAssertFalse(document.completeLoading(with: expandedArchive(), from: other))
         XCTAssertEqual(document.archive.root, .regularFile(Data("project".utf8)))
     }
 
     func testEditedCopiesAndUndoSnapshotsKeepIndependentArchives() throws {
-        let document = HorizontalProjectDocument(rawProjectData: Data("project".utf8))
+        let document = HorizontalProjectContents(rawProjectData: Data("project".utf8))
         XCTAssertTrue(document.completeLoading(with: expandedArchive(), from: document))
         let originalArchive = document.archive
         var edited = document

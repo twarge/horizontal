@@ -931,6 +931,13 @@ enum HorizontalDispatchMethods {
             guard !live.isReadOnly() else {
                 throw HorizontalDispatchError(code: .readOnly, message: "The document is read-only.")
             }
+            // A document the document system writes was saved before this
+            // ran, by the channel, which can wait for it where this cannot.
+            if let ahead = live.savedAhead {
+                live.savedAhead = nil
+                if let error = ahead.error { throw error }
+                return ahead.wasEdited
+            }
             let edited = live.isEdited()
             try live.save()
             return edited

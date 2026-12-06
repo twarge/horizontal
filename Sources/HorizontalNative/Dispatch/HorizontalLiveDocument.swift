@@ -56,6 +56,15 @@ final class HorizontalLiveDocument {
     /// document, which autosaves it; this is for when the files must hold it
     /// at once.
     var save: () throws -> Void
+    /// The same for a document whose save cannot finish within a call: one
+    /// the document system writes, which snapshots on the main actor and
+    /// writes off it. The live channel awaits this before it answers `save`
+    /// and leaves what happened in `savedAhead`.
+    var saveAsynchronously: (() async throws -> Void)?
+    /// What a save the channel ran ahead of a `save` request came to, for
+    /// that request to report: whether there was anything to write, and the
+    /// error if writing failed.
+    var savedAhead: (wasEdited: Bool, error: Error?)?
     /// The world rectangle a pane's canvas shows, if the pane is up.
     var visibleBounds: (HorizontalPane) -> HorizontalRect?
     /// The airwires the board pane's canvas draws, or nil when the pane is not

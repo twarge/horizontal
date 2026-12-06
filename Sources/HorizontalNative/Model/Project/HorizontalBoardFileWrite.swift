@@ -18,7 +18,7 @@ enum HorizontalBoardFileWrite {
     static let isDeferred = ProcessInfo.processInfo.environment["HORIZONTAL_EAGER_BOARD_WRITES"] == nil
 }
 
-extension HorizontalProjectDocument {
+extension HorizontalProjectContents {
     /// Leaves `board` to be written into the board's file when the archive
     /// is next read. The file is patched from the board as a whole, so this
     /// takes the place of a board left before it and not yet written.

@@ -62,10 +62,10 @@ final class WarmCanvasPanesTests: XCTestCase {
     }
 
     private final class DocumentState: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         @Published var panes: Set<HorizontalPane> = [.schematic, .board]
         init(_ archive: HorizontalProjectArchive) {
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }

@@ -246,7 +246,7 @@ final class HorizontalKeyboardFocusTests: XCTestCase {
     }
 
     private final class DocumentState: ObservableObject {
-        @Published var document = HorizontalProjectDocument()
+        @Published var document = HorizontalProjectContents()
     }
 
     private struct Workspace: View {

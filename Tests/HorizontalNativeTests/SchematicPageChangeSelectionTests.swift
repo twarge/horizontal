@@ -26,11 +26,11 @@ final class SchematicPageChangeSelectionTests: XCTestCase {
     }
 
     @MainActor private final class Spot: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         @Published var panes: Set<HorizontalPane> = [.schematic, .board]
         let shared = HorizontalSharedProject()
         init(_ archive: HorizontalProjectArchive) {
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }

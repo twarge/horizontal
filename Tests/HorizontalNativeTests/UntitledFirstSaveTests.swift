@@ -86,11 +86,11 @@ final class UntitledFirstSaveTests: XCTestCase {
 @MainActor
 final class UntitledFirstSaveWorkspaceTests: XCTestCase {
     private final class DocumentState: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         @Published var projectURL: URL
         init(_ archive: HorizontalProjectArchive, projectURL: URL) {
             self.projectURL = projectURL
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }

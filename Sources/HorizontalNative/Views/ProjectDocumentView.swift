@@ -5,8 +5,19 @@ import HorizontalProjectIO
 import SwiftUI
 
 struct ProjectDocumentView: View {
-    let configuration: FileDocumentConfiguration<HorizontalProjectDocument>
-    @Binding var document: HorizontalProjectDocument
+    /// The open document. Its files are read and edited as `document`.
+    let file: HorizontalProjectDocument
+
+    /// The project's files. Assigning is an edit to the document: an undo
+    /// step, and something to save.
+    private var document: HorizontalProjectContents {
+        get { file.contents }
+        nonmutating set { file.contents = newValue }
+    }
+
+    private var documentBinding: Binding<HorizontalProjectContents> {
+        Bindable(file).contents
+    }
 
     @State private var state = ProjectLoadState.loading
     /// The project a new document was loaded from until its first save: the
@@ -81,7 +92,16 @@ struct ProjectDocumentView: View {
                 appearanceSettings.isToolbarTransparent && !isPoolItemWindow ? .hidden : .visible,
                 for: .windowToolbar
             )
-            .task(id: Self.documentIdentity(configuration.fileURL)) {
+            .horizontalDocumentUndoManager(for: file)
+            .task(id: DocumentLoadIdentity(url: Self.documentIdentity(file.fileURL), isReady: file.isReady)) {
+                // The document is made before its file is read. One with no
+                // file is a new project; making it one changes this task's
+                // identity, as the file being read does, and the load runs
+                // then.
+                guard file.isReady else {
+                    file.startNewProjectIfThereIsNoFile()
+                    return
+                }
                 await loadProject()
             }
             // The document holding its `.hprj` alone while it could hold the
@@ -123,7 +143,7 @@ struct ProjectDocumentView: View {
             ProjectWorkspaceView(
                 project: project,
                 projectURL: project.url,
-                document: $document,
+                document: documentBinding,
                 visiblePanes: $visiblePanes,
                 selectedNetIDs: $shared.selectedNetIDs,
                 highlightedNetIDs: $shared.highlightedNetIDs,
@@ -144,7 +164,7 @@ struct ProjectDocumentView: View {
                 .navigationSubtitle(poolURL.path)
                 #endif
         case .poolItem(let session):
-            HorizontalPoolItemDocumentView(session: session, document: $document)
+            HorizontalPoolItemDocumentView(session: session, document: documentBinding)
                 .id(session.itemURL)
                 #if !os(visionOS)
                 .navigationSubtitle(session.subtitle)
@@ -162,7 +182,7 @@ struct ProjectDocumentView: View {
     /// on another screen when there is one.
     private func openProjectWindow() {
         HorizontalSecondaryProjectWindow.open(
-            shared: shared, document: $document, visiblePanes: visiblePanes,
+            shared: shared, document: documentBinding, visiblePanes: visiblePanes,
             appearanceSettings: appearanceSettings, from: NSApp.keyWindow
         )
     }
@@ -178,14 +198,14 @@ struct ProjectDocumentView: View {
     /// project's files: a writable `.hprj` document between being read and
     /// its load gathering the rest, or after AppKit read it again.
     private var needsProjectTree: Bool {
-        guard let url = configuration.fileURL, url.pathExtension.caseInsensitiveCompare("hprj") == .orderedSame,
+        guard file.isReady, let url = file.fileURL, url.pathExtension.caseInsensitiveCompare("hprj") == .orderedSame,
               !appearanceSettings.isReadOnlyOperationEnabled,
               case .regularFile = document.settledArchive.root else { return false }
         return true
     }
 
     private func loadProject() async {
-        guard let url = configuration.fileURL else {
+        guard let url = file.fileURL else {
             await loadUntitledProject()
             return
         }
@@ -354,6 +374,13 @@ struct ProjectDocumentView: View {
         state = .loaded(project)
         return true
     }
+}
+
+/// What the window's load is keyed on: the file, and whether the document
+/// holds it yet.
+private struct DocumentLoadIdentity: Hashable {
+    var url: URL?
+    var isReady: Bool
 }
 
 private enum ProjectLoadState {
@@ -687,7 +714,7 @@ struct ProjectWorkspaceView: View {
     /// Where the document's files are: the project's own URL, until a new
     /// document's first save moves them out of their temporary folder.
     let projectURL: URL
-    @Binding var document: HorizontalProjectDocument
+    @Binding var document: HorizontalProjectContents
     @Binding var visiblePanes: Set<HorizontalPane>
     @Binding var selectedNetIDs: Set<String>
     @Binding var highlightedNetIDs: Set<String>
@@ -903,7 +930,7 @@ struct ProjectWorkspaceView: View {
     init(
         project: HorizontalProject,
         projectURL: URL? = nil,
-        document: Binding<HorizontalProjectDocument>,
+        document: Binding<HorizontalProjectContents>,
         visiblePanes: Binding<Set<HorizontalPane>>,
         selectedNetIDs: Binding<Set<String>>,
         highlightedNetIDs: Binding<Set<String>>,
@@ -1042,7 +1069,7 @@ struct ProjectWorkspaceView: View {
     private var workspaceWithFocusedValues: some View {
         workspaceContentWithAlerts
             .onReceive(
-                NotificationCenter.default.publisher(for: HorizontalProjectDocument.didWriteNotification)
+                NotificationCenter.default.publisher(for: HorizontalProjectContents.didWriteNotification)
                     .receive(on: RunLoop.main)
             ) { _ in
                 followRenamedProjectFile()
@@ -2007,7 +2034,10 @@ struct ProjectWorkspaceView: View {
         // window happens to be key.
         let documentURL = live.url
         live.isEdited = { HorizontalDocumentSaving.isEdited(url: documentURL) }
-        live.save = { try HorizontalDocumentSaving.save(url: documentURL) }
+        live.saveAsynchronously = { try await HorizontalDocumentSaving.save(url: documentURL) }
+        live.save = {
+            throw HorizontalDispatchError.failed("Saving a document requires the app channel.")
+        }
         // The document's own undo stack, which is the one an edit made through
         // this channel now registers on and the one the Edit menu drives.
         live.undoActionName = {
@@ -6335,7 +6365,7 @@ struct ProjectWorkspaceView: View {
         guard !FileManager.default.fileExists(atPath: manifestURL.path) else {
             return
         }
-        let data = HorizontalProjectArchive.projectPoolData(HorizontalProjectDocument.projectPoolTemplate())
+        let data = HorizontalProjectArchive.projectPoolData(HorizontalProjectContents.projectPoolTemplate())
         try FileManager.default.createDirectory(at: poolURL, withIntermediateDirectories: true)
         try data.write(to: manifestURL, options: [.atomic])
         if case .directory = document.archive.root, let relativePath = archiveRelativePath(for: manifestURL) {

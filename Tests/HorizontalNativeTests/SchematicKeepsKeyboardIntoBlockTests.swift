@@ -12,11 +12,11 @@ import XCTest
 /// copied on the top one, then went to the board, which had nothing to paste.
 extension SchematicClipboardTests {
     @MainActor private final class Spot: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         @Published var panes: Set<HorizontalPane> = [.schematic]
         let shared = HorizontalSharedProject()
         init(_ archive: HorizontalProjectArchive) {
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }

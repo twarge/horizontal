@@ -10,8 +10,8 @@ import XCTest
 /// way the document spells it, and that the write and the edited flag behave.
 @MainActor
 final class HorizontalDocumentSavingTests: XCTestCase {
-    /// The smallest document that really writes: enough for `writeSafely` to
-    /// run the same path a real save runs.
+    /// The smallest document that really writes: enough for a save to run
+    /// the same path a real save runs.
     private final class TestDocument: NSDocument {
         var contents = Data("first".utf8)
         var writes = 0
@@ -61,13 +61,13 @@ final class HorizontalDocumentSavingTests: XCTestCase {
         XCTAssertNil(HorizontalDocumentSaving.document(for: root.appendingPathComponent("Other.horizontal")))
     }
 
-    func testSaveWritesOnlyWhatIsOutstandingAndClearsTheEditedFlag() throws {
+    func testSaveWritesOnlyWhatIsOutstandingAndClearsTheEditedFlag() async throws {
         let url = root.appendingPathComponent("Project.horizontal")
         let document = try openDocument(at: url)
 
         // Nothing outstanding: the file is left alone rather than rewritten,
         // so a save does not churn a timestamp something may be watching.
-        try HorizontalDocumentSaving.save(url: url)
+        try await HorizontalDocumentSaving.save(url: url)
         XCTAssertEqual(document.writes, 0)
         XCTAssertEqual(try Data(contentsOf: url), Data("first".utf8))
 
@@ -75,7 +75,7 @@ final class HorizontalDocumentSavingTests: XCTestCase {
         document.updateChangeCount(.changeDone)
         XCTAssertTrue(HorizontalDocumentSaving.isEdited(url: url))
 
-        try HorizontalDocumentSaving.save(url: url)
+        try await HorizontalDocumentSaving.save(url: url)
         XCTAssertEqual(try Data(contentsOf: url), Data("second".utf8), "the document's own pipeline wrote the file")
         XCTAssertEqual(document.writes, 1)
         XCTAssertFalse(document.isDocumentEdited, "a saved document is no longer edited")
@@ -85,14 +85,17 @@ final class HorizontalDocumentSavingTests: XCTestCase {
         let modified = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date)
         XCTAssertEqual(document.fileModificationDate?.timeIntervalSince1970 ?? 0, modified.timeIntervalSince1970, accuracy: 1)
 
-        try HorizontalDocumentSaving.save(url: url)
+        try await HorizontalDocumentSaving.save(url: url)
         XCTAssertEqual(document.writes, 1, "a second save with nothing outstanding writes nothing")
     }
 
-    func testSavingSomethingTheDocumentSystemDoesNotHaveIsNotFound() throws {
+    func testSavingSomethingTheDocumentSystemDoesNotHaveIsNotFound() async throws {
         let missing = root.appendingPathComponent("Never.horizontal")
         XCTAssertFalse(HorizontalDocumentSaving.isEdited(url: missing))
-        XCTAssertThrowsError(try HorizontalDocumentSaving.save(url: missing)) { error in
+        do {
+            try await HorizontalDocumentSaving.save(url: missing)
+            XCTFail("a document the system does not have cannot be saved")
+        } catch {
             XCTAssertEqual((error as? HorizontalDispatchError)?.code, .notFound)
         }
     }

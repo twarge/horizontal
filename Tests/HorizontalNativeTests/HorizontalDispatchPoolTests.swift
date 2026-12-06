@@ -10,7 +10,7 @@ import SwiftUI
 /// sheet — the whole path, through the dispatcher.
 final class HorizontalDispatchPoolTests: XCTestCase {
     @MainActor private final class DocumentState: ObservableObject {
-        @Published var document = HorizontalProjectDocument()
+        @Published var document = HorizontalProjectContents()
         init(_ archive: HorizontalProjectArchive) { document.archive = archive }
     }
 

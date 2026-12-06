@@ -25,10 +25,12 @@ struct HorizontalNativeApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        DocumentGroup(newDocument: HorizontalProjectDocument.newProject()) { configuration in
-            ProjectDocumentView(configuration: configuration, document: configuration.$document)
+        DocumentGroup { document in
+            ProjectDocumentView(file: document)
                 .environmentObject(appearanceSettings)
                 .preferredColorScheme(appearanceSettings.preferredColorScheme)
+        } makeDocument: { configuration, _ in
+            HorizontalProjectDocument(configuration: configuration)
         }
         .commands {
             HorizontalAboutCommands()
@@ -38,17 +40,12 @@ struct HorizontalNativeApp: App {
             HorizontalViewCommands(appearanceSettings: appearanceSettings)
         }
         #else
-        DocumentGroup(newDocument: HorizontalProjectDocument.newProject()) { configuration in
-            HorizontalIPadProjectView(
-                document: configuration.$document,
-                fileURL: configuration.fileURL
-            )
-            // One view per file: a document opened after another is closed
-            // starts from nothing rather than from the last one's state, and
-            // the title it names is its own.
-            .id(configuration.fileURL)
-            .environmentObject(appearanceSettings)
-            .preferredColorScheme(appearanceSettings.preferredColorScheme)
+        DocumentGroup { document in
+            HorizontalIPadDocumentView(file: document)
+                .environmentObject(appearanceSettings)
+                .preferredColorScheme(appearanceSettings.preferredColorScheme)
+        } makeDocument: { configuration, _ in
+            HorizontalProjectDocument(configuration: configuration)
         }
 
         // The opening screen: title, Create Document, and the document browser

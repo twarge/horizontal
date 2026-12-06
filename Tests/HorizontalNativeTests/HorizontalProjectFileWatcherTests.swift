@@ -36,7 +36,7 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
         var edited = document.archive
         try edited.replaceRegularFileData(relativePath: "board.json", with: Data("{\"name\":\"Edited here\"}".utf8))
         document.archive = edited
-        NotificationCenter.default.post(name: HorizontalProjectDocument.didWriteNotification, object: edited)
+        NotificationCenter.default.post(name: HorizontalProjectContents.didWriteNotification, object: edited)
         _ = try edited.projectFileWrapper()
 
         try await Task.sleep(for: .seconds(2))
@@ -83,7 +83,7 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
     // MARK: - Fixture
 
     private func makeWatcher(_ file: URL, settleDelay: Duration = HorizontalProjectFileWatcher.settleDelay,
-                             document: @escaping () -> HorizontalProjectDocument) -> HorizontalProjectFileWatcher {
+                             document: @escaping () -> HorizontalProjectContents) -> HorizontalProjectFileWatcher {
         HorizontalProjectFileWatcher(projectURL: file, handlers: .init(
             document: document,
             holdsCompleteArchive: { true },
@@ -92,8 +92,8 @@ final class HorizontalProjectFileWatcherTests: XCTestCase {
         ), settleDelay: settleDelay)
     }
 
-    private func openDocument(_ file: URL) throws -> HorizontalProjectDocument {
-        var document = HorizontalProjectDocument()
+    private func openDocument(_ file: URL) throws -> HorizontalProjectContents {
+        var document = HorizontalProjectContents()
         document.archive = try HorizontalProjectArchive.completeProject(from: file)
         return document
     }

@@ -20,7 +20,7 @@ enum HorizontalPoolItemEditorError: LocalizedError {
 /// hands the bytes to the document.
 ///
 /// The host view wires `persist` to the document's archive, so every commit
-/// makes the document dirty and FileDocument's Save writes what Horizon
+/// makes the document dirty and its Save writes what Horizon
 /// would have written.
 @MainActor
 final class HorizontalPoolItemEditorSession: ObservableObject {

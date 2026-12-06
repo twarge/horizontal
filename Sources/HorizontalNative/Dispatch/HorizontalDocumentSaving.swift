@@ -61,8 +61,12 @@ enum HorizontalDocumentSaving {
     /// Writes the document at `url` to its file. A document with nothing to
     /// write is left alone rather than rewritten, so a save does not churn
     /// timestamps a build might be watching.
+    ///
+    /// The document takes its snapshot on the main actor and writes it off
+    /// it, so this returns to the main run loop while it waits: a caller
+    /// that blocked the main thread for the answer would wait for ever.
     @MainActor
-    static func save(url: URL) throws {
+    static func save(url: URL) async throws {
         guard let document = document(for: url) else {
             throw HorizontalDispatchError.notFound(
                 "The document system has no open document for \(url.path), so there is nothing to save."
@@ -81,15 +85,17 @@ enum HorizontalDocumentSaving {
         guard let fileURL = document.fileURL, let type = document.fileType else {
             throw HorizontalDispatchError.failed("The document has never been written, so it has no file to save to.")
         }
-        // `writeSafely` is the synchronous primitive the Save command runs;
-        // the asynchronous forms would have to complete on this same main
-        // thread, which is the one the request is being answered on.
-        try document.writeSafely(to: fileURL, ofType: type, for: .saveOperation)
-        document.updateChangeCount(.changeCleared)
-        // The document compares this against the file before its next write;
-        // leaving it stale makes the app think another program edited it.
-        if let modified = try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.modificationDate] as? Date {
-            document.fileModificationDate = modified
+        // What the Save command runs. It clears the edited flag and takes
+        // the file's new modification date itself; left stale, that date
+        // makes the app think another program edited the file.
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            document.save(to: fileURL, ofType: type, for: .saveOperation) { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            }
         }
     }
 

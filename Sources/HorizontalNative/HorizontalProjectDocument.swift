@@ -1,334 +1,264 @@
 import Foundation
-#if canImport(HorizontalProjectIO)
-import HorizontalProjectIO
-#endif
+import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
-extension UTType {
-    static let horizontalProject = UTType(exportedAs: "com.twarge.horizontal-project", conformingTo: .package)
-    /// Data, not JSON, as the Info.plists declare it: a text type gets a text
-    /// thumbnail in Finder and the Files app in place of the document icon.
-    static let hprjProject = UTType(exportedAs: "com.twarge.hprj-project", conformingTo: .data)
-    /// Imported, not exported: `.hprj` is another program's format and this is
-    /// the identifier it registers. Without it the app is not offered for files
-    /// that program tagged, which is most of them.
-    static let legacyHorizonProject = UTType(importedAs: "org.horizon-eda.horizon-project", conformingTo: .data)
-}
+/// An open project, or a pool item opened as one: what `DocumentGroup` makes
+/// for a window, reads into and saves from.
+///
+/// The files themselves are a `HorizontalProjectContents`, a value. This
+/// holds the current one and is the one place an edit to it is made, so every
+/// edit can be undone and tells the document system there is something to
+/// save.
+@MainActor
+@Observable
+final class HorizontalProjectDocument: Document {
+    nonisolated static let readableContentTypes: [UTType] = [.horizontalProject, .hprjProject, .legacyHorizonProject, .json]
+    nonisolated static let writableContentTypes: [UTType] = [.horizontalProject, .hprjProject, .json]
 
-struct HorizontalProjectDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.horizontalProject, .hprjProject, .legacyHorizonProject, .json] }
-    static var writableContentTypes: [UTType] { [.horizontalProject, .hprjProject, .json] }
+    private var stored: HorizontalProjectContents
 
-    /// Posted from `fileWrapper` for every save, autosave included, with the
-    /// archive being written as the object. `WriteConfiguration` carries no
-    /// URL, so a pool item editor recognises its own save by matching the
-    /// archive against the bytes it last handed the document.
-    static let didWriteNotification = Notification.Name("HorizontalProjectDocumentDidWrite")
-
-    // Expanding a .hprj's sibling files is loading, not an edit. Assigning the
-    // expanded archive through DocumentGroup's binding marks the file dirty
-    // and starts an unnecessary autosave/quit save, which can wait on Quick
-    // Look's outstanding coordinated reads for a minute.
-    //
-    // Copies share only this loading state, and the making of an edit that
-    // was deferred. Every real archive assignment replaces the storage,
-    // preserving value semantics for edits, undo, and the snapshots
-    // FileDocument writes on background threads.
-    private var contents: Contents
-
-    /// The project's files. Reading it writes an edit still deferred
-    /// (`deferArchiveEdit`) first, on the thread that asks, so what it gives
-    /// is always current.
-    var archive: HorizontalProjectArchive {
-        get { contents.archive }
-        set { contents = Contents(newValue) }
-    }
-
-    /// An edit to the archive that is made when the archive is next read, or
-    /// by `writeDeferredEdit`, rather than now. A board commit defers its
-    /// rewrite of the board file with this: what is on screen is the board
-    /// model, and nothing needs the file's bytes until a save, an export or
-    /// another edit reads them.
+    /// Whether `contents` is this document's: its file has been read, or it
+    /// has been found to have none and holds a new project. Until then there
+    /// is nothing to show or to save.
     ///
-    /// It is an assignment like any other: the storage is replaced, so it is
-    /// an undo step and an edit to SwiftUI, and a copy taken before it does
-    /// not have it. An edit still deferred is superseded, never run, so
-    /// `edit` must carry all that one did. A board write does: it writes the
-    /// whole board over the file as last written.
-    mutating func deferArchiveEdit(_ edit: @escaping DeferredArchiveEdit) {
-        contents = Contents(contents.settled, deferring: edit)
+    /// The document is made before its file is read, and nothing says at that
+    /// point whether there is a file: on the Mac an existing file's URL can
+    /// arrive after the document is made, and iOS makes a new document for a
+    /// URL nothing has been written to yet.
+    private(set) var isReady: Bool
+
+    /// Where the document system has the document, asked each time: it
+    /// follows a first save, Save As and a rename.
+    @ObservationIgnored private let location: @MainActor () -> URL?
+
+    /// The undo manager the Undo command uses for this document: the one the
+    /// document system keeps, which marks the document edited when an undo is
+    /// registered with it. The document's window hands it over.
+    @ObservationIgnored weak var undoManager: UndoManager?
+
+    /// Where the document is saved; nil until a new document's first save.
+    var fileURL: URL? {
+        location()
     }
 
-    typealias DeferredArchiveEdit = @Sendable (inout HorizontalProjectArchive) throws -> Void
-
-    /// The archive as last written, without making or waiting for an edit
-    /// still deferred. Current in every file a deferred edit does not write:
-    /// for a board write, all but the board's file and the padstacks and
-    /// decals it caches in the project pool.
-    var settledArchive: HorizontalProjectArchive {
-        contents.settled
-    }
-
-    /// Whether an edit is deferred that nothing has made yet.
-    var hasDeferredEdit: Bool {
-        contents.isDeferred
-    }
-
-    /// Makes the deferred edit off the calling thread, if nothing has made it
-    /// yet, and gives the error it threw, whoever made it. An edit that threw
-    /// left the archive as it was.
-    func writeDeferredEdit() async -> Error? {
-        let contents = contents
-        return await Task.detached(priority: .userInitiated) {
-            contents.write()
-            return contents.failure
-        }.value
-    }
-
-    /// Safe to share between threads: `state` guards every stored property,
-    /// and `writing` lets one thread at a time make the deferred edit.
-    private final class Contents: @unchecked Sendable {
-        /// Held only to read or swap what it guards, never across an edit, so
-        /// `settled` does not wait for a write.
-        private let state = NSLock()
-        /// Held while the deferred edit is made, so it is made once however
-        /// many ask for the archive.
-        private let writing = NSLock()
-        /// The archive; while an edit is deferred, the one it is to be made in.
-        private var value: HorizontalProjectArchive
-        private var deferred: DeferredArchiveEdit?
-        private var thrown: Error?
-
-        init(_ archive: HorizontalProjectArchive, deferring edit: DeferredArchiveEdit? = nil) {
-            value = archive
-            deferred = edit
-        }
-
-        var archive: HorizontalProjectArchive {
-            write()
-            return settled
-        }
-
-        var settled: HorizontalProjectArchive {
-            state.lock()
-            defer { state.unlock() }
-            return value
-        }
-
-        var isDeferred: Bool {
-            state.lock()
-            defer { state.unlock() }
-            return deferred != nil
-        }
-
-        var failure: Error? {
-            state.lock()
-            defer { state.unlock() }
-            return thrown
-        }
-
-        /// Makes the deferred edit, if there is one still.
-        func write() {
-            guard isDeferred else { return }
-            writing.lock()
-            defer { writing.unlock() }
-            state.lock()
-            let edit = deferred
-            let base = value
-            state.unlock()
-            guard let edit else { return }
-            let start = DispatchTime.now().uptimeNanoseconds
-            // In a copy: an edit that throws may have made part of itself.
-            var edited = base
-            var failure: Error?
-            do {
-                try edit(&edited)
-            } catch {
-                failure = error
-                edited = base
-            }
-            state.lock()
-            value = edited
-            deferred = nil
-            thrown = failure
-            state.unlock()
-            HorizontalMoveCommitDiagnostics.reportDeferredArchiveEdit(
-                nanoseconds: DispatchTime.now().uptimeNanoseconds &- start,
-                onMainThread: Thread.isMainThread
-            )
-        }
-
-        /// The loaded files replace whatever this held, an edit deferred
-        /// before the load began included, as they replace one already made.
-        func completeLoading(with archive: HorizontalProjectArchive) {
-            writing.lock()
-            defer { writing.unlock() }
-            state.lock()
-            defer { state.unlock() }
-            value = archive
-            deferred = nil
-        }
-
-        /// The `.hprj` named after the package a save just wrote, in the copy
-        /// that save was taken from. Renaming is no edit either: the document
-        /// holds what the files now do, and is not marked changed.
-        func renameProjectFile(toMatchPackageNamed packageName: String) {
-            write()
-            state.lock()
-            defer { state.unlock() }
-            value = value.renamingProjectFile(toMatchPackageNamed: packageName)
+    /// The project's files. Assigning is an edit: an undo step, where undo
+    /// registration is on, that puts back what was there.
+    ///
+    /// The step is unnamed and joins whatever else the same event registers,
+    /// so a caller that names its own undo for the same edit gets one step.
+    /// With registration off nothing is recorded, and the caller says so
+    /// itself where the document should still count as changed.
+    var contents: HorizontalProjectContents {
+        get { stored }
+        set {
+            let previous = stored
+            stored = newValue
+            registerUndo(restoring: previous)
         }
     }
 
-    /// Installs the rest of an existing project's files without writing back
-    /// through the document binding. A load begun before an edit must not
-    /// replace that edit when its background work finishes.
-    @discardableResult
-    func completeLoading(with archive: HorizontalProjectArchive, from original: Self) -> Bool {
-        guard contents === original.contents else { return false }
-        contents.completeLoading(with: archive)
-        return true
+    /// A document for the document system, which has not read its file yet,
+    /// if it has one.
+    convenience init(configuration: URLDocumentConfiguration) {
+        self.init(unreadAt: { configuration.fileURL })
     }
 
-    /// Whether `other` holds this very archive, not just one equal to it.
-    /// Every archive assignment replaces the storage, so a copy taken before
-    /// an edit answers false afterwards, without comparing the bytes.
-    func hasSameArchive(as other: Self) -> Bool {
-        contents === other.contents
+    /// A document that has not read the file at `location` yet, if there is
+    /// one.
+    init(unreadAt location: @escaping @MainActor () -> URL?) {
+        self.location = location
+        stored = HorizontalProjectContents()
+        isReady = false
     }
 
-    init(rawProjectData: Data = Data()) {
-        contents = Contents(HorizontalProjectArchive(regularFileData: rawProjectData))
+    /// A document that already holds `contents`, for a window made by hand.
+    init(contents: HorizontalProjectContents) {
+        location = { nil }
+        stored = contents
+        isReady = true
     }
 
-    /// The document `DocumentGroup` hands out for File > New (macOS) and Create
-    /// Document (iPadOS): a complete empty project rather than an empty file,
-    /// which nothing could load. Package-shaped, so a brand-new document saves
-    /// as a `.horizontal` bundle without needing an in-place `.hprj` manifest.
-    static func newProject() -> HorizontalProjectDocument {
-        var document = HorizontalProjectDocument()
-        document.archive = .newPouredProject(pool: projectPoolTemplate())
-        return document
+    /// A document with no file is a new project. Called once its window is
+    /// up, by which time an existing file has a URL; one whose file is there
+    /// waits to be read instead.
+    func startNewProjectIfThereIsNoFile() {
+        guard !isReady, !hasUnreadFile else { return }
+        stored = .newProject()
+        isReady = true
     }
 
-    /// A new project pool's `pool.json` contents: it includes every pool
-    /// the app knows, and takes its via and frame defaults from the first
-    /// of them that has them — what Horizon's new-project dialog does with
-    /// the pool the user picks.
-    static func projectPoolTemplate() -> HorizontalProjectPoolTemplate {
-        var template = HorizontalProjectPoolTemplate()
-        for url in HorizontalPoolRegistryStore.poolURLs() {
-            let json = (try? JSONHelper.loadDictionary(from: url.appendingPathComponent("pool.json"))) ?? [:]
-            guard let uuid = json.string("uuid")?.lowercased(), !uuid.isEmpty,
-                  !template.includedPoolUUIDs.contains(uuid) else {
-                continue
-            }
-            template.includedPoolUUIDs.append(uuid)
-            if template.defaultViaUUID == nil, let via = json.string("default_via"), !via.isEmpty {
-                template.defaultViaUUID = via
-            }
-            if template.defaultFrameUUID == nil, let frame = json.string("default_frame"), !frame.isEmpty {
-                template.defaultFrameUUID = frame
+    private var hasUnreadFile: Bool {
+        guard !isReady, let fileURL else { return false }
+        return FileManager.default.fileExists(atPath: fileURL.path)
+    }
+
+    private func registerUndo(restoring previous: HorizontalProjectContents) {
+        guard let undoManager = registeringUndoManager else { return }
+        undoManager.registerUndo(withTarget: self) { document in
+            MainActor.assumeIsolated {
+                document.contents = previous
             }
         }
-        return template
     }
 
-    init(configuration: ReadConfiguration) throws {
-        contents = try Contents(BoardLoadTimer.measureStandalone("FileDocument read configuration") {
-            try HorizontalProjectArchive(fileWrapper: configuration.file)
-        })
+    private var registeringUndoManager: UndoManager? {
+        if let undoManager {
+            return undoManager
+        }
+        #if os(macOS)
+        // Before the window has handed one over, or after it has gone: the
+        // document system's own, found by the file.
+        if let fileURL {
+            return HorizontalDocumentSaving.undoManager(url: fileURL)
+        }
+        #endif
+        return nil
     }
 
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        // Use one immutable value throughout a background write, even if
-        // initial project loading finishes while the write is running.
-        let archive = self.archive
-        // Read-only operation protects the user's EXISTING projects from this
-        // app's still-maturing editors. Writing a file that does not exist yet —
-        // Create Document on iPadOS, File > New's first save, Save As to a new
-        // location — can't touch any of them, so it stays allowed even when the
-        // build is locked; otherwise the opening screen's Create Document could
-        // only ever fail in a shipping build.
-        let creatingNewFile = configuration.existingFile == nil
-        guard creatingNewFile || !HorizontalOperationDefaults.readOnlyOperation() else {
-            throw HorizontalProjectDocumentError.readOnlyOperation
-        }
+    // MARK: - Reading
 
-        // ONLY the .horizontal package may be written as a directory.
-        //
-        // A Horizon .hprj is plain JSON with its blocks/schematic/board/pool as
-        // siblings on disk. Opening one calls `completeProject(from:)`, which
-        // gathers all of that into a directory-rooted archive (so it can ALSO be
-        // saved as a .horizontal package) — and returning that directory for a
-        // .hprj URL is what replaced the user's project file with a folder of
-        // the same name. `projectFileWrapper()` instead writes the siblings back
-        // where they came from and returns just the project JSON.
-        //
-        // The `existingFile` check is deliberate belt-and-braces: whatever the
-        // declared content type says, never hand a directory to a URL that is
-        // currently a regular file.
-        let replacingRegularFile = configuration.existingFile?.isRegularFile ?? false
-        // iOS document creation can hand this write an unresolved dynamic type
-        // for the `.horizontal` extension instead of the declared package type.
-        // A brand-new document's archive — directory-rooted with no manifest
-        // mapping files back to disk — has no single-file representation at
-        // all, so for a dynamic type the archive's own shape decides. Only for
-        // a dynamic type: a RESOLVED non-package type is the user explicitly
-        // saving as `.hprj`, which must keep refusing (missingManifest's
-        // save-as-package message) rather than write a folder named `.hprj`.
-        var isNewPackageArchive = false
-        if case .directory = archive.root, archive.manifest == nil {
-            isNewPackageArchive = true
+    nonisolated func reader(configuration: sending ReadConfiguration) -> sending FileWrapperDocumentReader<HorizontalProjectContents> {
+        FileWrapperDocumentReader(configuration) { file in
+            try HorizontalProjectContents(fileWrapper: file)
         }
-        let writingPackage = configuration.contentType.conforms(to: .package)
-            || (configuration.contentType.isDynamic && isNewPackageArchive)
-        guard writingPackage, !replacingRegularFile else {
-            let wrapper = try archive.projectFileWrapper()
-            NotificationCenter.default.post(name: Self.didWriteNotification, object: archive)
-            return wrapper
+    }
+
+    /// The file as read: on opening, and again on Revert or when the document
+    /// system reads a file that changed in place. Not an edit, so nothing is
+    /// registered.
+    func apply(snapshot: sending HorizontalProjectContents, previous: sending HorizontalProjectContents?) async throws {
+        stored = snapshot
+        isReady = true
+    }
+
+    // MARK: - Writing
+
+    /// What a save writes: the files as they were when it began, and where
+    /// the document was saved then.
+    struct Snapshot: Sendable {
+        var contents: HorizontalProjectContents
+        var fileURL: URL?
+    }
+
+    nonisolated func writer(configuration: sending WriteConfiguration) -> sending HorizontalProjectDocumentWriter {
+        HorizontalProjectDocumentWriter(contentType: configuration.contentType)
+    }
+
+    func snapshot(contentType: UTType) async throws -> sending Snapshot {
+        if !isReady {
+            // A save that races the read would write a new project over the
+            // file. iOS, though, makes a new document by saving one at once,
+            // to a URL with nothing at it.
+            guard !hasUnreadFile else {
+                throw HorizontalProjectDocumentError.notReadYet
+            }
+            stored = .newProject()
+            isReady = true
         }
-        // The package's .hprj takes the package's name, so Untitled.hprj in a
-        // project saved as Evan.horizontal becomes Evan.hprj, as does the one
-        // in a package renamed in the Finder. WriteConfiguration names no
-        // destination, so only a package already on disk says what it is
-        // called: a first save, or Save As, keeps the name until the save
-        // after it. The document takes the renamed copy too, so it holds what
-        // the files do, and the watcher hears of the archive actually written.
-        let written = packageArchive(writing: archive, over: configuration.existingFile)
-        let wrapper = try written.fileWrapper()
-        NotificationCenter.default.post(name: Self.didWriteNotification, object: written)
-        return wrapper
+        return Snapshot(contents: stored, fileURL: fileURL)
     }
 }
 
-extension HorizontalProjectDocument {
-    /// What a package save of `archive` over `existing` writes: the archive
-    /// with its `.hprj` named after the package on disk. When that renames
-    /// it, the document holds the renamed copy from then on, without being
-    /// marked changed. A first save, which has no package on disk to name it,
-    /// writes the archive as it is.
-    func packageArchive(writing archive: HorizontalProjectArchive, over existing: FileWrapper?) -> HorizontalProjectArchive {
-        guard let existing, existing.isDirectory,
-              let packageName = existing.filename ?? existing.preferredFilename else {
-            return archive
+/// Writes a project where the document system asks: a scratch copy beside the
+/// document on the Mac, which it then swaps in, and the document's own URL on
+/// iOS.
+struct HorizontalProjectDocumentWriter: DocumentWriter {
+    var contentType: UTType
+
+    @concurrent
+    func write(
+        snapshot: sending HorizontalProjectDocument.Snapshot,
+        to destination: sending URL,
+        previous: sending HorizontalProjectDocument.Snapshot?,
+        progress: consuming Subprogress
+    ) async throws {
+        let reporter = progress.start(totalCount: 1)
+        defer { reporter.complete(count: 1) }
+        let wrapper = try snapshot.contents.fileWrapper(
+            contentType: contentType,
+            existingFile: Self.existingFile(at: destination, saving: snapshot.fileURL)
+        )
+        // The name and the Finder's tags are the document's, not the
+        // wrapper's: writing over what is there would drop them.
+        let attributes = HorizontalExtendedAttributes(of: destination)
+        try wrapper.write(to: destination, options: [.atomic], originalContentsURL: nil)
+        attributes.apply(to: destination)
+    }
+
+    /// What the save replaces, as much of it as the write asks about: whether
+    /// there is anything, whether it is a folder, and its name. Nil for a new
+    /// file: a first save, or Save As.
+    ///
+    /// A save in place replaces the document, wherever it is written first.
+    /// iOS writes to the document's own URL. The Mac writes beside it, to
+    /// `<name>.sb-<id>-<random>`, which it swaps in: a copy of the document
+    /// when that is a package, and nothing yet when it is a file. A new file
+    /// is handed where it is to go, with an empty folder or file already made
+    /// there, which is nothing to replace.
+    static func existingFile(at destination: URL, saving fileURL: URL?) -> FileWrapper? {
+        let replaced = fileURL.flatMap { isSave(to: destination, inPlaceOf: $0) ? $0 : nil } ?? destination
+        let files = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard files.fileExists(atPath: replaced.path, isDirectory: &isDirectory) else {
+            return nil
         }
-        let written = archive.renamingProjectFile(toMatchPackageNamed: packageName)
-        if written.packageProjectFileName() != archive.packageProjectFileName() {
-            contents.renameProjectFile(toMatchPackageNamed: packageName)
+        let existing: FileWrapper
+        if isDirectory.boolValue {
+            guard let names = try? files.contentsOfDirectory(atPath: replaced.path), !names.isEmpty else {
+                return nil
+            }
+            existing = FileWrapper(directoryWithFileWrappers: [:])
+        } else {
+            let size = (try? files.attributesOfItem(atPath: replaced.path)[.size] as? Int) ?? nil
+            guard size != 0 else {
+                return nil
+            }
+            existing = FileWrapper(regularFileWithContents: Data())
         }
-        return written
+        existing.filename = replaced.lastPathComponent
+        return existing
+    }
+
+    /// Whether a write to `destination` is a save of the document at
+    /// `fileURL` where it is: to the document itself, or to the scratch copy
+    /// the Mac makes beside it.
+    static func isSave(to destination: URL, inPlaceOf fileURL: URL) -> Bool {
+        let destination = destination.resolvingSymlinksInPath().standardizedFileURL
+        let fileURL = fileURL.resolvingSymlinksInPath().standardizedFileURL
+        if destination.path == fileURL.path {
+            return true
+        }
+        return destination.deletingLastPathComponent().path == fileURL.deletingLastPathComponent().path
+            && destination.lastPathComponent.hasPrefix(fileURL.lastPathComponent + ".sb-")
     }
 }
 
-enum HorizontalProjectDocumentError: LocalizedError {
-    case readOnlyOperation
+/// A file's or folder's extended attributes, to put back on what replaces it.
+struct HorizontalExtendedAttributes {
+    private var values = [String: Data]()
 
-    var errorDescription: String? {
-        switch self {
-        case .readOnlyOperation:
-            "Read-only operation is enabled. Turn it off in Settings or with the lock before saving project files."
+    init(of url: URL) {
+        let path = url.path
+        let length = listxattr(path, nil, 0, XATTR_NOFOLLOW)
+        guard length > 0 else { return }
+        var names = [CChar](repeating: 0, count: length)
+        guard listxattr(path, &names, length, XATTR_NOFOLLOW) == length else { return }
+        for name in names.split(separator: 0).map({ String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self) }) {
+            let size = getxattr(path, name, nil, 0, 0, XATTR_NOFOLLOW)
+            guard size >= 0 else { continue }
+            var data = Data(count: size)
+            let read = data.withUnsafeMutableBytes { getxattr(path, name, $0.baseAddress, size, 0, XATTR_NOFOLLOW) }
+            if read == size {
+                values[name] = data
+            }
+        }
+    }
+
+    /// A cleanup: an attribute that can't be set is left off.
+    func apply(to url: URL) {
+        for (name, data) in values {
+            _ = data.withUnsafeBytes { setxattr(url.path, name, $0.baseAddress, data.count, 0, XATTR_NOFOLLOW) }
         }
     }
 }

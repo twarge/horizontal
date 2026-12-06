@@ -82,7 +82,7 @@ final class BoardFileWrittenFromLatestBoardTests: XCTestCase {
         for board in boards {
             XCTAssertTrue(try HorizontalProjectJSONApplicator.apply(board: board, in: fixture.project, to: &editByEdit))
         }
-        var document = HorizontalProjectDocument()
+        var document = HorizontalProjectContents()
         document.archive = fixture.archive
         for board in boards {
             document.deferBoardWrite(board, in: fixture.project)
@@ -103,7 +103,7 @@ final class BoardFileWrittenFromLatestBoardTests: XCTestCase {
     func testAnObjectDeletedAndPutBackBetweenWritesKeepsWhatTheAppDoesNotKnow() throws {
         let fixture = try fixture()
         XCTAssertEqual(try boardJSON(fixture.archive).dictionaryMap("tracks")[first]?[unknownKey] as? Int, 7, "precondition")
-        var document = HorizontalProjectDocument()
+        var document = HorizontalProjectContents()
         document.archive = fixture.archive
         for board in try edits(of: try fixture.board) {
             document.deferBoardWrite(board, in: fixture.project)
@@ -120,7 +120,7 @@ final class BoardFileWrittenFromLatestBoardTests: XCTestCase {
         let moved = try XCTUnwrap(try edits(of: try fixture.board).first)
         var atOnce = fixture.archive
         XCTAssertTrue(try HorizontalProjectJSONApplicator.apply(board: moved, in: fixture.project, to: &atOnce))
-        var document = HorizontalProjectDocument()
+        var document = HorizontalProjectContents()
         document.archive = fixture.archive
 
         document.deferBoardWrite(moved, in: fixture.project)
@@ -173,7 +173,7 @@ final class BoardFileWrittenFromLatestBoardTests: XCTestCase {
                 inTheCommit = min(inTheCommit, try milliseconds {
                     XCTAssertTrue(try HorizontalProjectJSONApplicator.apply(board: moved, in: project, to: &written))
                 })
-                var document = HorizontalProjectDocument()
+                var document = HorizontalProjectContents()
                 document.archive = archive
                 deferring = min(deferring, milliseconds { document.deferBoardWrite(moved, in: project) })
                 let start = DispatchTime.now().uptimeNanoseconds
@@ -182,7 +182,7 @@ final class BoardFileWrittenFromLatestBoardTests: XCTestCase {
                 XCTAssertNil(error)
                 XCTAssertFalse(document.hasDeferredEdit)
                 XCTAssertEqual(document.settledArchive, written, "the same file either way")
-                var asked = HorizontalProjectDocument()
+                var asked = HorizontalProjectContents()
                 asked.archive = archive
                 asked.deferBoardWrite(moved, in: project)
                 firstReader = min(firstReader, milliseconds { _ = asked.archive })

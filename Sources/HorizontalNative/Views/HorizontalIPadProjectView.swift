@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 struct HorizontalIPadProjectView: View {
-    @Binding private var document: HorizontalProjectDocument
+    @Binding private var document: HorizontalProjectContents
     private var fileURL: URL?
 
     @State private var project: HorizontalProject?
@@ -187,7 +187,7 @@ struct HorizontalIPadProjectView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
 
-    init(document: Binding<HorizontalProjectDocument>, fileURL: URL?) {
+    init(document: Binding<HorizontalProjectContents>, fileURL: URL?) {
         self._document = document
         self.fileURL = fileURL
     }
@@ -1562,7 +1562,7 @@ struct HorizontalIPadProjectView: View {
         // make Horizon's project pool now, so the cache has a home.
         let manifestURL = poolURL.appendingPathComponent("pool.json")
         if !FileManager.default.fileExists(atPath: manifestURL.path) {
-            let data = HorizontalProjectArchive.projectPoolData(HorizontalProjectDocument.projectPoolTemplate())
+            let data = HorizontalProjectArchive.projectPoolData(HorizontalProjectContents.projectPoolTemplate())
             try FileManager.default.createDirectory(at: poolURL, withIntermediateDirectories: true)
             try data.write(to: manifestURL, options: [.atomic])
             if case .directory = document.archive.root {

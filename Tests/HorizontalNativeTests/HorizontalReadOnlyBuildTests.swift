@@ -30,10 +30,8 @@ final class HorizontalReadOnlyBuildTests: XCTestCase {
         XCTAssertFalse(HorizontalOperationDefaults.readOnlyOperation(defaults: defaults), "and it stays off on the next launch")
     }
 
-    // The document's write guard itself isn't reachable from a test:
-    // FileDocumentWriteConfiguration has no public initializer. It is a single
-    // `guard !HorizontalOperationDefaults.readOnlyOperation()` on the same flag
-    // covered above.
+    // The document's write guard itself is covered where the document's
+    // writer is: `HorizontalProjectDocumentTests`.
 
     func testRefusalMessageSaysWhereToTurnItOff() {
         let message = HorizontalProjectDocumentError.readOnlyOperation.errorDescription ?? ""

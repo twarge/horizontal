@@ -90,7 +90,7 @@ final class HorizontalProjectExportTests: XCTestCase {
     func testASaveOverAPackageNamesItsHprjAfterThePackage() throws {
         let folder = try temporaryFolder()
         let (package, _, archive) = try savedPackage(in: folder)
-        var document = HorizontalProjectDocument()
+        var document = HorizontalProjectContents()
         document.archive = archive
         let before = document
 
@@ -99,7 +99,7 @@ final class HorizontalProjectExportTests: XCTestCase {
         XCTAssertEqual(document.archive.packageProjectFileName(), "Evan.hprj", "the document holds what the save wrote")
         XCTAssertTrue(document.hasSameArchive(as: before), "and was not edited to get there")
 
-        let first = HorizontalProjectDocument().packageArchive(writing: archive, over: nil)
+        let first = HorizontalProjectContents().packageArchive(writing: archive, over: nil)
         XCTAssertEqual(first.packageProjectFileName(), "Untitled.hprj", "a first save has no package to take a name from")
     }
 }

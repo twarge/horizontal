@@ -130,6 +130,36 @@ enum HorizontalLiveServer {
         return HorizontalDispatch.serialize(HorizontalDispatch.call(request), pretty: false)
     }
 
+    /// Saves the document a `save` request names before the request is
+    /// answered, where the document saves asynchronously. The request's own
+    /// handler then reports what this left in `savedAhead`; any other
+    /// request, and one that is refused, is left for the dispatcher to
+    /// answer.
+    static func saveAhead(line: String, expectedToken: String) async {
+        guard let data = line.data(using: .utf8),
+              let request = (try? JSONSerialization.jsonObject(with: data)) as? JSONDictionary,
+              request.string("method") == "save", request.string("auth") == expectedToken,
+              let params = request.dictionary("params") else {
+            return
+        }
+        HorizontalDispatchSession.shared.syncLiveEntries()
+        guard let entry = try? HorizontalDispatchSession.shared.perform({ try $0.entry(for: params) }),
+              !entry.frozen, let live = entry.live, let save = live.saveAsynchronously, !live.isReadOnly() else {
+            return
+        }
+        let wasEdited = live.isEdited()
+        do {
+            try await save()
+            live.savedAhead = (wasEdited, nil)
+        } catch {
+            live.savedAhead = (wasEdited, error)
+        }
+    }
+
+    nonisolated static func isSave(line: String) -> Bool {
+        line.contains("\"save\"")
+    }
+
     /// The requests that wait for a pending plane pour before they run.
     nonisolated static let planeFillReaders: Set<String> = ["export", "check"]
     /// How long such a request waits before it reads the fills as they are.
@@ -431,6 +461,17 @@ final class HorizontalLiveConnection: @unchecked Sendable {
             // main thread, and reads the fills the board has then.
             if HorizontalLiveServer.readsPlaneFills(line: line) {
                 HorizontalPlanePourActivity.shared.waitUntilIdle(timeout: HorizontalLiveServer.planePourWaitLimit)
+            }
+            // A save is the document system's, which takes its snapshot on
+            // the main actor and writes off it: started there, and waited
+            // for here, where waiting holds nothing up.
+            if HorizontalLiveServer.isSave(line: line) {
+                let saved = DispatchSemaphore(value: 0)
+                Task { @MainActor in
+                    await HorizontalLiveServer.saveAhead(line: line, expectedToken: token)
+                    saved.signal()
+                }
+                saved.wait()
             }
             let execute: @Sendable () -> String = DispatchQueue.main.sync {
                 MainActor.assumeIsolated {

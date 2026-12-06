@@ -10,9 +10,9 @@ import HorizontalProjectIO
 @MainActor
 final class HorizontalLiveCanvasTests: XCTestCase {
     private final class DocumentState: ObservableObject {
-        @Published var document: HorizontalProjectDocument
+        @Published var document: HorizontalProjectContents
         init(_ archive: HorizontalProjectArchive) {
-            document = HorizontalProjectDocument()
+            document = HorizontalProjectContents()
             document.archive = archive
         }
     }
