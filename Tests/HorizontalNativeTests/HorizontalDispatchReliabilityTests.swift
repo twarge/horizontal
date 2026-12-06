@@ -213,7 +213,15 @@ import Testing
         let descriptor = Darwin.open(lock.path, O_RDWR)
         #expect(descriptor >= 0)
         #expect(flock(descriptor, LOCK_EX | LOCK_NB) == 0)
-        teardown.add { flock(descriptor, LOCK_UN); Darwin.close(descriptor) }
+        // Closed once: on the way out only if the test stopped before letting
+        // go. A second close would close whatever another test running beside
+        // this one has opened under the same number since.
+        var released = false
+        teardown.add {
+            guard !released else { return }
+            flock(descriptor, LOCK_UN)
+            Darwin.close(descriptor)
+        }
 
         let edit: JSONDictionary = ["expected_revision": try revision(), "operation_id": UUID().uuidString,
                                     "ops": [["op": "ensure_net", "name": "VCC"]]]
@@ -235,6 +243,7 @@ import Testing
         // Once the editor lets go, the same edit commits.
         flock(descriptor, LOCK_UN)
         Darwin.close(descriptor)
+        released = true
         var retried = edit
         retried["expected_revision"] = try revision()
         _ = try result("apply", retried)
