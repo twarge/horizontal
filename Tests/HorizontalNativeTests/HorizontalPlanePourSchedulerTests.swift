@@ -47,8 +47,14 @@ private final class PourLog: @unchecked Sendable {
 /// The coalescing pour scheduler both document hosts share: automatic pours
 /// wait for edits to settle, a newer board stops a pour of an older one, and
 /// only a pour that finished is delivered.
+///
+/// One test at a time: a pour a test holds keeps a thread of the shared task
+/// pool until the test lets it go, and the pool has only as many threads as
+/// the machine has cores. Five held at once took all three of a CI runner's,
+/// which left none to resume the tests that would let them go, and none for
+/// whatever the main thread was waiting on meanwhile.
 @MainActor
-@Suite struct HorizontalPlanePourSchedulerTests {
+@Suite(.serialized) struct HorizontalPlanePourSchedulerTests {
     private func board() -> HorizontalBoard {
         HorizontalGerberExportFixture.board()
     }
@@ -91,6 +97,17 @@ private final class PourLog: @unchecked Sendable {
             try? await Task.sleep(for: .milliseconds(5))
         }
         return predicate()
+    }
+
+    /// Waits for the activity as the live channel does, on a queue of its
+    /// own: not the main thread, which the pour lands on, and not the task
+    /// pool, where the wait would keep a thread from the pour it waits for.
+    private func idle(_ activity: HorizontalPlanePourActivity, within timeout: TimeInterval) async -> Bool {
+        await withCheckedContinuation { continuation in
+            DispatchQueue(label: "pour-activity-wait").async {
+                continuation.resume(returning: activity.waitUntilIdle(timeout: timeout))
+            }
+        }
     }
 
     @Test func testAutomaticRequestsWithinTheSettleDelayPourOnceForTheNewestBoard() async {
@@ -272,7 +289,7 @@ private final class PourLog: @unchecked Sendable {
 
         // The live channel waits on its connection queue, never the main
         // thread, which the pour lands on.
-        let waited = await Task.detached { activity.waitUntilIdle(timeout: Self.pourLimit) }.value
+        let waited = await idle(activity, within: Self.pourLimit)
         #expect(waited)
         #expect(delivered, "the wait ends only after the fills are in")
     }
@@ -280,7 +297,7 @@ private final class PourLog: @unchecked Sendable {
     @Test func testTheWaitGivesUpAtItsLimit() async {
         let activity = HorizontalPlanePourActivity()
         activity.begin()
-        let waited = await Task.detached { activity.waitUntilIdle(timeout: 0.05) }.value
+        let waited = await idle(activity, within: 0.05)
         #expect(!waited)
         activity.end()
         #expect(activity.isIdle)
