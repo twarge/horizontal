@@ -10,7 +10,7 @@ import Testing
 /// way the workspace view registers it, the loopback listener it starts, and
 /// a client speaking newline JSON-RPC with the token from the discovery file.
 @MainActor
-@Suite(.serialized(on: .standardDefaults, .dispatchSessions)) final class HorizontalLiveServerTests {
+@Suite(.serialized(on: .standardDefaults, .dispatchSessions, .liveDocuments)) final class HorizontalLiveServerTests {
     private let teardown = Teardown()
 
     private var packageURL: URL!

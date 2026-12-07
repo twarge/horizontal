@@ -9,7 +9,7 @@ import Testing
 /// pool, which is where the loader draws a decal from, and it reads back as it
 /// was placed — on a disk project and on a document open in the app alike.
 @MainActor
-@Suite(.serialized(on: .poolRegistry, .dispatchSessions)) final class HorizontalDispatchPlaceDecalTests {
+@Suite(.serialized(on: .poolRegistry, .dispatchSessions, .liveDocuments)) final class HorizontalDispatchPlaceDecalTests {
     private let teardown = Teardown()
 
     private let mm = 1_000_000.0

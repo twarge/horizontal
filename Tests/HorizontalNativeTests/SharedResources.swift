@@ -30,6 +30,11 @@ struct SharedResource: Sendable, Hashable, Comparable, CustomStringConvertible {
     /// 64 (`HorizontalDispatchSession`). A test opens a few, so a few tests
     /// that open projects run at once and no more.
     static let dispatchSessions = SharedResource(rank: 3, description: "dispatch sessions", capacity: 4)
+    /// The documents registered live on the shared dispatch session
+    /// (`registerLive`), and which of them is in front. A test that registers
+    /// one takes it. A mounted workspace registers its own under `.appKit`, so
+    /// a test that asks which document a request acts on takes both.
+    static let liveDocuments = SharedResource(rank: 4, description: "live documents")
 
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
 }
@@ -37,7 +42,7 @@ struct SharedResource: Sendable, Hashable, Comparable, CustomStringConvertible {
 /// A first-come, first-served lock, held by up to `capacity` tests at once,
 /// that a test waits on without holding a thread.
 private actor ResourceLock {
-    static let locks = [SharedResource.appKit, .poolRegistry, .standardDefaults, .dispatchSessions]
+    static let locks = [SharedResource.appKit, .poolRegistry, .standardDefaults, .dispatchSessions, .liveDocuments]
         .sorted()
         .map { ResourceLock(capacity: $0.capacity) }
 

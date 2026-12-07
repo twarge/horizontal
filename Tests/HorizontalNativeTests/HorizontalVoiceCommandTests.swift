@@ -7,7 +7,7 @@ import Testing
 /// one of the design's objects, how a sentence turns into a command, and what
 /// running the command does to a registered document. The one test that needs
 /// the speech model is opt-in.
-@Suite(.serialized(on: .dispatchSessions)) struct HorizontalVoiceCommandTests {
+@Suite(.serialized(on: .dispatchSessions, .liveDocuments)) struct HorizontalVoiceCommandTests {
     private let design = [
         HorizontalDesignObject(kind: .component, name: "R18", detail: "1 kΩ"),
         HorizontalDesignObject(kind: .component, name: "R180", detail: "10 kΩ"),

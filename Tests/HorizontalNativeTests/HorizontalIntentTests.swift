@@ -6,8 +6,9 @@ import Testing
 /// The parts of the App Intents surface that do not need Siri to check: which
 /// document counts as the one in front when there is no window system to ask,
 /// what the pane choices mean, and that the one intent left does what it says
-/// against a registered document.
-@Suite(.serialized(on: .dispatchSessions)) struct HorizontalIntentTests {
+/// against a registered document. Which document is in front depends on every
+/// one registered, so no other test may register one meanwhile.
+@Suite(.serialized(on: .appKit, .dispatchSessions, .liveDocuments)) struct HorizontalIntentTests {
     /// Every canvas alone and every combination, because "show me the schematic
     /// and the board" is one request.
     @MainActor @Test func testThePaneChoicesMapToPanes() {

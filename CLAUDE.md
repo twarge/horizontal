@@ -26,10 +26,11 @@ as skipped before it starts.
 
 Tests are in Swift Testing and run in parallel. A suite that touches what
 the whole process shares (AppKit windows and events, the pool registry and
-`HORIZONTAL_POOLS`, `UserDefaults.standard`) takes `.serialized(on:)` with
-that resource (`SharedResources.swift`); `.serialized` alone orders only one
-suite's tests. Two suites that click AppKit controls through the event queue
-stay in XCTest: an event posted there ends the run loop Swift Testing runs on.
+`HORIZONTAL_POOLS`, `UserDefaults.standard`, the documents registered live on
+the shared dispatch session) takes `.serialized(on:)` with that resource
+(`SharedResources.swift`); `.serialized` alone orders only one suite's tests.
+Two suites that click AppKit controls through the event queue stay in
+XCTest: an event posted there ends the run loop Swift Testing runs on.
 
 ## Layout
 
