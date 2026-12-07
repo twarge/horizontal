@@ -114,15 +114,17 @@ enum HorizontalDispatchChecks {
         // A top block net's pins are the flattened design's, every instance's
         // among them. A sub-block's own net reaches further through the ports
         // of the blocks it uses, each of which counts.
+        // A net tie is a connection too: a net on one is not alone.
+        let tiedNets = project.tiedNetIDs
         for net in index.sortedNets {
             let ports = net.blockID == nil ? [] : net.ports
             let reach = net.pins.count + ports.count
             let block = net.blockName.map { " In block \($0)." } ?? ""
-            if reach == 1, !net.isPort {
+            if reach == 1, !net.isPort, !tiedNets.contains(net.id.lowercased()) {
                 let detail = net.pins.first.map { "Only \($0.refdes) pin \($0.pinName) is on it." }
                     ?? "Only \(ports[0].instanceRefdes)'s port \(ports[0].portName) is on it."
                 messages.append(Message(level: "warning", category: "connectivity", title: "Net has a single pin", detail: detail + block, net: net.name))
-            } else if reach == 0 {
+            } else if reach == 0, !tiedNets.contains(net.id.lowercased()) {
                 messages.append(Message(level: "info", category: "connectivity", title: "Net has no pins", detail: "The net exists in the block but nothing connects to it." + block, net: net.name))
             }
         }

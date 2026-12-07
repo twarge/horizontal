@@ -134,6 +134,24 @@ import HorizontalProjectIO
         #expect(!(messages().contains { $0.hasPrefix("Net \"SIG\"") }), "two pins are on it")
     }
 
+    /// A net tie joins two nets on the board, so a pin alone on either is
+    /// connected to the other's.
+    @Test func testANetTieConnectsTheOnePinOnEachOfItsNets() throws {
+        try placeResistors()
+        try apply([
+            ["op": "ensure_net", "name": "SENSE"],
+            ["op": "ensure_net", "name": "FORCE"],
+            ["op": "connect", "component": "R1", "pin": "1", "net": "SENSE"],
+            ["op": "connect", "component": "R2", "pin": "1", "net": "FORCE"],
+            ["op": "set_no_connect", "component": "R1", "pin": "2"],
+            ["op": "set_no_connect", "component": "R2", "pin": "2"],
+        ])
+        #expect(messages() == [#"Net "SENSE" only connected to R1.1"#, #"Net "FORCE" only connected to R2.1"#])
+
+        try apply([["op": "add_net_tie", "primary": "SENSE", "secondary": "FORCE"]])
+        #expect(messages() == [])
+    }
+
     @Test func testAnUnnamedNetCountsOnlyWithIncludeUnnamedNetsAndADisabledRuleFindsNothing() throws {
         try placeResistors(["R1"])
         try apply([

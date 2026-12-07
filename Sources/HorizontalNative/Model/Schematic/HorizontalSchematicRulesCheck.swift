@@ -98,7 +98,8 @@ struct HorizontalSchematicRuleFinding: Identifiable, Hashable, Sendable {
 
 /// Horizon's schematic Connectivity check (`SchematicRules::check_connectivity`,
 /// schematic_rules_check.cpp): a net only one pin is on, unless it is marked
-/// no-connect, and, with Include Unnamed Nets off, only a named one; a net
+/// no-connect or a net tie joins it to another, and, with Include Unnamed
+/// Nets off, only a named one; a net
 /// only one of whose net segments has a label of its own, across its block's
 /// sheets, unless it is a port; every pin of every gate on no net and not
 /// marked no-connect, placed or not; and every port of a block instance on
@@ -155,10 +156,12 @@ enum HorizontalSchematicRulesCheck {
         // ports of the blocks it uses; a port net reaches past it through its
         // instances' connections, so it is the net it is wired to that counts.
         let noConnectNets = Set(project.flattenedBlock?.noConnectNets.map { $0.lowercased() } ?? [])
+        let tiedNets = project.tiedNetIDs
         for net in index.sortedNets {
             let reach = net.pins.count + (net.blockID == nil ? 0 : net.ports.count)
             let name = net.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard reach == 1, !net.isPort, !noConnectNets.contains(net.id), let pin = net.pins.first,
+            guard reach == 1, !net.isPort, !noConnectNets.contains(net.id), !tiedNets.contains(net.id.lowercased()),
+                  let pin = net.pins.first,
                   rules.includeUnnamedNets || !name.isEmpty else { continue }
             let place = sheets.pinPlace(index.components[pin.componentID], gateID: pin.gateID, pinID: pin.pinID)
             let subject = name.isEmpty ? "Unnamed net" : "Net \"\(name)\""

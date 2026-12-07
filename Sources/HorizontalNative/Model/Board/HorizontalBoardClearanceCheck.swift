@@ -197,12 +197,16 @@ enum HorizontalBoardClearanceCheck {
         return a < b ? "\(a)|\(b)" : "\(b)|\(a)"
     }
 
-    /// The nets each of the board's net ties joins, from the junctions its
-    /// ends are on.
+    /// The nets each of the board's net ties joins: its block tie's two, and
+    /// those of the junctions its ends are on.
     static func tiedNets(of board: HorizontalBoard) -> Set<String> {
+        let facts = board.checkFacts
+        let blockTies = Dictionary(facts.blockNetTies.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         var tied = Set<String>()
         for tie in board.netTies {
-            let nets = [tie.netID, tie.fromJunctionID.flatMap { board.junctionNetIDs[$0] },
+            let blockTie = facts.netTieBlockIDs[tie.id.lowercased()].flatMap { blockTies[$0] }
+            let nets = [tie.netID, blockTie?.primaryID, blockTie?.secondaryID,
+                        tie.fromJunctionID.flatMap { board.junctionNetIDs[$0] },
                         tie.toJunctionID.flatMap { board.junctionNetIDs[$0] }]
                 .compactMap { $0?.lowercased() }
             for a in nets {

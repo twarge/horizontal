@@ -655,7 +655,8 @@ struct HorizontalBoard {
         let ownNetTies = parseBoardNetTies(
             from: json.dictionaryMap("net_ties"),
             junctions: junctions,
-            junctionNetIDs: junctionNetIDs
+            junctionNetIDs: junctionNetIDs,
+            blockNetTies: blockMetadata.netTies
         )
         let ownLines = parseBoardLines(
             from: json.dictionaryMap("lines"),
@@ -2338,9 +2339,13 @@ struct HorizontalBoard {
     private static func parseBoardNetTies(
         from map: [String: JSONDictionary],
         junctions: [String: HorizontalPoint],
-        junctionNetIDs: [String: String]
+        junctionNetIDs: [String: String],
+        blockNetTies: [HorizontalNetTieDetails] = []
     ) -> [HorizontalSegment] {
-        map.inKeyOrder.compactMap { id, item in
+        // A tie's copper is its block tie's primary net, as Horizon's patch
+        // of it is; the clearance check lets it touch the secondary.
+        let primaryNets = blockNetTies.reduce(into: [String: String]()) { $0[$1.id] = $1.primaryID }
+        return map.inKeyOrder.compactMap { id, item in
             guard let fromID = item.string("from"),
                   let toID = item.string("to"),
                   let from = junctions[fromID],
@@ -2355,6 +2360,7 @@ struct HorizontalBoard {
                 width: item.double("width") ?? 0,
                 layer: item.int("layer"),
                 netID: item.string("net").map(normalizedID)
+                    ?? item.string("net_tie").flatMap { primaryNets[normalizedID($0)] }
                     ?? junctionNetIDs[fromID]
                     ?? junctionNetIDs[toID],
                 fromJunctionID: fromID,

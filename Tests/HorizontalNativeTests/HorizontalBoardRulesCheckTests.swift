@@ -724,6 +724,10 @@ import Testing
         #expect(facts.blockNetTies == [HorizontalNetTieDetails(id: "nt1", primaryID: "n1", secondaryID: "n2",
                                                                      primaryName: "VIN", secondaryName: "VOUT")])
         #expect(facts.netTieBlockIDs == ["t1": "nt1"])
+        // The tie's copper is its primary net's, and may touch its secondary's,
+        // though no junction of this file says what net it is on.
+        #expect(loaded.netTies.map(\.netID) == ["n1"])
+        #expect(HorizontalBoardClearanceCheck.tiedNets(of: loaded) == [HorizontalBoardClearanceCheck.netPairKey("n1", "n2")])
         #expect(facts.heightRestrictions == [HorizontalHeightRestriction(id: "HR1", polygonID: "p1", height: 3_000_000)])
     }
 

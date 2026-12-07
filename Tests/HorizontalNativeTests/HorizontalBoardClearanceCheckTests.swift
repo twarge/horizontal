@@ -567,6 +567,12 @@ import Testing
         // A tie the design has, which the board's junctions don't say.
         #expect(HorizontalBoardClearanceCheck.run(
             board: untied, tiedNets: [HorizontalBoardClearanceCheck.netPairKey("net-b", "net-a")]).count == 0)
+        // Or which the board's tie names in the block.
+        untied.checkFacts.blockNetTies = [
+            HorizontalNetTieDetails(id: "nt", primaryID: "net-a", secondaryID: "net-b", primaryName: "A", secondaryName: "B"),
+        ]
+        untied.checkFacts.netTieBlockIDs = ["tie": "nt"]
+        #expect(HorizontalBoardClearanceCheck.run(board: untied).count == 0)
     }
 }
 
