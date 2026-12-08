@@ -430,6 +430,8 @@ struct HorizontalCanvasCommandHandlerSet {
     /// Smash (true) or unsmash (false) the selection.
     var setSmashed: ((Bool) -> Void)? = nil
     var openBlock: (() -> Void)? = nil
+    var leaveBlock: (() -> Void)? = nil
+    var annotate: (() -> Void)? = nil
     var editBlockSymbol: (() -> Void)? = nil
     var smashSilkscreenGraphics: (() -> Void)? = nil
     var toggleOmitSilkscreen: (() -> Void)? = nil
@@ -667,6 +669,11 @@ struct HorizontalCanvasCommandHandlerSet {
             if case .smash = command { setSmashed?(true) } else { setSmashed?(false) }
         case .openBlock:
             openBlock?()
+        case .leaveBlock:
+            leaveBlock?()
+        case .annotate:
+            guard !isReadOnly else { return }
+            annotate?()
         case .editBlockSymbol:
             editBlockSymbol?()
         case .smashSilkscreenGraphics:
@@ -890,6 +897,8 @@ struct HorizontalCanvasCommandHandlerSet {
         )
         actions.alignableSelectionCount = writable && !hasInteraction && alignSelection != nil ? alignableSelectionCount : 0
         actions.canMeasureDistance = measureDistance != nil
+        actions.canLeaveBlock = leaveBlock != nil
+        actions.canAnnotate = writable && annotate != nil
         actions.canClearViaNets = writable && clearViaNets != nil
         actions.canPinViaNets = writable && pinViaNets != nil
         actions.canLetViasFollowTracks = writable && letViasFollowTracks != nil

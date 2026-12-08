@@ -146,6 +146,8 @@ struct HorizontalCanvasCommandActions {
     var canPlaceBusRipper: Bool = false
     var canTieNets: Bool = false
     var canOpenBlock: Bool = false
+    var canLeaveBlock: Bool = false
+    var canAnnotate: Bool = false
     var canEditBlockSymbol: Bool = false
     var canUpdateAllPlanes: Bool = false
     /// Edit ▸ Align and Distribute: how many objects of the board's

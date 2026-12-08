@@ -471,12 +471,19 @@ enum HorizontalCanvasInputCore {
         case .dragCopper: supportsTrackVias ? ("d", []) : nil
         case .updateAllPlanes: supportsTrackVias ? ("q", []) : nil
         case .stepTextSize(let larger): (larger ? "+" : "-", [.command, .shift])
+        // The Design menu's, which the canvas leaves to it.
+        case .openBlock: (downArrowKeyEquivalent, .command)
+        case .leaveBlock: (upArrowKeyEquivalent, .command)
         default: nil
         }
     }
 
     /// Backspace, as a menu item's key equivalent: AppKit draws it as ⌫.
     static let deleteKeyEquivalent = "\u{8}"
+    /// The arrow keys as a menu item's key equivalent (AppKit's
+    /// `NSDownArrowFunctionKey` and `NSUpArrowFunctionKey`), drawn ↓ and ↑.
+    static let downArrowKeyEquivalent = "\u{F701}"
+    static let upArrowKeyEquivalent = "\u{F700}"
 
     /// Horizon's + (Select More) and = (Select More, stop at vias), by what
     /// the key types, with Shift or without: + is Shift-= on a US keyboard

@@ -160,6 +160,11 @@ enum HorizontalCanvasCommand {
     /// Schematic: Horizon's Push into block — the selected block symbol's
     /// block, shown so it can be left again for this sheet.
     case openBlock
+    /// Schematic: back out of the block being edited to the sheet that
+    /// placed it (Design ▸ Leave Block, ⌘↑).
+    case leaveBlock
+    /// Schematic: Design ▸ Annotate….
+    case annotate
     /// Schematic: Horizon's Edit block symbol, for the selected one's block.
     case editBlockSymbol
     case smashSilkscreenGraphics

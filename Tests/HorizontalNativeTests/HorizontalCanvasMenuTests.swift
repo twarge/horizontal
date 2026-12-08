@@ -51,13 +51,19 @@ import Testing
             $0.canPlaceBusLabel = true
             $0.canAddText = true
             $0.canDrawGraphics = true
+            $0.canTieNets = true
+            $0.canAnnotate = true
+            $0.canLeaveBlock = true
         }
         let entries = HorizontalCanvasMenu.entries(for: sheet, pasteUnavailableReason: nil)
         #expect(titles(entries) == [
             "Paste", "Select All", "-",
-            "Draw Net Line", "Place Net Label", "Place Power Symbol…", "Place Bus Label…", "-",
-            "Add Text…", "Draw [Line, Line Rectangle, Line Circle, Arc, Polygon, Polygon Rectangle, Polygon Circle]",
+            "Draw Net Line", "Place Net Label", "Place Power Symbol…", "Place Bus Label…", "Tie Nets…", "-",
+            "Add Text…", "Draw [Line, Line Rectangle, Line Circle, Arc, Polygon, Polygon Rectangle, Polygon Circle]", "-",
+            "Annotate…", "Leave Block",
         ])
+        #expect(command("Annotate…", in: entries) == "annotate")
+        #expect(command("Leave Block", in: entries) == "leaveBlock")
         #expect(command("Paste", in: entries) == "pasteSelection")
         #expect(command("Select All", in: entries) == "selectAll")
         #expect(command("Draw Net Line", in: entries) == "drawNetLine")

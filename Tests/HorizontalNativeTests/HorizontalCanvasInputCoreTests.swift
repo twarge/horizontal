@@ -259,6 +259,11 @@ import Testing
         // Delete is no command the table of letters decodes, but a key of its own.
         let delete = HorizontalCanvasInputCore.keyEquivalent(for: .deleteSelection, supportsTrackVias: false)
         #expect(delete.map { HorizontalCanvasInputCore.isDelete(key($0.key, $0.modifiers)) } == true)
+        // Open and Leave Block are the Design menu's ⌘↓ and ⌘↑, which the canvas leaves to it.
+        #expect(HorizontalCanvasInputCore.keyEquivalent(for: .openBlock, supportsTrackVias: false).map { "\($0.key)\($0.modifiers == .command)" }
+                == "\u{F701}true")
+        #expect(HorizontalCanvasInputCore.keyEquivalent(for: .leaveBlock, supportsTrackVias: false).map { "\($0.key)\($0.modifiers == .command)" }
+                == "\u{F700}true")
         #expect(HorizontalCanvasInputCore.keyEquivalent(for: .addText, supportsTrackVias: false) == nil,
                 "a command with no key shows none")
     }

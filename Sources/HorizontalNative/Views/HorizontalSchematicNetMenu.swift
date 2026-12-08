@@ -1,12 +1,12 @@
 import Foundation
 
-/// The commands a schematic's right-click menu offers for a wire, a net
-/// label or a junction, and for anything else drawn on a net, as the canvas
-/// keys run them: Move (M), Rotate (R) and Mirror (E) for a label, Delete,
-/// Place Net Label (B) on a wire, the text size steps for a label, and the
-/// net's own: Spotlight (L), Select Net (⇧L), Rename Net…, and the
-/// segment's Move to New Net (⇧V) and to Existing Net (V). The menu shows
-/// each one's key beside it (`HorizontalCanvasInputCore.keyEquivalent`).
+/// The commands a schematic's right-click menu offers for what is drawn on
+/// a net, as the canvas keys run them: Spotlight (L), Select Net (⇧L),
+/// Rename Net…, a power symbol's style, and for a wire, net label or
+/// junction its segment's Move to New Net (⇧V) and to Existing Net (V). The
+/// menu shows each one's key beside it
+/// (`HorizontalCanvasInputCore.keyEquivalent`); what moves and deletes the
+/// object is `HorizontalSchematicEditMenu`'s.
 enum HorizontalSchematicNetMenu {
     /// What the canvas knows of the object right-clicked.
     struct Facts {
@@ -16,12 +16,19 @@ enum HorizontalSchematicNetMenu {
         /// The document can be edited, and it is a project's, not a pool
         /// item's, so it has nets.
         var canEdit: Bool
-        /// Net labels can be placed here (`placeNetLabel` is offered).
-        var canPlaceNetLabel: Bool
         /// The net can be renamed: the block is edited through the project.
         var canRenameNet: Bool
         /// The net segment the object is part of, nil where it is part of none.
         var segment: Segment?
+        /// For a power symbol, its net and the style its net's symbols are
+        /// drawn in (nil, Horizon's default, is Ground).
+        var powerSymbol: PowerSymbol? = nil
+    }
+
+    /// A power symbol's net, whose symbols all take one style.
+    struct PowerSymbol {
+        var netID: String
+        var style: String?
     }
 
     /// What decides which of the segment's moves can be made.
@@ -32,34 +39,10 @@ enum HorizontalSchematicNetMenu {
         var hasBusRipper: Bool
     }
 
-    /// The wires, labels and junctions a net is drawn with: what Move,
-    /// Delete and the segment's moves are offered for.
+    /// The wires, labels and junctions a net is drawn with: what the
+    /// segment's moves are offered for.
     static func isNetDrawing(_ type: HorizontalObjectType) -> Bool {
         type == .lineNet || type == .netLabel || type == .junction
-    }
-
-    /// Move, Rotate, Mirror and Delete, with Place Net Label on a wire and
-    /// the text size steps on a label.
-    static func editEntries(_ facts: Facts) -> [HorizontalTargetItemMenuEntry] {
-        guard facts.canEdit, isNetDrawing(facts.type) else {
-            return []
-        }
-        var entries: [HorizontalTargetItemMenuEntry] = [.command(title: "Move", .moveSelection)]
-        if facts.type == .netLabel {
-            entries.append(.command(title: "Rotate", .rotateSelection))
-            entries.append(.command(title: "Mirror", .mirrorSelection))
-        }
-        if facts.type == .lineNet, facts.canPlaceNetLabel {
-            entries.append(.command(title: "Place Net Label", .placeNetLabel))
-        }
-        if facts.type == .netLabel {
-            entries.append(.separator)
-            entries.append(.command(title: "Increase Text Size", .stepTextSize(larger: true)))
-            entries.append(.command(title: "Decrease Text Size", .stepTextSize(larger: false)))
-        }
-        entries.append(.separator)
-        entries.append(.command(title: "Delete", .deleteSelection))
-        return entries
     }
 
     /// Spotlight and Select Net for anything on a net; Rename Net… where the
@@ -75,6 +58,13 @@ enum HorizontalSchematicNetMenu {
         ]
         if facts.canEdit, facts.canRenameNet {
             entries.append(.command(title: "Rename Net…", .renameNet))
+        }
+        if facts.canEdit, let power = facts.powerSymbol {
+            let current = power.style ?? "gnd"
+            entries.append(.submenu(title: "Symbol Style", HorizontalPowerNetsPopover.styles.map { style in
+                .choice(title: style.title, badge: nil, help: "Every power symbol of this net takes it.",
+                        isOn: style.id == current, .managePowerNet(.setStyle(id: power.netID, style: style.id)))
+            }))
         }
         guard facts.canEdit, isNetDrawing(facts.type), let segment = facts.segment else {
             return entries

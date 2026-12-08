@@ -2831,6 +2831,8 @@ struct ProjectWorkspaceView: View {
                                 onEditBlockSymbol: { blockID in
                                     navigatorSelection = .blockSymbol(blockID)
                                 },
+                                onLeaveBlock: canLeaveBlock ? { leaveBlock() } : nil,
+                                onAnnotate: annotateMenuAction,
                                 allowsPortNets: block(of: selectedSchematic)?.isTop == false,
                                 onMoveToOtherSheet: isReadOnly ? nil : { items, sheetID in
                                     moveSchematicItems(items, toSheet: sheetID, from: selectedSchematic)

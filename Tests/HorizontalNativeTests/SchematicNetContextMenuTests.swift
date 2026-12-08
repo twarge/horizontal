@@ -6,10 +6,10 @@ import SwiftUI
 #endif
 @testable import HorizontalNative
 
-/// A schematic's right-click menu on a wire, a net label or a junction
-/// offers what the canvas keys do there (Move, Delete, Spotlight, Select
-/// Net, the segment's moves to a new or an existing net, and the rest), each
-/// with its key beside it, and Select Net (⇧L) selects what the nets are
+/// A schematic's right-click menu on what is drawn on a net offers what the
+/// canvas keys do to the net (Spotlight, Select Net, the segment's moves to
+/// a new or an existing net), each with its key beside it, Rename Net…, and
+/// a power symbol's style; and Select Net (⇧L) selects what the nets are
 /// drawn with on the sheet.
 @MainActor
 @Suite(.serialized(on: .appKit)) struct SchematicNetContextMenuTests {
@@ -22,7 +22,7 @@ import SwiftUI
         segment: HorizontalSchematicNetMenu.Segment? = .init(netName: "RX", hasPins: true, hasPowerSymbol: false, hasBusRipper: false)
     ) -> HorizontalSchematicNetMenu.Facts {
         HorizontalSchematicNetMenu.Facts(
-            type: type, hasNet: true, canEdit: canEdit, canPlaceNetLabel: true, canRenameNet: true, segment: segment)
+            type: type, hasNet: true, canEdit: canEdit, canRenameNet: true, segment: segment)
     }
 
     private func titles(_ entries: [HorizontalTargetItemMenuEntry]) -> [String] {
@@ -30,6 +30,8 @@ import SwiftUI
             switch entry {
             case .command(let title, _): title
             case .unavailableCommand(let title, _, _): "(\(title))"
+            case .submenu(let title, let children): "\(title) [\(titles(children).joined(separator: ", "))]"
+            case .choice(let title, _, _, let isOn, _): isOn ? "✓\(title)" : title
             case .separator: nil
             default: "?"
             }
@@ -37,13 +39,6 @@ import SwiftUI
     }
 
     @Test func testEachNetObjectOffersWhatItsKeysDo() {
-        #expect(titles(HorizontalSchematicNetMenu.editEntries(facts(.lineNet))) == ["Move", "Place Net Label", "Delete"])
-        #expect(titles(HorizontalSchematicNetMenu.editEntries(facts(.netLabel)))
-                == ["Move", "Rotate", "Mirror", "Increase Text Size", "Decrease Text Size", "Delete"])
-        #expect(titles(HorizontalSchematicNetMenu.editEntries(facts(.junction))) == ["Move", "Delete"])
-        #expect(HorizontalSchematicNetMenu.editEntries(facts(.powerSymbol)).isEmpty, "a power symbol keeps its own menu")
-        #expect(HorizontalSchematicNetMenu.editEntries(facts(.lineNet, canEdit: false)).isEmpty, "nothing that edits, locked")
-
         let net = ["Spotlight", "Select Net", "Rename Net…", "Move Net Segment to New Net", "Move Net Segment to Existing Net…"]
         for type in [HorizontalObjectType.lineNet, .netLabel, .junction] {
             #expect(titles(HorizontalSchematicNetMenu.netEntries(facts(type))) == net, "\(type)")
@@ -55,6 +50,24 @@ import SwiftUI
         var noNet = facts(.lineNet)
         noNet.hasNet = false
         #expect(HorizontalSchematicNetMenu.netEntries(noNet).isEmpty)
+    }
+
+    /// A power symbol's menu chooses the style its net's symbols take, the
+    /// one they have now checked: Ground where the net names none.
+    @Test func testAPowerSymbolChoosesItsNetsStyle() throws {
+        var power = facts(.powerSymbol, segment: nil)
+        power.powerSymbol = .init(netID: rx, style: nil)
+        #expect(titles(HorizontalSchematicNetMenu.netEntries(power)).last
+                == "Symbol Style [✓Ground, Earth, Dot, Antenna]")
+        power.powerSymbol = .init(netID: rx, style: "dot")
+        let entries = HorizontalSchematicNetMenu.netEntries(power)
+        #expect(titles(entries).last == "Symbol Style [Ground, Earth, ✓Dot, Antenna]")
+        guard case .submenu(_, let styles)? = entries.last,
+              case .choice(_, _, _, _, let command)? = styles.last else { Issue.record("no styles"); return }
+        #expect(String(describing: command) == String(describing: HorizontalCanvasCommand.managePowerNet(.setStyle(id: rx, style: "antenna"))))
+        var locked = power
+        locked.canEdit = false
+        #expect(!titles(HorizontalSchematicNetMenu.netEntries(locked)).contains { $0.hasPrefix("Symbol Style") })
     }
 
     /// The move to a new net is shown, greyed with why, where ⇧V would say

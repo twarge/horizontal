@@ -36,6 +36,7 @@ enum HorizontalCanvasMenu {
         if actions.canPlacePowerSymbol { connect.append(.command(title: "Place Power Symbol…", .placePowerSymbol)) }
         if actions.canPlaceBusLabel { connect.append(.command(title: "Place Bus Label…", .placeBusLabel)) }
         if actions.canPlaceBusRipper { connect.append(.command(title: "Place Bus Ripper…", .placeBusRipper)) }
+        if actions.canTieNets { connect.append(.command(title: "Tie Nets…", .tieNets)) }
         if actions.canDrawTrack { connect.append(.command(title: "Draw Track", .drawTrack)) }
         if actions.canPlaceVia { connect.append(.command(title: "Place Via…", .placeVia)) }
         if actions.canPlaceBoardHole { connect.append(.command(title: "Place Board Hole…", .placeBoardHole)) }
@@ -74,10 +75,16 @@ enum HorizontalCanvasMenu {
         if actions.canDrawDimension { draw.append(.command(title: "Draw Dimension", .drawDimension)) }
         if actions.canPlaceDecal { draw.append(.command(title: "Place Decal…", .placeDecal)) }
 
+        // The schematic's design as a whole: its reference designators, and
+        // the way back out of a block.
+        var design = [HorizontalTargetItemMenuEntry]()
+        if actions.canAnnotate { design.append(.command(title: "Annotate…", .annotate)) }
+        if actions.canLeaveBlock { design.append(.command(title: "Leave Block", .leaveBlock)) }
+
         var board = [HorizontalTargetItemMenuEntry]()
         if actions.canMeasureDistance { board.append(.command(title: "Measure Distance", .measureDistance)) }
         if actions.canUpdateAllPlanes { board.append(.command(title: "Update All Planes", .updateAllPlanes)) }
 
-        return Array([edit, connect, pool, draw, board].filter { !$0.isEmpty }.joined(separator: [.separator]))
+        return Array([edit, connect, pool, draw, design, board].filter { !$0.isEmpty }.joined(separator: [.separator]))
     }
 }

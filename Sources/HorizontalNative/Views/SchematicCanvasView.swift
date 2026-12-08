@@ -327,6 +327,11 @@ struct SchematicCanvasView: View {
     var onOpenBlock: ((HorizontalSchematicBlockSymbol) -> Void)? = nil
     /// Edit Block Symbol, with the block's id. Nil hides the command.
     var onEditBlockSymbol: ((String) -> Void)? = nil
+    /// Design ▸ Leave Block, while a block is open from the sheet that placed
+    /// it; the canvas offers it on its own right-click menu. Nil hides it.
+    var onLeaveBlock: (() -> Void)? = nil
+    /// Design ▸ Annotate…, offered on the canvas's right-click menu too.
+    var onAnnotate: (() -> Void)? = nil
     /// The sheet is a sub-block's, whose nets can be its ports (Horizon's
     /// "Is port", shown only off the top block).
     var allowsPortNets = false
@@ -457,6 +462,8 @@ struct SchematicCanvasView: View {
         placeBlockRequest: HorizontalBlockPlacementRequest? = nil,
         onOpenBlock: ((HorizontalSchematicBlockSymbol) -> Void)? = nil,
         onEditBlockSymbol: ((String) -> Void)? = nil,
+        onLeaveBlock: (() -> Void)? = nil,
+        onAnnotate: (() -> Void)? = nil,
         allowsPortNets: Bool = false,
         onMoveToOtherSheet: (([String], String) -> Void)? = nil,
         moveRequest: HorizontalSchematicMoveRequest? = nil,
@@ -511,6 +518,8 @@ struct SchematicCanvasView: View {
         self.placeBlockRequest = placeBlockRequest
         self.onOpenBlock = onOpenBlock
         self.onEditBlockSymbol = onEditBlockSymbol
+        self.onLeaveBlock = onLeaveBlock
+        self.onAnnotate = onAnnotate
         self.allowsPortNets = allowsPortNets
         self.onMoveToOtherSheet = onMoveToOtherSheet
         self.moveRequest = moveRequest
@@ -8933,6 +8942,8 @@ struct SchematicCanvasView: View {
         if let onEditBlockSymbol, let blockSymbol = selectedBlockSymbol() {
             handlers.editBlockSymbol = { onEditBlockSymbol(blockSymbol.blockID) }
         }
+        handlers.leaveBlock = onLeaveBlock
+        handlers.annotate = onAnnotate
         if !editorProfile.isPoolMode, onMoveToOtherSheet != nil {
             handlers.moveToOtherSheet = { moveSelectionToOtherSheet($0) }
             handlers.moveToOtherSheetTargets = HorizontalSchematicMoveToSheet.items(for: selectedObjects).isEmpty ? [] : otherSheetTargets
@@ -9109,6 +9120,7 @@ struct SchematicCanvasView: View {
         if canEditCustomValue(of: ref) {
             entries.append(.command(title: "Edit Custom Value…", .editCustomValue))
         }
+        if canEditPinNames(of: ref) { entries.append(.command(title: "Edit Symbol Pin Names", .editSymbolPinNames)) }
         if let noPopulate = noPopulateEntry(for: ref) { entries.append(noPopulate) }
         if !isReadOnly, !editorProfile.isPoolMode, onApplyProjectEdit != nil, ref.type == .schematicSymbol,
            let symbol = sheet.symbols.first(where: { normalizedID($0.id) == normalizedID(ref.id) }) {
@@ -9131,7 +9143,7 @@ struct SchematicCanvasView: View {
         }
         if let moveToOtherSheet = moveToOtherSheetEntry(for: ref) { entries.append(moveToOtherSheet) }
         let netMenu = netMenuFacts(for: ref)
-        let edits = HorizontalSchematicNetMenu.editEntries(netMenu)
+        let edits = HorizontalSchematicEditMenu.entries(editMenuFacts(for: ref))
         if !edits.isEmpty {
             entries.append(.separator)
             entries.append(contentsOf: edits)
@@ -9141,7 +9153,7 @@ struct SchematicCanvasView: View {
             entries.append(.separator)
             entries.append(contentsOf: net)
         }
-        let info = symbolInfoEntries(for: ref)
+        let info = componentSpotlightEntries(for: ref) + symbolInfoEntries(for: ref)
         if !info.isEmpty {
             entries.append(.separator)
             entries.append(contentsOf: info)
@@ -9160,6 +9172,7 @@ struct SchematicCanvasView: View {
         var entries: [HorizontalTargetItemMenuEntry] = [.select(title: "Select")]
         if canBendNetLine(ref) { entries.append(.command(title: "Add Vertex", .bendNetLine)) }
         if canEditCustomValue(of: ref) { entries.append(.command(title: "Edit Custom Value…", .editCustomValue)) }
+        if canEditPinNames(of: ref) { entries.append(.command(title: "Edit Symbol Pin Names", .editSymbolPinNames)) }
         if let noPopulate = noPopulateEntry(for: ref) { entries.append(noPopulate) }
         if !isReadOnly, !editorProfile.isPoolMode, onApplyProjectEdit != nil {
             entries.append(contentsOf: HorizontalSchematicPinNoConnect.menuEntries(for: ref, at: contextMenuWorldPoint, in: sheet))
@@ -9169,7 +9182,7 @@ struct SchematicCanvasView: View {
         entries.append(contentsOf: blockSymbolEntries(for: ref))
         if let moveToOtherSheet = moveToOtherSheetEntry(for: ref) { entries.append(moveToOtherSheet) }
         let netMenu = netMenuFacts(for: ref)
-        let edits = HorizontalSchematicNetMenu.editEntries(netMenu)
+        let edits = HorizontalSchematicEditMenu.entries(editMenuFacts(for: ref))
         if !edits.isEmpty {
             entries.append(.separator)
             entries.append(contentsOf: edits)
@@ -9179,7 +9192,7 @@ struct SchematicCanvasView: View {
             entries.append(.separator)
             entries.append(contentsOf: net)
         }
-        let info = symbolInfoEntries(for: ref)
+        let info = componentSpotlightEntries(for: ref) + symbolInfoEntries(for: ref)
         if !info.isEmpty {
             entries.append(.separator)
             entries.append(contentsOf: info)
@@ -9200,14 +9213,40 @@ struct SchematicCanvasView: View {
                     hasPowerSymbol: $0.hasPowerSymbol, hasBusRipper: $0.hasBusRipper)
             }
             : nil
+        var powerSymbol: HorizontalSchematicNetMenu.PowerSymbol?
+        if ref.type == .powerSymbol, onApplyProjectEdit != nil, let netID = netID(for: ref) {
+            powerSymbol = .init(netID: netID, style: sheet.netDetails[normalizedID(netID)]?.powerSymbolStyle)
+        }
         return HorizontalSchematicNetMenu.Facts(
             type: ref.type,
             hasNet: !editorProfile.isPoolMode && netID(for: ref) != nil,
             canEdit: canEdit,
-            canPlaceNetLabel: canPlaceLabel,
             canRenameNet: canRenameNet(of: ref),
-            segment: segment
+            segment: segment,
+            powerSymbol: powerSymbol
         )
+    }
+
+    /// What `HorizontalSchematicEditMenu` needs to know of `ref`.
+    private func editMenuFacts(for ref: HorizontalSelectableRef) -> HorizontalSchematicEditMenu.Facts {
+        HorizontalSchematicEditMenu.Facts(
+            type: ref.type,
+            isWritable: !isReadOnly,
+            isPoolEditor: editorProfile.isPoolMode,
+            canPlaceNetLabel: canPlaceLabel
+        )
+    }
+
+    /// Edit Symbol Pin Names (I), for a placed symbol with pins to name.
+    private func canEditPinNames(of ref: HorizontalSelectableRef) -> Bool {
+        guard !isReadOnly, !editorProfile.isPoolMode, ref.type == .schematicSymbol else { return false }
+        return sheet.symbols.first { normalizedID($0.id) == normalizedID(ref.id) }?.symbolPinNames.isEmpty == false
+    }
+
+    /// Spotlight (L) for a placed symbol: its component, lit on every view.
+    private func componentSpotlightEntries(for ref: HorizontalSelectableRef) -> [HorizontalTargetItemMenuEntry] {
+        guard !editorProfile.isPoolMode, componentID(for: ref) != nil, ref.type == .schematicSymbol else { return [] }
+        return [.command(title: "Spotlight", .highlightNet)]
     }
 
     /// Set and Clear Differential Pair, on anything drawn on a net
