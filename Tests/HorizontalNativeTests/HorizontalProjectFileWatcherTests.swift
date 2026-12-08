@@ -80,8 +80,7 @@ import Testing
         await watcher.baselineRead()
 
         try Data("{\"name\":\"Pulled\"}".utf8).write(to: project.root.appendingPathComponent("board.json"))
-        let deadline = Date().addingTimeInterval(3)
-        while !watcher.hasUnreadChanges, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        try await wait { watcher.hasUnreadChanges }
         #expect(watcher.checkNow())
         #expect(reports.count == 1)
     }
@@ -105,8 +104,18 @@ import Testing
     }
 
     private func waitForReport() async throws {
-        let deadline = Date().addingTimeInterval(5)
-        while reports.isEmpty, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        try await wait { !reports.isEmpty }
+    }
+
+    /// Waits until `condition` holds, or a minute has passed. Between FSEvents
+    /// and the report the watcher needs the main actor several times, and
+    /// other tests hold it: on a three-core CI runner, drawing tests that
+    /// keep it for seconds at a time used up the five seconds this used to
+    /// allow before the watcher had its turn. The limit is only for a test
+    /// that will never pass: the wait ends as soon as the condition holds.
+    private func wait(until condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(60)
+        while !condition(), Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
     }
 
     private func makeProject() throws -> (root: URL, file: URL) {
