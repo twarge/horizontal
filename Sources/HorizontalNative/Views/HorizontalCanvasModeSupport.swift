@@ -447,6 +447,7 @@ struct HorizontalCanvasCommandHandlerSet {
     var bendNetLine: (() -> Void)? = nil
     var editSymbolPinNames: (() -> Void)?
     var editCustomValue: (() -> Void)? = nil
+    var renameNet: (() -> Void)? = nil
     var showAlternateParts: (() -> Void)? = nil
     /// Gives the components (the second argument) the part (the first).
     var replacePart: ((String, [String]) -> Void)? = nil
@@ -711,6 +712,9 @@ struct HorizontalCanvasCommandHandlerSet {
         case .editCustomValue:
             guard !isReadOnly else { return }
             editCustomValue?()
+        case .renameNet:
+            guard !isReadOnly else { return }
+            renameNet?()
         case .showAlternateParts:
             showAlternateParts?()
         case .replacePart(let part, let components):

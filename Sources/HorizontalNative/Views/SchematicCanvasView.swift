@@ -1018,7 +1018,11 @@ struct SchematicCanvasView: View {
                     if !selectedObjects.contains(ref) { setSelectedObject(ref) }
                     if let noPopulate = isNoPopulate(ref) { setNoPopulate(!noPopulate, of: refs) }
                     return
-                case .copySelection, .duplicateSelection, .moveToOtherSheet, .replacePart:
+                case .copySelection, .duplicateSelection, .moveToOtherSheet, .replacePart,
+                     .moveSelection, .rotateSelection, .mirrorSelection, .deleteSelection, .stepTextSize,
+                     .highlightNet, .selectNet:
+                    // The selection, when the object is part of it, as
+                    // the key would take it.
                     if !selectedObjects.contains(ref) { setSelectedObject(ref) }
                 case .setDiffpair, .clearDiffpair:
                     // They name the nets they edit, so the selection, two
@@ -2101,6 +2105,60 @@ struct SchematicCanvasView: View {
         hoveredObject = nil
         adoptExternallyUpdatedSheet()
         onApplyProjectEdit([["op": "rename_net", "net": netID, "name": name]], "Rename Net")
+    }
+
+    /// ⇧L, Select Net: the selection becomes everything this sheet draws
+    /// its nets with (`HorizontalSchematicNetMenu.selectNetObjects`).
+    private func selectNetOfSelection() {
+        guard moveState == nil, drawNetLineState == nil, drawGraphicsState == nil else {
+            return
+        }
+        let matching = HorizontalSchematicNetMenu.selectNetObjects(
+            on: selectedNetIDs, from: schematicSelectableScene().refs(), netID: { netID(for: $0) })
+        guard !matching.isEmpty else {
+            return
+        }
+        clearNetSegmentSelection()
+        selectedObjects = matching
+        selectedUnplacedObjectID = nil
+        hoveredObject = nil
+        publishSelectionContext()
+    }
+
+    /// Whether the net `ref` is on can be renamed from here, as the
+    /// inspector's Net name field can (`netNameProperty`).
+    private func canRenameNet(of ref: HorizontalSelectableRef) -> Bool {
+        guard !isReadOnly, !editorProfile.isPoolMode, onApplyProjectEdit != nil,
+              let netID = netID(for: ref).map(normalizedID) else {
+            return false
+        }
+        return sheet.netDetails[netID] != nil
+    }
+
+    /// Rename Net… on the right-click menu: a name for the selected object's
+    /// net, asked for in a prompt and made as the inspector makes it.
+    private func renameNetOfSelection() {
+        guard let ref = selectedObjects.first(where: canRenameNet),
+              let detail = netID(for: ref).flatMap({ sheet.netDetails[normalizedID($0)] }) else {
+            return
+        }
+        let title = "Rename Net"
+        let message = detail.isPower
+            ? "Every power symbol, label and wire on it, on every sheet, takes the new name."
+            : "Every label and wire on it, on every sheet, takes the new name. Leave it empty for a net with no name."
+        #if os(macOS)
+        if let name = HorizontalSchematicObjectPrompt.rename(title: title, message: message, seed: detail.name) {
+            renameNet(of: ref, to: name)
+        }
+        #else
+        promptRequest = HorizontalCanvasPromptRequest(
+            title: title,
+            confirmTitle: "Rename",
+            content: .text(seed: detail.name) { entered in
+                if let entered { renameNet(of: ref, to: entered) }
+            }
+        )
+        #endif
     }
 
     private func netDisplayName(_ netID: String?) -> String? {
@@ -8376,13 +8434,22 @@ struct SchematicCanvasView: View {
     }
 
     private func selectedSchematicNetSegment(in sheet: HorizontalSchematicSheet) -> NetSegmentSelectionState? {
-        guard !selectedObjects.isEmpty else {
+        schematicNetSegment(of: selectedObjects, in: sheet)
+    }
+
+    /// The one net segment `objects` are all part of, or nil where they are
+    /// no part of one or span two.
+    private func schematicNetSegment(
+        of objects: [HorizontalSelectableRef],
+        in sheet: HorizontalSchematicSheet
+    ) -> NetSegmentSelectionState? {
+        guard !objects.isEmpty else {
             return nil
         }
 
         let componentByPoint = schematicNetLineComponents(in: sheet)
         var selectedComponent: Set<String>?
-        for ref in selectedObjects {
+        for ref in objects {
             guard let component = netSegmentComponent(for: ref, in: sheet, componentByPoint: componentByPoint) else {
                 return nil
             }
@@ -8824,6 +8891,12 @@ struct SchematicCanvasView: View {
         if canPlaceLabel {
             handlers.placeNetLabel = { beginPlaceNetLabel() }
         }
+        if !editorProfile.isPoolMode {
+            handlers.selectNet = { selectNetOfSelection() }
+            if !isReadOnly, onApplyProjectEdit != nil {
+                handlers.renameNet = { renameNetOfSelection() }
+            }
+        }
         if drawNetLineState != nil {
             handlers.flipTrackPosture = { flipNetLinePosture() }
         }
@@ -9057,10 +9130,16 @@ struct SchematicCanvasView: View {
             if !isReadOnly, onPreparePaste != nil { entries.append(.command(title: "Duplicate", .duplicateSelection)) }
         }
         if let moveToOtherSheet = moveToOtherSheetEntry(for: ref) { entries.append(moveToOtherSheet) }
-        let diffpair = diffpairEntries(for: ref)
-        if !diffpair.isEmpty {
+        let netMenu = netMenuFacts(for: ref)
+        let edits = HorizontalSchematicNetMenu.editEntries(netMenu)
+        if !edits.isEmpty {
             entries.append(.separator)
-            entries.append(contentsOf: diffpair)
+            entries.append(contentsOf: edits)
+        }
+        let net = HorizontalSchematicNetMenu.netEntries(netMenu) + diffpairEntries(for: ref)
+        if !net.isEmpty {
+            entries.append(.separator)
+            entries.append(contentsOf: net)
         }
         let info = symbolInfoEntries(for: ref)
         if !info.isEmpty {
@@ -9089,10 +9168,16 @@ struct SchematicCanvasView: View {
         if let smash = smashEntry(for: ref) { entries.append(smash) }
         entries.append(contentsOf: blockSymbolEntries(for: ref))
         if let moveToOtherSheet = moveToOtherSheetEntry(for: ref) { entries.append(moveToOtherSheet) }
-        let diffpair = diffpairEntries(for: ref)
-        if !diffpair.isEmpty {
+        let netMenu = netMenuFacts(for: ref)
+        let edits = HorizontalSchematicNetMenu.editEntries(netMenu)
+        if !edits.isEmpty {
             entries.append(.separator)
-            entries.append(contentsOf: diffpair)
+            entries.append(contentsOf: edits)
+        }
+        let net = HorizontalSchematicNetMenu.netEntries(netMenu) + diffpairEntries(for: ref)
+        if !net.isEmpty {
+            entries.append(.separator)
+            entries.append(contentsOf: net)
         }
         let info = symbolInfoEntries(for: ref)
         if !info.isEmpty {
@@ -9103,6 +9188,26 @@ struct SchematicCanvasView: View {
         if let values = changeValueEntry(for: ref) { entries.append(values) }
         return entries.count > 1 ? entries : []
         #endif
+    }
+
+    /// What `HorizontalSchematicNetMenu` needs to know of `ref`.
+    private func netMenuFacts(for ref: HorizontalSelectableRef) -> HorizontalSchematicNetMenu.Facts {
+        let canEdit = !isReadOnly && !editorProfile.isPoolMode
+        let segment = canEdit && HorizontalSchematicNetMenu.isNetDrawing(ref.type)
+            ? schematicNetSegment(of: [ref], in: sheet).map {
+                HorizontalSchematicNetMenu.Segment(
+                    netName: $0.currentNetName, hasPins: $0.hasPins,
+                    hasPowerSymbol: $0.hasPowerSymbol, hasBusRipper: $0.hasBusRipper)
+            }
+            : nil
+        return HorizontalSchematicNetMenu.Facts(
+            type: ref.type,
+            hasNet: !editorProfile.isPoolMode && netID(for: ref) != nil,
+            canEdit: canEdit,
+            canPlaceNetLabel: canPlaceLabel,
+            canRenameNet: canRenameNet(of: ref),
+            segment: segment
+        )
     }
 
     /// Set and Clear Differential Pair, on anything drawn on a net

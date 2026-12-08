@@ -86,6 +86,23 @@ enum HorizontalSchematicObjectPrompt {
         return entered.isEmpty ? nil : entered
     }
 
+    /// Asks for a new name for something that has one. Empty is a name
+    /// here, the one an unnamed net has; nil is a cancel.
+    @MainActor
+    static func rename(title: String, message: String, seed: String) -> String? {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "Rename")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = seed
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        return field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Says why a tool cannot start — no nets to tie, no bus to rip from.
     @MainActor
     static func report(title: String, message: String) {

@@ -435,28 +435,48 @@ enum HorizontalCanvasInputCore {
         }
     }
 
-    /// The key `command` decodes to a command, for a menu item offering it to
-    /// show beside its title; nil for a command with no key, or whose key
-    /// depends on which canvas has it.
+    /// The key that runs `command` on a canvas, for a menu item offering it
+    /// to show beside its title; nil for a command with no key. Some keys
+    /// depend on the canvas: V is Toggle Via on the board
+    /// (`supportsTrackVias`) and Move Net Segment to Existing Net elsewhere,
+    /// and D and Q are the board's alone. Delete is shown as Backspace (⌫),
+    /// which `isDelete` takes along with Forward Delete.
     static func keyEquivalent(
-        for command: HorizontalCanvasCommand
+        for command: HorizontalCanvasCommand,
+        supportsTrackVias: Bool
     ) -> (key: String, modifiers: HorizontalCanvasInputModifiers)? {
         switch command {
         case .selectAll: ("a", .command)
         case .copySelection: ("c", .command)
         case .pasteSelection: ("v", .command)
         case .duplicateSelection: ("d", .command)
+        case .deleteSelection: (deleteKeyEquivalent, [])
+        case .selectNet: ("l", .shift)
+        case .highlightNet: ("l", [])
+        case .moveSelection: ("m", [])
+        case .rotateSelection: ("r", [])
+        case .twirlSelection: ("t", [])
+        case .mirrorSelection: ("e", [])
         case .placeNetLabel: ("b", [])
         case .smash: ("h", [])
         case .unsmash: ("h", .shift)
+        case .editSymbolPinNames: ("i", [])
         case .bendNetLine: ("k", [])
         case .drawNetLine: ("n", [])
         case .placePad: ("p", [])
-        case .updateAllPlanes: ("q", [])
         case .drawTrack: ("x", [])
+        case .moveNetSegmentToNewNet: ("v", .shift)
+        case .moveNetSegmentToExistingNet: supportsTrackVias ? nil : ("v", [])
+        case .toggleVia: supportsTrackVias ? ("v", []) : nil
+        case .dragCopper: supportsTrackVias ? ("d", []) : nil
+        case .updateAllPlanes: supportsTrackVias ? ("q", []) : nil
+        case .stepTextSize(let larger): (larger ? "+" : "-", [.command, .shift])
         default: nil
         }
     }
+
+    /// Backspace, as a menu item's key equivalent: AppKit draws it as ⌫.
+    static let deleteKeyEquivalent = "\u{8}"
 
     /// Horizon's + (Select More) and = (Select More, stop at vias), by what
     /// the key types, with Shift or without: + is Shift-= on a US keyboard

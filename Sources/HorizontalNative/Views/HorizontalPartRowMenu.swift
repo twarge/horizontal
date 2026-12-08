@@ -89,7 +89,7 @@ private struct HorizontalPartRowMenuEntry: View {
             Menu(title) {
                 HorizontalPartRowMenuEntries(entries: children, replace: replace)
             }
-        case .unavailable(let title, _):
+        case .unavailable(let title, _), .unavailableCommand(let title, _, _):
             Button(title) {}
                 .disabled(true)
         case .optionAlternate(let usual, let withOption):

@@ -229,23 +229,38 @@ import Testing
     }
 
     /// A menu item shows the key that runs its command, so each key the
-    /// table gives has to decode back to the command it is given for.
+    /// table gives has to decode back to the command it is given for, on
+    /// the canvas it is given for.
     @Test func testAMenuItemsKeyIsTheOneThatRunsItsCommand() {
-        let commands: [HorizontalCanvasCommand] = [
+        let everywhere: [HorizontalCanvasCommand] = [
             .selectAll, .copySelection, .pasteSelection, .duplicateSelection, .placeNetLabel, .smash, .unsmash,
-            .bendNetLine, .drawNetLine, .placePad, .updateAllPlanes, .drawTrack,
+            .bendNetLine, .drawNetLine, .placePad, .drawTrack, .selectNet, .highlightNet, .moveSelection,
+            .rotateSelection, .twirlSelection, .mirrorSelection, .editSymbolPinNames, .moveNetSegmentToNewNet,
+            .stepTextSize(larger: true), .stepTextSize(larger: false),
         ]
-        for command in commands {
-            guard let shown = HorizontalCanvasInputCore.keyEquivalent(for: command) else {
-                Issue.record("\(command) has a key")
-                continue
+        let board: [HorizontalCanvasCommand] = [.toggleVia, .dragCopper, .updateAllPlanes]
+        let schematic: [HorizontalCanvasCommand] = [.moveNetSegmentToExistingNet]
+        for (onBoard, commands) in [(true, everywhere + board), (false, everywhere + schematic)] {
+            for command in commands {
+                guard let shown = HorizontalCanvasInputCore.keyEquivalent(for: command, supportsTrackVias: onBoard) else {
+                    Issue.record("\(command) has a key (board: \(onBoard))")
+                    continue
+                }
+                let decoded = HorizontalCanvasInputCore.command(key(shown.key, shown.modifiers), supportsTrackVias: onBoard)
+                #expect(decoded.map { String(describing: $0) } == String(describing: command), "board: \(onBoard)")
             }
-            // Q updates the planes on the board alone.
-            let decoded = HorizontalCanvasInputCore.command(key(shown.key, shown.modifiers), supportsTrackVias: true)
-            #expect(decoded.map { String(describing: $0) } == String(describing: command))
         }
-        #expect(HorizontalCanvasInputCore.keyEquivalent(for: .addText) == nil, "a command with no key shows none")
-        #expect(HorizontalCanvasInputCore.keyEquivalent(for: .toggleVia) == nil, "nor one whose key depends on the canvas")
+        for command in board {
+            #expect(HorizontalCanvasInputCore.keyEquivalent(for: command, supportsTrackVias: false) == nil,
+                    "\(command) is the board's key alone")
+        }
+        #expect(HorizontalCanvasInputCore.keyEquivalent(for: .moveNetSegmentToExistingNet, supportsTrackVias: true) == nil,
+                "V is Toggle Via on the board")
+        // Delete is no command the table of letters decodes, but a key of its own.
+        let delete = HorizontalCanvasInputCore.keyEquivalent(for: .deleteSelection, supportsTrackVias: false)
+        #expect(delete.map { HorizontalCanvasInputCore.isDelete(key($0.key, $0.modifiers)) } == true)
+        #expect(HorizontalCanvasInputCore.keyEquivalent(for: .addText, supportsTrackVias: false) == nil,
+                "a command with no key shows none")
     }
 
     #if os(macOS)

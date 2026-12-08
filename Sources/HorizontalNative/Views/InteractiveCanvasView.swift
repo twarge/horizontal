@@ -179,6 +179,9 @@ enum HorizontalCanvasCommand {
     case editSymbolPinNames
     /// Schematic: Horizon's Edit Custom Value dialog for the selected symbol.
     case editCustomValue
+    /// Schematic: a name for the net of what is selected, asked for in a
+    /// prompt; the inspector's Net name field does the same.
+    case renameNet
     /// The Pools pane, on the parts that can replace the selected
     /// components' (their entity's): a symbol's or package's Alternate
     /// Parts….
@@ -367,6 +370,10 @@ enum HorizontalTargetItemMenuEntry {
     /// An action the candidate can't take, shown disabled with why: Set Net…
     /// on a track that reaches no via.
     case unavailable(title: String, reason: String)
+    /// A command the candidate can't take now, shown disabled with why and
+    /// with the key that runs it where it can: Move Net Segment to New Net
+    /// (⇧V) on a wire on no pin.
+    case unavailableCommand(title: String, reason: String, HorizontalCanvasCommand)
     /// Two entries in one place: the first as a rule, the second while the
     /// Option key is held, as a Mac menu's alternate items go (Change Value,
     /// and Change Value in the same footprint). Where there is no Option key
@@ -2030,6 +2037,20 @@ struct InteractiveCanvasView: View {
         return [item, alternate]
     }
 
+    /// Shows beside `item` the canvas's key that runs `command`, if it has one.
+    private func setKeyEquivalent(of item: NSMenuItem, for command: HorizontalCanvasCommand) {
+        guard let key = HorizontalCanvasInputCore.keyEquivalent(for: command, supportsTrackVias: supportsTrackVias) else {
+            return
+        }
+        item.keyEquivalent = key.key
+        var mask = NSEvent.ModifierFlags()
+        if key.modifiers.contains(.command) { mask.insert(.command) }
+        if key.modifiers.contains(.option) { mask.insert(.option) }
+        if key.modifiers.contains(.control) { mask.insert(.control) }
+        if key.modifiers.contains(.shift) { mask.insert(.shift) }
+        item.keyEquivalentModifierMask = mask
+    }
+
     /// One menu item for an entry. `select` is what a `.select` entry does,
     /// nil in a menu that is about no object, where one is shown dimmed;
     /// `run` is what a command's item does.
@@ -2056,6 +2077,12 @@ struct InteractiveCanvasView: View {
             item.isEnabled = false
             item.toolTip = reason
             return item
+        case .unavailableCommand(let title, let reason, let command):
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            setKeyEquivalent(of: item, for: command)
+            item.isEnabled = false
+            item.toolTip = reason
+            return item
         case .select(let title):
             guard let select else {
                 let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
@@ -2069,16 +2096,7 @@ struct InteractiveCanvasView: View {
             return item
         case .command(let title, let command):
             let item = NSMenuItem(title: title, action: #selector(CanvasMenuAction.invoke(_:)), keyEquivalent: "")
-            // Shows the canvas's key that does the same.
-            if let key = HorizontalCanvasInputCore.keyEquivalent(for: command) {
-                item.keyEquivalent = key.key
-                var mask = NSEvent.ModifierFlags()
-                if key.modifiers.contains(.command) { mask.insert(.command) }
-                if key.modifiers.contains(.option) { mask.insert(.option) }
-                if key.modifiers.contains(.control) { mask.insert(.control) }
-                if key.modifiers.contains(.shift) { mask.insert(.shift) }
-                item.keyEquivalentModifierMask = mask
-            }
+            setKeyEquivalent(of: item, for: command)
             let action = CanvasMenuAction {
                 run(command)
             }
@@ -3862,7 +3880,7 @@ struct HorizontalMultitouchView: UIViewRepresentable {
                     let action = UIAction(title: title) { _ in }
                     action.attributes = [.disabled]
                     current.append(action)
-                case .unavailable(let title, let reason):
+                case .unavailable(let title, let reason), .unavailableCommand(let title, let reason, _):
                     let action = UIAction(title: title, subtitle: reason) { _ in }
                     action.attributes = [.disabled]
                     current.append(action)
