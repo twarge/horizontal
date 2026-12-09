@@ -8347,7 +8347,7 @@ struct SchematicCanvasView: View {
 
         switch command.action {
         case .selectExisting(let netID):
-            assignNetSegment(segment, toNetID: netID)
+            moveNetSegment(segment, toExistingNet: netID)
         case .createNew:
             guard segment.hasPins, !segment.hasPowerSymbol, !segment.hasBusRipper else {
                 return
@@ -8380,7 +8380,7 @@ struct SchematicCanvasView: View {
         HorizontalNetSegmentSelectionSidebarState(
             id: segment.id,
             currentNetName: segment.currentNetName,
-            options: selectableNamedNets(powerOnly: segment.powerOnly).map { detail in
+            options: sheet.netSegmentMoveTargets(from: segment.currentNetID, powerOnly: segment.powerOnly).map { detail in
                 HorizontalNetSegmentSelectionOption(
                     id: normalizedID(detail.id),
                     name: detail.name,
@@ -8390,6 +8390,27 @@ struct SchematicCanvasView: View {
             },
             canCreateNewNet: segment.hasPins && !segment.hasPowerSymbol && !segment.hasBusRipper
         )
+    }
+
+    /// Move Net Segment to Existing Net. Onto a net of the same name the
+    /// whole net goes, every sheet of it, since the two can only be meant as
+    /// one; onto any other, the segment does.
+    private func moveNetSegment(_ segment: NetSegmentSelectionState, toExistingNet rawNetID: String) {
+        let netID = normalizedID(rawNetID)
+        let currentNetID = normalizedID(segment.currentNetID)
+        guard !isReadOnly, netID != currentNetID, sheet.netDetails[netID] != nil else {
+            clearNetSegmentSelection()
+            return
+        }
+        guard sheet.netsAreTwins(currentNetID, netID), onMergeNetsSheetChange != nil else {
+            assignNetSegment(segment, toNetID: netID)
+            return
+        }
+        var draft = sheet
+        draft.mergeNet(currentNetID, into: netID)
+        clearNetSegmentSelection()
+        _ = commitMergingNets(SchematicWiringResult(sheet: draft, externalMerges: [currentNetID: netID]),
+                              actionName: "Merge Nets")
     }
 
     private func assignNetSegment(
@@ -8414,6 +8435,14 @@ struct SchematicCanvasView: View {
         }
 
         applyNetID(normalizedNetID, to: segment, in: &draft)
+        if onMergeNetsSheetChange != nil {
+            let merges = draft.mergeNetLeftEmpty(segment.currentNetID, into: normalizedNetID, otherSheets: sourceAllSheets)
+            if !merges.isEmpty {
+                clearNetSegmentSelection()
+                _ = commitMergingNets(SchematicWiringResult(sheet: draft, externalMerges: merges), actionName: "Move Net Segment")
+                return
+            }
+        }
         selectedObjects = segment.refs
         selectedUnplacedObjectID = nil
         hoveredObject = nil
