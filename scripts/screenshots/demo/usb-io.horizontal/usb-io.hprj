@@ -1,0 +1,12 @@
+{
+    "blocks_filename": "blocks.json",
+    "board_filename": "board.json",
+    "name": "",
+    "planes_filename": "planes.json",
+    "pool_directory": "pool",
+    "pool_uuid": "00000000-0000-0000-0000-000000000000",
+    "title": "",
+    "type": "project",
+    "uuid": "b7840931-4b37-4489-a7ee-b80ca95bf9b1",
+    "version": 3
+}

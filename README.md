@@ -10,7 +10,7 @@ Horizontal designs printed circuit boards on the Mac, iPad and iPhone. It opens 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-macOS-dark.avif">
-  <img src="docs/screenshots/Horizontal-macOS.avif" alt="Horizontal on macOS: a sheet of the schematic beside the board, with the microcontroller selected on both and its details in the inspector">
+  <img src="docs/screenshots/Horizontal-macOS.avif" alt="Horizontal on macOS: the schematic beside the board, with the microcontroller selected on both and its details in the inspector">
 </picture>
 
 Horizontal starts read-only: it saves nothing until you turn off Read-only in Settings.
@@ -24,13 +24,22 @@ Place parts, route tracks, pour planes and check the board against its rules. Hi
   <img src="docs/screenshots/Horizontal-macOS-Board.avif" alt="The board view, with the 3.3 V net highlighted">
 </picture>
 
+## 3D view
+
+The board in 3D, with each part's STEP model on it. Turn it with the trackpad or the mouse, or jump to the top, the bottom or a side.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-macOS-3D-dark.avif">
+  <img src="docs/screenshots/Horizontal-macOS-3D.avif" alt="The 3D view of a small board: a USB-C connector at one end, a regulator, the microcontroller in the middle and a pin header at the other end">
+</picture>
+
 ## Schematic
 
 Blocks and sheets are in the sidebar. Nets, labels, junctions, buses, net ties and power symbols are each a layer you can hide.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-macOS-Schematic-dark.avif">
-  <img src="docs/screenshots/Horizontal-macOS-Schematic.avif" alt="The schematic view: the analog sheet, with the blocks and sheets in the sidebar">
+  <img src="docs/screenshots/Horizontal-macOS-Schematic.avif" alt="The schematic view: a USB-C connector, a regulator, the microcontroller and a pin header on one sheet, with the blocks and sheets in the sidebar">
 </picture>
 
 ## Export
@@ -51,7 +60,7 @@ An ambiguous name is read back ("123 could be C123, R123"), not guessed. Siri ca
 
 ## iPad and iPhone
 
-The same projects open on iPad and iPhone. On iPhone a bar along the bottom switches between the sheet list, the schematic, the board and the 3D view; say "highlight C203 and C205" and both light up.
+The same projects open on iPad and iPhone. On iPhone a bar along the bottom switches between the sheet list, the schematic, the board and the 3D view; say "highlight C3 and C4" and both light up.
 
 <div style="max-width:32em; margin:1.5em auto;">
   <picture>
@@ -76,7 +85,7 @@ The same projects open on iPad and iPhone. On iPhone a bar along the bottom swit
   <div style="flex:1 1 12em; max-width:16em;">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-iPhone-Voice-dark.avif">
-      <img src="docs/screenshots/Horizontal-iPhone-Voice.avif" alt="Horizontal listening on iPhone: saying highlight C 203 and C 205 has lit both capacitors on the board, with the transcript and result shown over the canvas">
+      <img src="docs/screenshots/Horizontal-iPhone-Voice.avif" alt="Horizontal listening on iPhone: saying highlight C 3 and C 4 has lit both capacitors on the board, with the transcript and result shown over the canvas">
     </picture>
   </div>
 </div>

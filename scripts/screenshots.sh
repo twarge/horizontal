@@ -5,12 +5,12 @@
 #   scripts/screenshots.sh [-o <folder>] [--no-build] [--install] [iphone] [ipad] [macos]
 #
 # Each run builds the app and captures every shot below in both appearances.
-# The shots are of scripts/screenshots/demo/sensor-node.horizontal, a small
-# made-up board (a USB data logger) built from horizon-pool parts by
-# scripts/screenshots/make-demo-board.py; it is committed, so a run needs no
-# pool and no network, and two runs give the same pictures. Voice control is
-# shown without the microphone: screenshot mode hands it the sentence to have
-# heard (-ScreenshotVoice). With --install the images go into
+# The shots are of scripts/screenshots/demo/usb-io.horizontal, a small
+# made-up board (USB-C, a microcontroller and an I/O header) built from
+# horizon-pool parts by scripts/screenshots/make-demo-board.py; it is
+# committed, so a run needs no pool and no network, and two runs give the
+# same pictures. Voice control is shown without the microphone: screenshot
+# mode hands it the sentence to have heard (-ScreenshotVoice). With --install the images go into
 # docs/screenshots/ as AVIF, where README.md (Horizontal's web page) shows
 # them. scripts/screenshots/kit.sh has the rest: the options, where files go,
 # and what the Mac shots need. `make screenshots` runs it with --install.
@@ -33,33 +33,34 @@ kit_start "$@"
 APPEARANCES=(light dark)
 BUNDLE_ID=com.twarge.app.horizontal
 DERIVED=build/ScreenshotsDerivedData
-DEMO=scripts/screenshots/demo/sensor-node.horizontal
+DEMO=scripts/screenshots/demo/usb-io.horizontal
 IPHONE="iPhone 17 Pro"                    # 1206x2622, the App Store's 6.3-inch size
 IPAD="iPad Pro 13-inch (M5)"              # 2064x2752 in portrait, the App Store's 13-inch size
 
-# The microcontroller and its decoupling capacitors: on the board, framed by
-# the capacitors either side of it; on its sheet, with those above and below;
-# and both at once, in a list that frames it in the schematic and the board.
-QFN_BOARD="C202,C204,C205,C206"
-QFN_SHEET="U201,C201,C206,C207,R201"
-QFN_BOTH="U201,C201,C202,C204,C206,C207,R201"
+# The microcontroller and its capacitors: on the board, framed by the
+# capacitors round it; on the sheet, and in both panes at once, with them.
+# And the whole board, by the parts at its ends, in the 3D view.
+QFN_BOARD="C3,C4,C5,C6"
+QFN="U1,C3,C4,C5,C6"
+EVERYTHING="J1,U1,U2,J2"
 
 # One shot per line: name | arguments. An empty name is the main shot; the
 # names are the ones README.md shows. The arguments are described in
 # Sources/HorizontalNative/Utilities/HorizontalScreenshotMode.swift. On the
 # Mac they start with the window's size in points.
 MAC_SHOTS=(
-    "|1440x880 -ScreenshotPanes schematic,board -ScreenshotSheet MCU -ScreenshotSelect U201 -ScreenshotInspector YES -ScreenshotFrame $QFN_BOTH"
+    "|1440x880 -ScreenshotPanes schematic,board -ScreenshotSelect U1 -ScreenshotInspector YES -ScreenshotFrame $QFN"
     "Board|1440x880 -ScreenshotPanes board -ScreenshotHighlight +3V3 -ScreenshotFrame fit"
-    "Schematic|1440x880 -ScreenshotPanes schematic -ScreenshotSheet Analog -ScreenshotFrame fit"
+    "Schematic|1440x880 -ScreenshotPanes schematic -ScreenshotFrame fit"
+    "3D|1440x880 -ScreenshotPanes threeD -ScreenshotFrame $EVERYTHING -ScreenshotZoom 1.4"
 )
 IPHONE_SHOTS=(
-    "Schematic|-ScreenshotPanes schematic -ScreenshotSheet MCU -ScreenshotFrame $QFN_SHEET"
+    "Schematic|-ScreenshotPanes schematic -ScreenshotFrame $QFN"
     "Board|-ScreenshotPanes board -ScreenshotFrame $QFN_BOARD"
-    "Voice|-ScreenshotPanes board -ScreenshotFrame $QFN_BOARD -ScreenshotVoice Highlight_C_203_and_C_205."
+    "Voice|-ScreenshotPanes board -ScreenshotFrame $QFN_BOARD -ScreenshotVoice Highlight_C_3_and_C_4."
 )
 IPAD_SHOTS=(
-    "|-ScreenshotPanes schematic,board -ScreenshotSheet MCU -ScreenshotSelect U201 -ScreenshotFrame $QFN_BOTH"
+    "|-ScreenshotPanes schematic,board -ScreenshotSelect U1 -ScreenshotFrame $QFN"
 )
 # Arguments are split at spaces; an underscore in one stands for a space.
 
@@ -195,7 +196,7 @@ if kit_wants macos; then
             # A fresh copy each time, so that nothing a shot leaves in the
             # project reaches the next, nor the repository. Its extension
             # hidden, as Finder does for a document made in Horizontal, so
-            # that the window is titled "sensor-node".
+            # that the window is titled "usb-io".
             rm -rf "$KIT_WORK/demo"
             mkdir -p "$KIT_WORK/demo"
             cp -R $DEMO "$KIT_WORK/demo/"

@@ -1,0 +1,10 @@
+{
+    "blocks": {
+        "cc69a2ae-afaf-4e7b-8ef0-e572ac39879a": {
+            "block_filename": "top_block.json",
+            "schematic_filename": "top_schematic.json",
+            "symbol_filename": "top_symbol.json"
+        }
+    },
+    "top_block": "cc69a2ae-afaf-4e7b-8ef0-e572ac39879a"
+}

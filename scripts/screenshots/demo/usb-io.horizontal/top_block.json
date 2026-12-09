@@ -1,0 +1,503 @@
+{
+    "block_instances": {},
+    "buses": {},
+    "components": {
+        "0bc78cb4-8e57-4c05-bf13-d7971ad5cf5d": {
+            "alt_pins": {},
+            "connections": {
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/29995253-b4b1-4c7c-a049-b6db2713ca7c": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/852f1fe6-06dc-4661-8a14-61a9a6ebb26a": {
+                    "net": "8565c2bd-ffc6-4c5c-9f27-e265d6d25fa5"
+                }
+            },
+            "entity": "ca83a84f-6183-4088-84b6-5d79b2a119d4",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "0228e225-3aec-4167-aaaa-3c5e9d6351d3",
+            "pin_names": {},
+            "refdes": "C1",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "417b3fc1-7b6d-4184-ae1e-31395e7f9ba2": {
+            "alt_pins": {},
+            "connections": {
+                "48af78e5-730e-44eb-977a-cf188e4fcb39/6a44037c-65e2-4876-9359-42890048841d": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "48af78e5-730e-44eb-977a-cf188e4fcb39/dda0ec99-5d70-4fbe-a8db-897542e7554e": {
+                    "net": "68e3e28b-116f-5161-9d00-337f9d6f1574"
+                }
+            },
+            "entity": "3ce770af-7be0-4f72-b2af-2c8010911aaf",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "f0d7f51c-573d-4292-9591-1253a21bbb47",
+            "pin_names": {},
+            "refdes": "R1",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "54bd02f9-eaee-4d80-a973-dceb499f3727": {
+            "alt_pins": {},
+            "connections": {
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/29995253-b4b1-4c7c-a049-b6db2713ca7c": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/852f1fe6-06dc-4661-8a14-61a9a6ebb26a": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                }
+            },
+            "entity": "ca83a84f-6183-4088-84b6-5d79b2a119d4",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "24eec3f0-adb0-4702-8ac9-13321082c45e",
+            "pin_names": {},
+            "refdes": "C3",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "87355fce-34db-4fea-b1fd-0c4fb765c464": {
+            "alt_pins": {},
+            "connections": {
+                "48af78e5-730e-44eb-977a-cf188e4fcb39/6a44037c-65e2-4876-9359-42890048841d": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "48af78e5-730e-44eb-977a-cf188e4fcb39/dda0ec99-5d70-4fbe-a8db-897542e7554e": {
+                    "net": "94f92105-8878-517b-8de5-53e6c31d6a23"
+                }
+            },
+            "entity": "3ce770af-7be0-4f72-b2af-2c8010911aaf",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "f0d7f51c-573d-4292-9591-1253a21bbb47",
+            "pin_names": {},
+            "refdes": "R2",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "8e953e02-f964-44a2-bb20-05f887e457ab": {
+            "alt_pins": {},
+            "connections": {
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/29995253-b4b1-4c7c-a049-b6db2713ca7c": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/852f1fe6-06dc-4661-8a14-61a9a6ebb26a": {
+                    "net": "83c04e0c-fc4f-5514-8743-f3c1e5273ef5"
+                }
+            },
+            "entity": "ca83a84f-6183-4088-84b6-5d79b2a119d4",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "b2777684-da7a-44d6-9118-d2e97d7ade82",
+            "pin_names": {},
+            "refdes": "C5",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "9ce82781-4616-4b1d-89f9-9df8d2364901": {
+            "alt_pins": {},
+            "connections": {
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/027df2b7-3ceb-44e5-8a20-732386082b1f": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/02fa593f-00e5-40f8-aefb-68557d7f53eb": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/179b3671-dfe3-4043-80ce-a0da0f0c4a64": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/18e8b289-9252-437b-993f-57f050e88a76": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/1af466fe-792a-4d18-ab40-62231358759b": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/1b697b9d-4b9a-46a2-9b40-b1b458b83aeb": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3281f6b1-2eca-480e-a9d9-9ce5fd4cc1e6": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/357498f9-7346-4cc3-990a-1b6a43904c15": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/38eab499-c453-45c3-b820-c05153eb93e3": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3a519555-0cbf-4dcc-a7e7-9350e0f006e7": {
+                    "net": "2e6021c4-4b1f-4838-895d-10ad669d6584"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3b0e5151-ee64-443d-ba7f-46a4a5f4fb7b": {
+                    "net": "a29c504a-b478-5228-8ee5-e5d53acbb459"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3eb2399c-978f-4909-aaee-0aa096649155": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/4eba108e-9a79-46b2-9061-76680dab7dfb": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/4f473fd7-e5e8-4adb-83c1-51e78c8eb8ac": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/5372551b-b18c-412d-b74e-bd8e29fff567": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/6385574a-83ef-4a03-a408-de23d80b341e": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/63a3e48c-6d5e-4b32-801b-d3caa82e9f76": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/701d17c9-8643-4bec-be3a-a30bdbb6c777": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/714ec118-c409-47cf-a3ac-aeb8be973b73": {
+                    "net": "5f4490ab-517e-5ad7-9e75-e8595ee7b08b"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7af8143a-eca2-432c-afb8-c47cf54e9890": {
+                    "net": "4ddfdb4f-2644-510e-b723-40a7e28add4e"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7c488841-7fa7-4723-8f6d-8a7eee936064": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7f5cddcf-0570-40ee-a19c-895b5a322c92": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/83cf514f-96d9-400b-b275-933fe9507565": {
+                    "net": "bdf36d86-03a7-5385-9a1f-deff7a9d6ba0"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/87ac9c92-37da-4816-9237-463398d0ecd5": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/8c32f0aa-766a-4e5b-9989-d3041f0e028c": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/935335f9-4ad0-4692-bc80-9cfb3d687070": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/98ad1261-4a6c-4c0a-a45b-1a1d0d19283e": {
+                    "net": "643b8ced-466f-421b-83c0-046083d97a6f"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/9a85b842-e633-4922-bf35-05625aed7a47": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/9ae5e723-837d-4bf3-982d-2e5041961ccc": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/b298ddda-29d9-4926-9f76-cad752d8c11d": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/be62ec88-7027-4640-8206-bfbcf5f53a8e": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/bf314662-b6f5-47b5-8251-c4d7fc30ab26": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/c6a48c48-275b-486e-a9b1-3206892b4fd7": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/c86caf38-4f93-4947-9d93-44aa52576e77": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/d077e7e8-4daf-4000-8cd1-e4b03367ee97": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/d79daac3-a1e0-4ce2-ae10-78798a54be82": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/e5522a51-3e8e-4826-b5ea-ea026b9c379b": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/e8758c82-62a3-40ae-bc03-8acceebd50f9": {
+                    "net": "83c04e0c-fc4f-5514-8743-f3c1e5273ef5"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/e97593f0-48de-4755-9220-081da4f578a2": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/f155e79e-2317-493d-b0dc-0c11e84ff59b": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/f68c5dd8-3c6c-44f0-b3c5-7056f7a6d4ae": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/f7baafa2-61a9-4409-a7e4-830a83538c59": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/fdc8c904-f83c-464b-9e1d-f7b15ab537ca": {
+                    "net": null
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/ff469d88-4df2-4e89-92dc-6b933e218f25": {
+                    "net": null
+                }
+            },
+            "entity": "e316729c-44da-45d7-a6df-246205e07187",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "61c0e409-363b-4e3d-9dea-48f3c976b66f",
+            "pin_names": {},
+            "refdes": "U1",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "a62b4718-d8a8-41ba-a5eb-20e59e22185c": {
+            "alt_pins": {},
+            "connections": {
+                "8b4c20d8-37fd-40a5-8239-db8803c0baa0/20f0495c-5e6e-4975-b440-1399ca09d3c3": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "8b4c20d8-37fd-40a5-8239-db8803c0baa0/304699c2-7433-4b03-ad2c-c8df631dd06f": {
+                    "net": "8565c2bd-ffc6-4c5c-9f27-e265d6d25fa5"
+                },
+                "8b4c20d8-37fd-40a5-8239-db8803c0baa0/559d5e91-2169-486b-9ece-8db9867957dd": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                }
+            },
+            "entity": "1d0055e8-b654-4bb9-b3e2-5ad87079ecca",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "a1baa25f-b9d2-4036-b367-daf83d883893",
+            "pin_names": {},
+            "refdes": "U2",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "bc775ca4-cf46-43b8-a0a2-10942e61ed3e": {
+            "alt_pins": {},
+            "connections": {
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/29995253-b4b1-4c7c-a049-b6db2713ca7c": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/852f1fe6-06dc-4661-8a14-61a9a6ebb26a": {
+                    "net": "a29c504a-b478-5228-8ee5-e5d53acbb459"
+                }
+            },
+            "entity": "ca83a84f-6183-4088-84b6-5d79b2a119d4",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "b2777684-da7a-44d6-9118-d2e97d7ade82",
+            "pin_names": {},
+            "refdes": "C6",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "c59114d4-b1cc-4aa6-88f1-ae8cf1bc7637": {
+            "alt_pins": {},
+            "connections": {
+                "fdf2cef9-c614-4909-a559-883ba8cf8cbb/79dc1645-1dd2-4d10-a12a-ac4426be1ee7": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "fdf2cef9-c614-4909-a559-883ba8cf8cbb/9fb34e7c-856b-4413-8d12-28af8cc54529": {
+                    "net": "bdf36d86-03a7-5385-9a1f-deff7a9d6ba0"
+                },
+                "fdf2cef9-c614-4909-a559-883ba8cf8cbb/b44c4791-5509-4fda-b027-ac181543a68a": {
+                    "net": "5f4490ab-517e-5ad7-9e75-e8595ee7b08b"
+                },
+                "fdf2cef9-c614-4909-a559-883ba8cf8cbb/c28d4a18-905d-497d-8f4b-18b376769929": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                },
+                "fdf2cef9-c614-4909-a559-883ba8cf8cbb/c55a5926-9adb-4da9-914f-ecbe44911478": {
+                    "net": "4ddfdb4f-2644-510e-b723-40a7e28add4e"
+                }
+            },
+            "entity": "7df8761c-9867-4b43-b018-5f5c3bfd0e6a",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "4c8c3bc5-ef5b-4829-8e84-5c20ef7e195a",
+            "pin_names": {},
+            "refdes": "J2",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "cfff7ede-b9a8-48df-b834-ba8fcb637983": {
+            "alt_pins": {},
+            "connections": {
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/29995253-b4b1-4c7c-a049-b6db2713ca7c": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/852f1fe6-06dc-4661-8a14-61a9a6ebb26a": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                }
+            },
+            "entity": "ca83a84f-6183-4088-84b6-5d79b2a119d4",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "24eec3f0-adb0-4702-8ac9-13321082c45e",
+            "pin_names": {},
+            "refdes": "C4",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "d11d5874-8d84-44ca-87a2-cd351dd1c600": {
+            "alt_pins": {},
+            "connections": {
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/064529f5-6793-469d-8677-c79fcd871f28": {
+                    "net": "2e6021c4-4b1f-4838-895d-10ad669d6584"
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/2717d9e3-9712-4526-8024-6efc1e8e0bc0": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/63d5899e-90d1-447c-9eaa-1eaf276e807c": {
+                    "net": null
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/7a4448f5-517d-4ec6-97f7-aefcdf13e02d": {
+                    "net": "8565c2bd-ffc6-4c5c-9f27-e265d6d25fa5"
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/8adefde6-f9b7-4fed-91ee-55089829bb93": {
+                    "net": null
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/aee26174-f9f5-43a8-92e1-3ddf20d371b0": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/b1c2ee2f-b8be-44c0-9561-79a5d9d6bc0b": {
+                    "net": "643b8ced-466f-421b-83c0-046083d97a6f"
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/d9e315ef-20c5-40e4-98ab-e604063682b5": {
+                    "net": "94f92105-8878-517b-8de5-53e6c31d6a23"
+                },
+                "c8b7918e-fbf3-4d3d-9629-7888c2542a58/f075d86c-b10a-412a-b49d-714cc3efcce7": {
+                    "net": "68e3e28b-116f-5161-9d00-337f9d6f1574"
+                }
+            },
+            "entity": "b3c7f10f-2160-4b68-a38b-10bf0263c097",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "9aec6cc5-e9e0-48fc-86bd-88fa2a55e520",
+            "pin_names": {},
+            "refdes": "J1",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        },
+        "e15341dd-4adb-455f-afef-655349838ea1": {
+            "alt_pins": {},
+            "connections": {
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/29995253-b4b1-4c7c-a049-b6db2713ca7c": {
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
+                },
+                "9bfcf213-2a7e-444e-8312-ce57209fc9ec/852f1fe6-06dc-4661-8a14-61a9a6ebb26a": {
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
+                }
+            },
+            "entity": "ca83a84f-6183-4088-84b6-5d79b2a119d4",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "part": "0228e225-3aec-4167-aaaa-3c5e9d6351d3",
+            "pin_names": {},
+            "refdes": "C2",
+            "tag": "00000000-0000-0000-0000-000000000000",
+            "value": ""
+        }
+    },
+    "group_names": {},
+    "name": "Top",
+    "net_class_default": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+    "net_classes": {
+        "c108b3c7-3d37-4954-b17f-2a128cbddc97": {
+            "name": "Default"
+        }
+    },
+    "nets": {
+        "2e6021c4-4b1f-4838-895d-10ad669d6584": {
+            "is_port": false,
+            "is_power": false,
+            "name": "USB_DP",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "4ddfdb4f-2644-510e-b723-40a7e28add4e": {
+            "is_port": false,
+            "is_power": false,
+            "name": "",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "5f4490ab-517e-5ad7-9e75-e8595ee7b08b": {
+            "is_port": false,
+            "is_power": false,
+            "name": "",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "643b8ced-466f-421b-83c0-046083d97a6f": {
+            "is_port": false,
+            "is_power": false,
+            "name": "USB_DM",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "68e3e28b-116f-5161-9d00-337f9d6f1574": {
+            "is_port": false,
+            "is_power": false,
+            "name": "",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "83c04e0c-fc4f-5514-8743-f3c1e5273ef5": {
+            "is_port": false,
+            "is_power": false,
+            "name": "",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "8565c2bd-ffc6-4c5c-9f27-e265d6d25fa5": {
+            "is_port": false,
+            "is_power": true,
+            "name": "VBUS",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "dot"
+        },
+        "94f92105-8878-517b-8de5-53e6c31d6a23": {
+            "is_port": false,
+            "is_power": false,
+            "name": "",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "a29c504a-b478-5228-8ee5-e5d53acbb459": {
+            "is_port": false,
+            "is_power": false,
+            "name": "",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "bdf36d86-03a7-5385-9a1f-deff7a9d6ba0": {
+            "is_port": false,
+            "is_power": false,
+            "name": "",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        },
+        "bf78104c-ad02-43bf-8bf1-2f72e9db86e9": {
+            "is_port": false,
+            "is_power": true,
+            "name": "+3V3",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "dot"
+        },
+        "d0246b43-3a68-47b5-93e0-516dfb75a4d8": {
+            "is_port": false,
+            "is_power": true,
+            "name": "GND",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97",
+            "port_direction": "bidirectional",
+            "power_symbol_name_visible": true,
+            "power_symbol_style": "gnd"
+        }
+    },
+    "project_meta": {},
+    "tag_names": {},
+    "type": "block",
+    "uuid": "cc69a2ae-afaf-4e7b-8ef0-e572ac39879a"
+}

@@ -80,8 +80,9 @@ simulators and on the Mac, in light and dark, and captures each shot; its
 header says what it needs and which shots it can't make. The Mac shots take
 over the screen for a few minutes and need it unlocked.
 
-The demo, `scripts/screenshots/demo/sensor-node.horizontal`, is a made-up
-board built from horizon-pool parts by `scripts/screenshots/make-demo-board.py`.
+The demo, `scripts/screenshots/demo/usb-io.horizontal`, is a made-up board
+(USB-C, a microcontroller and an I/O header) built from horizon-pool parts by
+`scripts/screenshots/make-demo-board.py`.
 It is committed, so taking the screenshots needs no pool; the script is for
 changing the design.
 
@@ -120,5 +121,6 @@ under its licence, CC BY-SA 4.0 with an exception for designs, not Apache 2.0.
 code, with that licence and their attribution.
 
 The screenshots' demo project carries copies of horizon-pool parts in its own
-pool, `scripts/screenshots/demo/sensor-node.horizontal/pool`, under the same
-licence, whose text and attribution sit there beside them.
+pool, `scripts/screenshots/demo/usb-io.horizontal/pool`, under the same
+licence, whose text and attribution sit there beside them. The USB-C
+connector's model there is not horizon-pool's: the script draws it.
