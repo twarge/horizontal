@@ -1257,7 +1257,7 @@
         "9ec243c6-2ae3-4388-994a-212b43bf0402": {
             "is_port": false,
             "is_power": false,
-            "name": "AIN",
+            "name": "",
             "net_class": "569489c0-52f4-4485-bb92-55a77bc8db0b",
             "port_direction": "bidirectional",
             "power_symbol_name_visible": true,

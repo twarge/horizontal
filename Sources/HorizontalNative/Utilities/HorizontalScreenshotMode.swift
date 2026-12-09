@@ -113,15 +113,19 @@ enum HorizontalScreenshotMode {
                 if !highlighted.isEmpty {
                     try HorizontalCommandTarget.highlight(highlighted, in: target)
                 }
-                // Framed once the panes have taken their new sizes.
-                try? await Task.sleep(for: .seconds(1))
+                // Framed once the panes have taken their new sizes, and again
+                // a second later: on the Mac the window is still settling
+                // into its size, its sidebar and inspector, the first time.
                 let framed = list("ScreenshotFrame")
-                if framed == ["fit"] {
-                    for pane in HorizontalCommandTarget.visiblePanes(in: target) where pane == .schematic || pane == .board {
-                        try HorizontalCommandTarget.zoom(by: 0, pane: pane, in: target)
+                for _ in 0..<2 {
+                    try? await Task.sleep(for: .seconds(1))
+                    if framed == ["fit"] {
+                        for pane in HorizontalCommandTarget.visiblePanes(in: target) where pane == .schematic || pane == .board {
+                            try HorizontalCommandTarget.zoom(by: 0, pane: pane, in: target)
+                        }
+                    } else if !framed.isEmpty {
+                        _ = try HorizontalCommandTarget.frame(objects("ScreenshotFrame", in: target), pane: nil, in: target)
                     }
-                } else if !framed.isEmpty {
-                    _ = try HorizontalCommandTarget.frame(objects("ScreenshotFrame", in: target), pane: nil, in: target)
                 }
             } catch {
                 NSLog("Horizontal: the screenshot's state could not be set: %@", error.localizedDescription)

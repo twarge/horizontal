@@ -120,9 +120,9 @@ COMPONENTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "R203": ("1k", "MCU", {"A": "LED2", "B": "_LED2_A"}),
     "D202": ("LED-G", "MCU", {"A": "_LED2_A", "K": "GND"}),
     # Analog
-    "J301": ("HDR1x2", "Analog", {"1": "AIN", "2": "GND"}),
+    "J301": ("HDR1x2", "Analog", {"1": "_AIN", "2": "GND"}),
     "J302": ("HDR1x4", "Analog", {"1": "+3V3", "2": "I2C_SCL", "3": "I2C_SDA", "4": "GND"}),
-    "R301": ("10k", "Analog", {"A": "AIN", "B": "_AIN_F"}),
+    "R301": ("10k", "Analog", {"A": "_AIN", "B": "_AIN_F"}),
     "C301": ("1n-0603", "Analog", {"A": "_AIN_F", "B": "GND"}),
     "U301": ("OPA1612", "Analog", {"A/+": "_AIN_F", "A/-": "_AIN_BUF", "A/Out": "_AIN_BUF",
                                    "B/+": "_VREF", "B/-": "VREF_BUF", "B/Out": "VREF_BUF",
@@ -261,9 +261,6 @@ WIRES: list[list] = [
     ["J302.1", (10, -56.25), (10, -52.5), ("power", "up")],
     ["J302.4", (10, -63.75), (10, -67.5), ("power", "down")],
 ]
-
-# Net labels on wires: sheet, net, x, y, the way the text runs.
-LABELS = [("Analog", "AIN", 10, 1.25, "right")]
 
 # Pins a wire reaches that still get a label or power symbol of their own.
 # Every connected pin no wire reaches gets one anyway.
@@ -538,9 +535,6 @@ def build_schematic(engine: Engine, pool: Path, package: Path) -> None:
         ops.append(op)
     for refdes in COMPONENTS:
         ops.append({"op": "set_no_connect", "component": refdes, "all": True})
-    for sheet, net, x, y, orientation in LABELS:
-        ops.append({"op": "place_net_label", "net": net, "sheet": sheet, "x_mm": x, "y_mm": y,
-                    "orientation": orientation})
     for refdes, text in CUSTOM_VALUES.items():
         ops.append({"op": "set_custom_value", "component": refdes, "custom_value": text})
     for sheet, x, y, text in TEXTS:

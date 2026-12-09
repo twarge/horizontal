@@ -10,7 +10,10 @@
 
 Horizontal is a PCB design tool for macOS, iPadOS, and iOS. It opens `.hprj` and `.horizontal` projects and shows the schematic and the board.
 
-![Horizontal on macOS](docs/screenshots/Horizontal-macOS.avif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-macOS-dark.avif">
+  <img src="docs/screenshots/Horizontal-macOS.avif" alt="Horizontal on macOS: a sheet of the schematic beside the board, with the microcontroller selected on both and its details in the inspector">
+</picture>
 
 Released versions are read-only and will not write project files. The drawing tools change what is on screen, but nothing is saved back to disk.
 
@@ -18,13 +21,19 @@ Released versions are read-only and will not write project files. The drawing to
 
 View board and schematic simultaneously. Highlight nets to aid debugging
 
-![The board view](docs/screenshots/Horizontal-macOS-Board.avif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-macOS-Board-dark.avif">
+  <img src="docs/screenshots/Horizontal-macOS-Board.avif" alt="The board view, with the 3.3 V net highlighted">
+</picture>
 
 ## Schematic
 
 Blocks and sheets are listed in the sidebar. Nets, buses, junctions, net ties, and labels each have their own layer that can be turned off.
 
-![The schematic view](docs/screenshots/Horizontal-macOS-Schematic.avif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-macOS-Schematic-dark.avif">
+  <img src="docs/screenshots/Horizontal-macOS-Schematic.avif" alt="The schematic view: the analog sheet, with the blocks and sheets in the sidebar">
+</picture>
 
 On macOS, Quick Look previews and Finder thumbnails let you look at a project without opening it.
 

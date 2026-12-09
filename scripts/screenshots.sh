@@ -38,19 +38,22 @@ DERIVED=build/ScreenshotsDerivedData
 DEMO=scripts/screenshots/demo/sensor-node.horizontal
 IPHONE="iPhone 17 Pro"                    # 1206x2622, the App Store's 6.3-inch size
 
+# The microcontroller and its decoupling capacitors: on the board, framed by
+# the capacitors either side of it; on its sheet, with those above and below;
+# and both at once, in a list that frames it in the schematic and the board.
+QFN_BOARD="C202,C204,C205,C206"
+QFN_SHEET="U201,C201,C206,C207,R201"
+QFN_BOTH="U201,C201,C202,C204,C206,C207,R201"
+
 # One shot per line: name | arguments. An empty name is the main shot; the
 # names are the ones README.md shows. The arguments are described in
 # Sources/HorizontalNative/Utilities/HorizontalScreenshotMode.swift. On the
 # Mac they start with the window's size in points.
 MAC_SHOTS=(
-    "|1440x880 -ScreenshotPanes schematic,board -ScreenshotSheet MCU -ScreenshotSelect U201 -ScreenshotInspector YES -ScreenshotFrame fit"
+    "|1440x880 -ScreenshotPanes schematic,board -ScreenshotSheet MCU -ScreenshotSelect U201 -ScreenshotInspector YES -ScreenshotFrame $QFN_BOTH"
     "Board|1440x880 -ScreenshotPanes board -ScreenshotHighlight +3V3 -ScreenshotFrame fit"
     "Schematic|1440x880 -ScreenshotPanes schematic -ScreenshotSheet Analog -ScreenshotFrame fit"
 )
-# The microcontroller and its decoupling capacitors: on the board, framed by
-# the capacitors either side of it; on its sheet, with those above and below.
-QFN_BOARD="C202,C204,C205,C206"
-QFN_SHEET="U201,C201,C206,C207,R201"
 IPHONE_SHOTS=(
     "Schematic|-ScreenshotPanes schematic -ScreenshotSheet MCU -ScreenshotFrame $QFN_SHEET"
     "Board|-ScreenshotPanes board -ScreenshotFrame $QFN_BOARD"
