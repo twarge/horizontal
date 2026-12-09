@@ -450,6 +450,7 @@ struct HorizontalCanvasCommandHandlerSet {
     var editSymbolPinNames: (() -> Void)?
     var editCustomValue: (() -> Void)? = nil
     var renameNet: (() -> Void)? = nil
+    var renameBusMember: ((String, String) -> Void)? = nil
     var showAlternateParts: (() -> Void)? = nil
     /// Gives the components (the second argument) the part (the first).
     var replacePart: ((String, [String]) -> Void)? = nil
@@ -722,6 +723,9 @@ struct HorizontalCanvasCommandHandlerSet {
         case .renameNet:
             guard !isReadOnly else { return }
             renameNet?()
+        case .renameBusMember(let bus, let member):
+            guard !isReadOnly else { return }
+            renameBusMember?(bus, member)
         case .showAlternateParts:
             showAlternateParts?()
         case .replacePart(let part, let components):
@@ -1768,12 +1772,24 @@ enum HorizontalCanvasModeSupport {
         return text
     }
 
+    /// `point` turned about `origin`. A whole number of quarter turns is
+    /// made exactly: cos and sin of a right angle are a hair off 0 and 1, and
+    /// left a turned point a fraction of a nanometre off its grid.
     static func rotated(_ point: HorizontalPoint, around origin: HorizontalPoint, by angleDelta: Int) -> HorizontalPoint {
-        let radians = Double(angleDelta) / Double(fullTurnAngle) * Double.pi * 2
+        let (cosine, sine): (Double, Double)
+        switch ((angleDelta % fullTurnAngle) + fullTurnAngle) % fullTurnAngle {
+        case 0: (cosine, sine) = (1, 0)
+        case fullTurnAngle / 4: (cosine, sine) = (0, 1)
+        case fullTurnAngle / 2: (cosine, sine) = (-1, 0)
+        case fullTurnAngle * 3 / 4: (cosine, sine) = (0, -1)
+        default:
+            let radians = Double(angleDelta) / Double(fullTurnAngle) * Double.pi * 2
+            (cosine, sine) = (cos(radians), sin(radians))
+        }
         let translated = point - origin
         return HorizontalPoint(
-            x: translated.x * cos(radians) - translated.y * sin(radians),
-            y: translated.x * sin(radians) + translated.y * cos(radians)
+            x: translated.x * cosine - translated.y * sine,
+            y: translated.x * sine + translated.y * cosine
         ) + origin
     }
 

@@ -39,13 +39,14 @@ import SwiftUI
     }
 
     @Test func testEachNetObjectOffersWhatItsKeysDo() {
-        let net = ["Spotlight", "Select Net", "Rename Net…", "Move Net Segment to New Net", "Move Net Segment to Existing Net…"]
+        let net = ["Spotlight", "Select Net", "Select More", "Rename Net…", "Move Net Segment to New Net",
+                   "Move Net Segment to Existing Net…"]
         for type in [HorizontalObjectType.lineNet, .netLabel, .junction] {
             #expect(titles(HorizontalSchematicNetMenu.netEntries(facts(type))) == net, "\(type)")
         }
         #expect(titles(HorizontalSchematicNetMenu.netEntries(facts(.powerSymbol))) == ["Spotlight", "Select Net", "Rename Net…"],
                 "a power symbol's net, but no segment to move")
-        #expect(titles(HorizontalSchematicNetMenu.netEntries(facts(.lineNet, canEdit: false))) == ["Spotlight", "Select Net"],
+        #expect(titles(HorizontalSchematicNetMenu.netEntries(facts(.lineNet, canEdit: false))) == ["Spotlight", "Select Net", "Select More"],
                 "locked: what only looks")
         var noNet = facts(.lineNet)
         noNet.hasNet = false
@@ -129,7 +130,8 @@ import SwiftUI
         }
     }
 
-    /// Two wires on RX, one at the middle of the sheet, and one on RX+.
+    /// Two wires on RX joined end to end at the middle of the sheet, a third
+    /// on RX apart from them, and one on RX+.
     private func sheet() -> HorizontalSchematicSheet {
         var sheet = HorizontalSchematicSheet.poolEditorSheet(id: "sheet", name: "Sheet", gridSpacing: 1_250_000)
         sheet.netDetails = [rx: HorizontalNetDetails(id: rx, name: "RX"), rxn: HorizontalNetDetails(id: rxn, name: "RX+")]
@@ -137,7 +139,10 @@ import SwiftUI
             HorizontalSegment(id: id, from: HorizontalPoint(x: 0, y: y * mm), to: HorizontalPoint(x: 10 * mm, y: y * mm),
                               width: 0, layer: nil, netID: net)
         }
-        sheet.netLines = [wire("w-mid", 0, rx), wire("w-top", 5, rx), wire("w-bottom", -5, rxn)]
+        var joined = wire("w-joined", 0, rx)
+        joined.from = HorizontalPoint(x: 10 * mm, y: 0)
+        joined.to = HorizontalPoint(x: 15 * mm, y: 0)
+        sheet.netLines = [wire("w-mid", 0, rx), joined, wire("w-top", 5, rx), wire("w-bottom", -5, rxn)]
         return sheet
     }
 
@@ -153,7 +158,8 @@ import SwiftUI
     }
 
     /// A right-click on the wire in the middle: its menu shows each command
-    /// with the key that runs it, and its Select Net selects both RX wires.
+    /// with the key that runs it; its Select More selects it and the wire
+    /// joined to it, and its Select Net every RX wire.
     @Test(.requiresMetal) func testAWiresMenuShowsItsKeysAndSelectsItsNet() async throws {
         _ = NSApplication.shared
         let host = Host()
@@ -190,6 +196,7 @@ import SwiftUI
         #expect(key("Place Net Label") == "b")
         #expect(key("Delete") == "\u{8}")
         #expect(key("Spotlight") == "l")
+        #expect(key("Select More") == "+")
         #expect(key("Select Net") == "⇧l")
         #expect(key("Move Net Segment to Existing Net…") == "v")
         #expect(key("Move Net Segment to New Net") == "⇧v")
@@ -198,11 +205,16 @@ import SwiftUI
         #expect(item("Move Net Segment to New Net")?.isEnabled == false)
         #expect(item("Move Net Segment to New Net")?.toolTip?.contains("connects no pins") == true)
 
+        func selected() -> Int { host.details.groups.flatMap(\.items).count }
+        let selectMore = try #require(item("Select More"))
+        _ = (selectMore.target as AnyObject).perform(selectMore.action, with: selectMore)
+        let segment = await settle { selected() == 2 }
+        #expect(segment, "the wire and the one joined to it: \(host.details.groups.map(\.title))")
+
         let selectNet = try #require(item("Select Net"))
         _ = (selectNet.target as AnyObject).perform(selectNet.action, with: selectNet)
-        func selected() -> Int { host.details.groups.flatMap(\.items).count }
-        let both = await settle { selected() == 2 }
-        #expect(both, "the two RX wires, not RX+'s: \(host.details.groups.map(\.title))")
+        let all = await settle { selected() == 3 }
+        #expect(all, "the three RX wires, not RX+'s: \(host.details.groups.map(\.title))")
     }
     #endif
 }

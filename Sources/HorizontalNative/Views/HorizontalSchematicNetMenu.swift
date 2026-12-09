@@ -3,7 +3,8 @@ import Foundation
 /// The commands a schematic's right-click menu offers for what is drawn on
 /// a net, as the canvas keys run them: Spotlight (L), Select Net (⇧L),
 /// Rename Net…, a power symbol's style, and for a wire, net label or
-/// junction its segment's Move to New Net (⇧V) and to Existing Net (V). The
+/// junction Select More (+), which selects its net segment, and the
+/// segment's Move to New Net (⇧V) and to Existing Net (V). The
 /// menu shows each one's key beside it
 /// (`HorizontalCanvasInputCore.keyEquivalent`); what moves and deletes the
 /// object is `HorizontalSchematicEditMenu`'s.
@@ -56,6 +57,9 @@ enum HorizontalSchematicNetMenu {
             .command(title: "Spotlight", .highlightNet),
             .command(title: "Select Net", .selectNet),
         ]
+        if isNetDrawing(facts.type), facts.segment != nil {
+            entries.append(.command(title: "Select More", .selectMore(stopsAtVias: false)))
+        }
         if facts.canEdit, facts.canRenameNet {
             entries.append(.command(title: "Rename Net…", .renameNet))
         }

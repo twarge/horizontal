@@ -369,8 +369,9 @@ enum HorizontalCanvasInputCore {
             // ⇧H: unsmash (cf. H = smash).
             return .unsmash
         }
-        if supportsTrackVias, let selectMore = selectMore(event) {
-            return selectMore
+        if let selectMore = selectMore(event) {
+            // Off the board there are no vias to stop at: = selects more as + does.
+            return supportsTrackVias ? selectMore : .selectMore(stopsAtVias: false)
         }
         if let textSizeStep = textSizeStep(event) {
             return textSizeStep
@@ -452,6 +453,7 @@ enum HorizontalCanvasInputCore {
         case .duplicateSelection: ("d", .command)
         case .deleteSelection: (deleteKeyEquivalent, [])
         case .selectNet: ("l", .shift)
+        case .selectMore(let stopsAtVias): stopsAtVias ? (supportsTrackVias ? ("=", []) : nil) : ("+", [])
         case .highlightNet: ("l", [])
         case .moveSelection: ("m", [])
         case .rotateSelection: ("r", [])

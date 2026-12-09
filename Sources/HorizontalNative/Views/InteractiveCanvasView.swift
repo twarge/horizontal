@@ -187,6 +187,9 @@ enum HorizontalCanvasCommand {
     /// Schematic: a name for the net of what is selected, asked for in a
     /// prompt; the inspector's Net name field does the same.
     case renameNet
+    /// Schematic: a new name for a bus member, asked for in a prompt; a bus
+    /// ripper's menu offers it for the member it rips out.
+    case renameBusMember(bus: String, member: String)
     /// The Pools pane, on the parts that can replace the selected
     /// components' (their entity's): a symbol's or package's Alternate
     /// Parts….

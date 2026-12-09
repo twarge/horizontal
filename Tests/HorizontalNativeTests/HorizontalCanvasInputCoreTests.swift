@@ -236,9 +236,9 @@ import Testing
             .selectAll, .copySelection, .pasteSelection, .duplicateSelection, .placeNetLabel, .smash, .unsmash,
             .bendNetLine, .drawNetLine, .placePad, .drawTrack, .selectNet, .highlightNet, .moveSelection,
             .rotateSelection, .twirlSelection, .mirrorSelection, .editSymbolPinNames, .moveNetSegmentToNewNet,
-            .stepTextSize(larger: true), .stepTextSize(larger: false),
+            .stepTextSize(larger: true), .stepTextSize(larger: false), .selectMore(stopsAtVias: false),
         ]
-        let board: [HorizontalCanvasCommand] = [.toggleVia, .dragCopper, .updateAllPlanes]
+        let board: [HorizontalCanvasCommand] = [.toggleVia, .dragCopper, .updateAllPlanes, .selectMore(stopsAtVias: true)]
         let schematic: [HorizontalCanvasCommand] = [.moveNetSegmentToExistingNet]
         for (onBoard, commands) in [(true, everywhere + board), (false, everywhere + schematic)] {
             for command in commands {

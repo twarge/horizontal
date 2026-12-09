@@ -1029,7 +1029,8 @@ struct SchematicCanvasView: View {
                     return
                 case .copySelection, .duplicateSelection, .moveToOtherSheet, .replacePart,
                      .moveSelection, .rotateSelection, .mirrorSelection, .deleteSelection, .stepTextSize,
-                     .highlightNet, .selectNet:
+                     .highlightNet, .selectNet, .selectMore, .moveSelectionExactly, .mirrorSelectionVertical,
+                     .scaleSelection:
                     // The selection, when the object is part of it, as
                     // the key would take it.
                     if !selectedObjects.contains(ref) { setSelectedObject(ref) }
@@ -2165,6 +2166,102 @@ struct SchematicCanvasView: View {
             confirmTitle: "Rename",
             content: .text(seed: detail.name) { entered in
                 if let entered { renameNet(of: ref, to: entered) }
+            }
+        )
+        #endif
+    }
+
+    /// + (or =), Select More: the selection becomes the net segments its
+    /// wires, junctions and labels are part of, as the board's becomes the
+    /// run of track (`schematicNetSegment`).
+    private func selectMoreOfSelection() {
+        guard moveState == nil, drawNetLineState == nil, drawGraphicsState == nil else {
+            return
+        }
+        var seen = Set<HorizontalSelectableRef>()
+        var segmentRefs = [HorizontalSelectableRef]()
+        for ref in selectedObjects where HorizontalSchematicNetMenu.isNetDrawing(ref.type) {
+            for part in schematicNetSegment(of: [ref], in: sheet)?.refs ?? [] where seen.insert(part).inserted {
+                segmentRefs.append(part)
+            }
+        }
+        guard !segmentRefs.isEmpty else {
+            return
+        }
+        clearNetSegmentSelection()
+        selectedObjects = segmentRefs
+        selectedUnplacedObjectID = nil
+        hoveredObject = nil
+        publishSelectionContext()
+    }
+
+    /// Mirror Vertically: the selection flipped top to bottom about its
+    /// pivot, which is a left-to-right mirror (E) turned half round.
+    private func mirrorSelectionVertically() {
+        guard moveState == nil else {
+            return
+        }
+        transformSelection(actionName: "Mirror") { center, draft in
+            mirrorSelectedObjects(around: center, sheet: &draft)
+            rotateSelectedObjects(around: center, by: 2 * Self.quarterTurnAngle, sheet: &draft)
+        }
+    }
+
+    #if os(macOS)
+    /// Move Exactly…: an offset in millimetres, asked for, and the selection
+    /// moved by it as the arrow keys move it, wires following, as one step.
+    private func moveSelectionExactly() {
+        guard !isReadOnly, moveState == nil, !selectedObjects.isEmpty,
+              let delta = HorizontalTransformPrompt.runMoveExactly(), delta != .zero else {
+            return
+        }
+        beginMove(tracksCursor: false)
+        guard let state = moveState else {
+            return
+        }
+        updateMove(to: state.lastPoint + delta)
+        commitMove()
+    }
+
+    /// Scale…: a percentage, asked for, and the selected lines, arcs and
+    /// texts scaled by it about the selection's pivot
+    /// (`HorizontalSchematicSelectionScale`).
+    private func scaleSelection() {
+        guard !isReadOnly, moveState == nil, selectedObjects.contains(where: HorizontalSchematicSelectionScale.scales),
+              let factor = HorizontalTransformPrompt.runScalePercent(scaled: "Lines, arcs and texts") else {
+            return
+        }
+        let refs = selectedObjects
+        transformSelection(actionName: "Scale") { center, draft in
+            HorizontalSchematicSelectionScale.apply(factor, about: center, to: refs, on: &draft)
+        }
+    }
+    #endif
+
+    /// Rename Bus Member… on a bus ripper's menu: a new name for the member
+    /// it rips out, asked for in a prompt, made as Manage Buses makes it.
+    private func renameBusMember(_ busID: String, _ memberID: String) {
+        guard let bus = sheet.busDetails.first(where: { $0.id.lowercased() == busID.lowercased() }),
+              let member = bus.members.first(where: { $0.id.lowercased() == memberID.lowercased() }) else {
+            return
+        }
+        func rename(_ name: String) {
+            if let edit = HorizontalBusCommand.renameMember(bus: bus.id, member: member.id, name: name).edit(in: sheet.busDetails) {
+                applyProjectEdit(edit.ops, actionName: edit.actionName)
+            }
+        }
+        let title = "Rename Bus Member"
+        #if os(macOS)
+        let message = "Every ripper of \(bus.name)’s \(member.name), on every sheet, takes the new name."
+        if let name = HorizontalSchematicObjectPrompt.rename(title: title, message: message, seed: member.name) {
+            rename(name)
+        }
+        #else
+        promptRequest = HorizontalCanvasPromptRequest(
+            title: title,
+            confirmTitle: "Rename",
+            content: .text(seed: member.name) { entered in
+                if let entered { rename(entered) }
             }
         )
         #endif
@@ -8902,10 +8999,19 @@ struct SchematicCanvasView: View {
         }
         if !editorProfile.isPoolMode {
             handlers.selectNet = { selectNetOfSelection() }
+            handlers.selectMore = { _ in selectMoreOfSelection() }
             if !isReadOnly, onApplyProjectEdit != nil {
                 handlers.renameNet = { renameNetOfSelection() }
+                handlers.renameBusMember = { renameBusMember($0, $1) }
             }
         }
+        handlers.mirrorSelectionVertical = { mirrorSelectionVertically() }
+        #if os(macOS)
+        handlers.moveSelectionExactly = { moveSelectionExactly() }
+        if selectedObjects.contains(where: HorizontalSchematicSelectionScale.scales) {
+            handlers.scaleSelection = { scaleSelection() }
+        }
+        #endif
         if drawNetLineState != nil {
             handlers.flipTrackPosture = { flipNetLinePosture() }
         }
@@ -9148,7 +9254,7 @@ struct SchematicCanvasView: View {
             entries.append(.separator)
             entries.append(contentsOf: edits)
         }
-        let net = HorizontalSchematicNetMenu.netEntries(netMenu) + diffpairEntries(for: ref)
+        let net = HorizontalSchematicNetMenu.netEntries(netMenu) + diffpairEntries(for: ref) + busEntries(for: ref)
         if !net.isEmpty {
             entries.append(.separator)
             entries.append(contentsOf: net)
@@ -9187,7 +9293,7 @@ struct SchematicCanvasView: View {
             entries.append(.separator)
             entries.append(contentsOf: edits)
         }
-        let net = HorizontalSchematicNetMenu.netEntries(netMenu) + diffpairEntries(for: ref)
+        let net = HorizontalSchematicNetMenu.netEntries(netMenu) + diffpairEntries(for: ref) + busEntries(for: ref)
         if !net.isEmpty {
             entries.append(.separator)
             entries.append(contentsOf: net)
@@ -9206,7 +9312,7 @@ struct SchematicCanvasView: View {
     /// What `HorizontalSchematicNetMenu` needs to know of `ref`.
     private func netMenuFacts(for ref: HorizontalSelectableRef) -> HorizontalSchematicNetMenu.Facts {
         let canEdit = !isReadOnly && !editorProfile.isPoolMode
-        let segment = canEdit && HorizontalSchematicNetMenu.isNetDrawing(ref.type)
+        let segment = !editorProfile.isPoolMode && HorizontalSchematicNetMenu.isNetDrawing(ref.type)
             ? schematicNetSegment(of: [ref], in: sheet).map {
                 HorizontalSchematicNetMenu.Segment(
                     netName: $0.currentNetName, hasPins: $0.hasPins,
@@ -9233,8 +9339,33 @@ struct SchematicCanvasView: View {
             type: ref.type,
             isWritable: !isReadOnly,
             isPoolEditor: editorProfile.isPoolMode,
-            canPlaceNetLabel: canPlaceLabel
+            canPlaceNetLabel: canPlaceLabel,
+            asksForNumbers: Self.asksForNumbers
         )
+    }
+
+    /// Move Exactly… and Scale… ask for their numbers in the Mac's prompts.
+    #if os(macOS)
+    private static let asksForNumbers = true
+    #else
+    private static let asksForNumbers = false
+    #endif
+
+    /// A bus label's and a bus ripper's commands on the block's buses
+    /// (`HorizontalSchematicBusMenu`), where the block can be edited.
+    private func busEntries(for ref: HorizontalSelectableRef) -> [HorizontalTargetItemMenuEntry] {
+        let canEdit = !isReadOnly && !editorProfile.isPoolMode && onApplyProjectEdit != nil
+        switch ref.type {
+        case .busLabel:
+            let label = sheet.busLabels.first { normalizedID($0.id) == normalizedID(ref.id) }
+            return HorizontalSchematicBusMenu.labelEntries(
+                bus: HorizontalSchematicBusMenu.bus(ofLabel: label?.busID, in: sheet.busDetails), canEdit: canEdit)
+        case .busRipper:
+            return HorizontalSchematicBusMenu.ripperEntries(
+                HorizontalSchematicBusMenu.member(onNet: netID(for: ref), in: sheet.busDetails), canEdit: canEdit)
+        default:
+            return []
+        }
     }
 
     /// Edit Symbol Pin Names (I), for a placed symbol with pins to name.

@@ -2,10 +2,13 @@ import Foundation
 
 /// The commands that change what a schematic object is or where it is, on
 /// its right-click menu, as the canvas keys run them: Move (M), Rotate (R),
-/// Mirror (E) and Delete (⌫), the text size steps (⌘⇧+, ⌘⇧−) on what has a
-/// text size, and Place Net Label (B) on a wire. Each is offered for the
-/// objects its edit takes: a wire, a junction and a bus ripper move but
-/// don't turn, and a symbol editor's pins and polygons move with the rest.
+/// Mirror Horizontally (E) and Delete (⌫), the text size steps (⌘⇧+, ⌘⇧−)
+/// on what has a text size, and Place Net Label (B) on a wire; and those
+/// with no key: Move Exactly…, Mirror Vertically, and Scale… on a drawing.
+/// Each is offered for the objects its edit takes: a wire, a junction and a
+/// bus ripper move but don't turn, and a symbol editor's pins and polygons
+/// move with the rest. A sheet turns in quarter turns alone, as Horizon's
+/// orientations do, so there is no arbitrary rotation.
 enum HorizontalSchematicEditMenu {
     /// What the canvas knows of the object right-clicked.
     struct Facts {
@@ -17,6 +20,9 @@ enum HorizontalSchematicEditMenu {
         var isPoolEditor: Bool
         /// Net labels can be placed here (`placeNetLabel` is offered).
         var canPlaceNetLabel: Bool = false
+        /// Move Exactly… and Scale… can ask for their numbers (the Mac's
+        /// prompts).
+        var asksForNumbers: Bool = false
     }
 
     /// What Move and Delete take (`deleteSelectedObjects`).
@@ -53,9 +59,16 @@ enum HorizontalSchematicEditMenu {
             return []
         }
         var entries: [HorizontalTargetItemMenuEntry] = [.command(title: "Move", .moveSelection)]
+        if facts.asksForNumbers {
+            entries.append(.command(title: "Move Exactly…", .moveSelectionExactly))
+        }
         if turns(facts.type, isPoolEditor: facts.isPoolEditor) {
             entries.append(.command(title: "Rotate", .rotateSelection))
-            entries.append(.command(title: "Mirror", .mirrorSelection))
+            entries.append(.command(title: "Mirror Horizontally", .mirrorSelection))
+            entries.append(.command(title: "Mirror Vertically", .mirrorSelectionVertical))
+        }
+        if facts.asksForNumbers, HorizontalSchematicSelectionScale.scales(facts.type) {
+            entries.append(.command(title: "Scale…", .scaleSelection))
         }
         if facts.type == .lineNet, facts.canPlaceNetLabel {
             entries.append(.command(title: "Place Net Label", .placeNetLabel))

@@ -179,12 +179,16 @@ import Testing
         #expect(command("=") == true)
     }
 
-    @Test func testPlusWithCommandOrOffTheBoardIsNotSelectMore() {
+    @Test func testPlusWithCommandIsNotSelectMore() {
         #expect(command("+", typed: "+", [.command, .shift]) == nil)
         #expect(command("=", typed: "=", .command) == nil, "⌘= stays the menu's")
         #expect(command("=", typed: "≠", .option) == nil)
-        #expect(command("+", typed: "+", .shift, board: false) == nil)
-        #expect(command("=", typed: "=", [], board: false) == nil)
+    }
+
+    /// A schematic has no vias to stop at: + and = both select more there.
+    @Test func testOffTheBoardPlusAndEqualsBothSelectMore() {
+        #expect(command("+", typed: "+", .shift, board: false) == false)
+        #expect(command("=", typed: "=", [], board: false) == false)
     }
 }
 
