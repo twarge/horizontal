@@ -20,9 +20,22 @@ import Testing
         return board
     }
 
-    private func waitForBuilds(_ cache: BoardSceneSceneCache, timeout: TimeInterval = 20) async {
+    /// Waits for the cache to go idle. A build hands its scene back on the
+    /// main actor, which the rest of a parallel test run keeps busy: on a
+    /// loaded CI runner that handover alone has taken over 20 s. So the
+    /// budget is generous, and running out of it is reported as such
+    /// rather than leaving the next expectation to fail without a cause.
+    private func waitForBuilds(
+        _ cache: BoardSceneSceneCache,
+        timeout: TimeInterval = 120,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
         let deadline = Date().addingTimeInterval(timeout)
-        while cache.isBuilding, Date() < deadline {
+        while cache.isBuilding {
+            guard Date() < deadline else {
+                Issue.record("the scene cache was still building after \(Int(timeout)) s", sourceLocation: sourceLocation)
+                return
+            }
             try? await Task.sleep(for: .milliseconds(20))
         }
     }
