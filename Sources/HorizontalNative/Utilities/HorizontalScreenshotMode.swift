@@ -11,23 +11,27 @@ import UIKit
 /// them does anything.
 ///
 ///     -ScreenshotMode YES               no view state restored or saved, no
-///                                       settings synced from iCloud, and no
-///                                       Open panel or pool offer at launch
-///     -ScreenshotDocument sensor-node   (iOS) opens tmp/Screenshots/sensor-node.horizontal
+///                                       settings synced from iCloud, no
+///                                       Open panel or pool offer at launch,
+///                                       and no crosshair or coordinates
+///                                       where the mouse happens to rest
+///     -ScreenshotDocument usb-io        (iOS) opens tmp/Screenshots/usb-io.horizontal
 ///                                       in the app's container as the
 ///                                       document browser comes up
 ///     -ScreenshotPanes schematic,board  the panes that show
 ///     -ScreenshotNavigator NO           (macOS) the sidebar of blocks and
 ///                                       sheets closed; it is open otherwise
 ///     -ScreenshotInspector YES          the selection's inspector open
-///     -ScreenshotSheet MCU              the schematic sheet, by name
+///     -ScreenshotSheet Main             the schematic sheet, by name
 ///     -ScreenshotLayers top_placement   the board's layer view: a preset of
 ///                                       the automation channel's show_layers
-///     -ScreenshotSelect U201            components or nets selected, by name
-///     -ScreenshotHighlight C203,+3V3    components or nets highlighted
-///     -ScreenshotFrame U201,C201        components or nets framed in every
+///     -ScreenshotSelect U1              components or nets selected, by name
+///     -ScreenshotHighlight C3,+3V3      components or nets highlighted
+///     -ScreenshotFrame U1,C3            components or nets framed in every
 ///                                       pane that shows; "fit" fits each
 ///                                       pane's view
+///     -ScreenshotZoom 1.5               each pane that shows zoomed in by
+///                                       that much once it is framed
 ///     -ScreenshotVoice "Highlight C 203 and C 205."
 ///                                       voice control on, having heard that
 ///                                       (no microphone: the sentence stands
@@ -125,6 +129,12 @@ enum HorizontalScreenshotMode {
                         }
                     } else if !framed.isEmpty {
                         _ = try HorizontalCommandTarget.frame(objects("ScreenshotFrame", in: target), pane: nil, in: target)
+                    }
+                }
+                let zoom = defaults.double(forKey: "ScreenshotZoom")
+                if zoom > 0 {
+                    for pane in HorizontalCommandTarget.visiblePanes(in: target) where [.schematic, .board, .threeD].contains(pane) {
+                        try HorizontalCommandTarget.zoom(by: zoom, pane: pane, in: target)
                     }
                 }
             } catch {
