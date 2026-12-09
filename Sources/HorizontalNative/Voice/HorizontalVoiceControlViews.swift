@@ -11,7 +11,8 @@ struct HorizontalVoiceControlButton: View {
             control.toggle()
         } label: {
             Label(title, systemImage: control.isListening ? "mic.fill" : "mic")
-                .symbolEffect(.pulse, isActive: control.isListening)
+                // Still for a screenshot, which waits for a screen that is.
+                .symbolEffect(.pulse, isActive: control.isListening && !HorizontalScreenshotMode.isOn)
         }
         .tint(control.isListening ? .red : nil)
         .help(title)
@@ -31,7 +32,8 @@ struct HorizontalVoiceTranscriptOverlay: View {
                     if control.isListening {
                         HStack(spacing: 8) {
                             Image(systemName: "waveform")
-                                .symbolEffect(.variableColor.iterative, isActive: control.status == nil)
+                                .symbolEffect(.variableColor.iterative,
+                                              isActive: control.status == nil && !HorizontalScreenshotMode.isOn)
                             Text(control.status ?? (control.transcript.isEmpty ? "Listening…" : control.transcript))
                                 .lineLimit(2)
                         }

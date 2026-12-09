@@ -18,9 +18,13 @@ struct HorizontalNativeApp: App {
         // The workspace compiles into the QuickLook extensions too, so it
         // reaches the engine through this hook rather than by name.
         HorizontalVoiceControl.makeEngine = { HorizontalSpeechListener() }
+        HorizontalScreenshotMode.start()
         // Before the first view reads a preference: what iCloud already holds
-        // is in `UserDefaults` by the time the appearance settings load.
-        SettingsSync.shared.start()
+        // is in `UserDefaults` by the time the appearance settings load. Not
+        // for a screenshot, which shows the settings it was launched with.
+        if !HorizontalScreenshotMode.isOn {
+            SettingsSync.shared.start()
+        }
     }
 
     var body: some Scene {
@@ -29,6 +33,7 @@ struct HorizontalNativeApp: App {
             ProjectDocumentView(file: document)
                 .environment(appearanceSettings)
                 .preferredColorScheme(appearanceSettings.preferredColorScheme)
+                .horizontalScreenshotWindow()
         } makeDocument: { configuration, _ in
             HorizontalProjectDocument(configuration: configuration)
         }

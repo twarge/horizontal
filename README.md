@@ -1,103 +1,78 @@
 # Horizontal
 
-Horizontal is a PCB design tool for macOS and iPadOS.
+<p style="text-align:center;">
+  <a href="https://apps.apple.com/us/app/horizontal-pcb/id6781505835?mt=12">
+    <img class="appstore-badge" alt="Download Horizontal on the App Store" src="https://twarge.com/img/app-store-badge.svg">
+  </a>
+</p>
 
-**Horizontal is experimental software and should not be used in any production capacity. It comes with absolutely no warranty, will probably destroy your data, waste your time, and set your computer on fire.**
+> Horizontal is a work in progress. It is not finished software and should not be used for production work. Keep backups of anything you open with it.
 
-## Build
+Horizontal is a PCB design tool for macOS, iPadOS, and iOS. It opens `.hprj` and `.horizontal` projects and shows the schematic and the board.
 
-Building needs Xcode 27.1 or later and two Homebrew packages, which the
-OpenCascade build uses:
+![Horizontal on macOS](docs/screenshots/Horizontal-macOS.avif)
 
-```sh
-brew install cmake ninja
-```
+Released versions are read-only and will not write project files. The drawing tools change what is on screen, but nothing is saved back to disk.
 
-The Python package and MCP server (`make python`, `make python-test`) also
-need uv:
+## Board
 
-```sh
-brew install uv
-```
+View board and schematic simultaneously. Highlight nets to aid debugging
 
-Then:
+![The board view](docs/screenshots/Horizontal-macOS-Board.avif)
 
-```sh
-make          # Debug build of the macOS app
-make run      # build it, then launch it
-make release  # Release build
-make ios      # build for the iOS Simulator
-make visionos # build for the visionOS Simulator
-make test     # run the test suite
-make help     # list every target
-```
+## Schematic
 
-The first build also compiles the vendored OpenCascade static libraries, which
-takes tens of minutes. `make deps` rebuilds them
-explicitly. 
+Blocks and sheets are listed in the sidebar. Nets, buses, junctions, net ties, and labels each have their own layer that can be turned off.
 
-A signed build uses two iCloud capabilities, which the App ID
-`com.twarge.app.horizontal` must have: iCloud Documents with the container
-`iCloud.com.twarge.app.horizontal`, for the Horizontal folder in iCloud Drive,
-and the key-value store, through which the preferences that describe the
-person (colours, line widths, canvas and router options) follow them between
-devices. Those that describe one device or one document stay on it.
+![The schematic view](docs/screenshots/Horizontal-macOS-Schematic.avif)
 
-## Automation
+On macOS, Quick Look previews and Finder thumbnails let you look at a project without opening it.
 
-The model, exporters, and checks run without the app through one JSON-RPC
-dispatcher: a `horizontal` command line tool, a dynamic library that the
-`python/` package loads with ctypes, an MCP server for Codex and Claude Code on top of
-that package, and a live channel the app serves while a document is open so
-the same calls reach unsaved state and edits land on the undo stack.
-`make native python` builds it; `docs/automation.md` has the method list, the
-edit vocabulary, and what remains.
+## Voice control
 
-For Codex, install the plugin, which brings the MCP server and skills for
-connection setup, reviews, edits and fabrication outputs ([docs/codex.md](docs/codex.md)):
+Press the microphone in the toolbar (or Listen for a Command, ⌥⌘L, on the Mac) and talk to the design. Speech is transcribed on the device by Apple's Speech framework, and nothing you say leaves the machine. Before it listens, Horizontal hands the recognizer every reference designator and net name in the open project, so it knows "C123" and "GND_ANALOG" are words before it hears them — which is why the design's names are heard by the app itself rather than by Siri. This is in the current source, not yet in the App Store release.
 
-```sh
-codex plugin marketplace add twarge/horizontal
-codex plugin add horizontal@twarge
-```
+What you can say:
 
-**Settings > AI Agent Access** in the app has the basic setup steps and commands.
+- **Highlight, select, zoom to** a component or net, named any way it comes out: "highlight C123", "highlight capacitor 123", "zoom to R 18", "select the ground net". A kind alone is all of it — "highlight the capacitors" — and a net is matched the way people say it: "3.3 volts" is 3V3, "plus 5 volts" is P5V, "DAC chip select" is DAC_CS.
+- **Several at once**: "zoom to C48, C49 and C50" frames the three together, and "highlight the nets between C48 and C50" or "what connects them" lights every net with a pin on at least two of the parts named.
+- **The conversation remembers.** After "highlight C50", "zoom", "zoom to fit" or "select it" mean C50, and a bare "R12" repeats the last verb on R12. With nothing named yet, "zoom to fit" fits the whole view.
+- **Zoom is every view.** "Zoom to C50" frames it in the schematic on its sheet, on the board, and in the 3D view, where the camera moves to the part; so is highlight, which marks the part red in 3D as well as on the canvases. "Zoom in", "zoom out", "zoom way out".
+- **Panes, sheets and layers**: "show the board", "show 3D", "show both", "hide the 3D view", "sheet 3", "the ADC sheet", "next sheet", "show the top layer", "top silkscreen", "bottom routing", "all layers", "copper only". "Show the bottom" turns the board over — the placement view of that side, mirrored — and framing a part on the far side of a sided view turns the board over to it.
+- **Clear the highlight, clear the selection, undo, redo.**
 
-For Claude Code, install the plugin, which brings the same MCP server and skills
-for reviews, edits and fabrication outputs ([docs/claude-code.md](docs/claude-code.md)):
+Transcription pads a request with words that were not said, so "zoom to xyz C 50" still finds C50; a verb is understood in any form it comes out ("highlights C113", "selected R12", "went to U3"), and a word in the way between the verb and the name ("highlight what C113", "zoom to, um, U3") is passed over. A pause after the verb is fine too: "highlight what", then "C113", is one request. When several things match, Horizontal reads them back ("123 could be C123, R123") rather than guessing, and a name nobody has is said back with its kind ("there is no capacitor 7 in this project"). The transcript and each outcome appear over the canvas as it listens.
 
-```sh
-claude plugin marketplace add twarge/horizontal
-claude plugin install horizontal@twarge
-```
+Siri keeps three general requests that need nothing published: "show the board in Horizontal" (or the schematic, 3D, and any combination), "start listening in Horizontal", which opens the app and turns its own microphone on, and "stop listening in Horizontal".
 
-## Licensing
+Selection is one thing in every view: click a part on the board, on its symbol in the schematic, or on its model in the 3D view, and it is selected in all three.
 
-Horizontal is Apache 2.0 — see `LICENSE`.
+## iPhone
 
-Third-party licence texts ship inside the app at
-`Contents/Resources/ThirdPartyLicenses/`, which is where the About panel points.
-`scripts/copy-third-party-licenses.sh` puts them there as a build phase, and a
-Release build fails if any is missing.
+The same project opens on iPhone. The toolbar along the bottom switches between the sheet list, the schematic, the board, and the 3D view, with the microphone at its left, and the layer, grid, and fit controls sit over the canvas. Say "highlight C203 and C205" and both parts light up on the board, with the transcript and what came of it shown beneath.
 
-**Open CASCADE Technology 8.0.1**
-(STEP model import) is LGPL 2.1 with the Open CASCADE exception, and is linked
-statically, so a release has to let someone rebuild the app against a
-modified OCCT. That is what the `Vendor/OCCT` submodule is for: it pins the
-`V8_0_1` tag, and `make deps` reproduces the exact static build the app links
-(third-party dynamic dependencies off, RapidJSON on).
+<div style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin:1.5em 0;">
+  <div style="flex:1 1 12em; max-width:16em;">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-iPhone-Schematic-dark.avif">
+      <img src="docs/screenshots/Horizontal-iPhone-Schematic.avif" alt="The schematic on iPhone: a sheet of a project, with the sheet list, schematic, board, and 3D view switches along the bottom">
+    </picture>
+  </div>
+  <div style="flex:1 1 12em; max-width:16em;">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-iPhone-Board-dark.avif">
+      <img src="docs/screenshots/Horizontal-iPhone-Board.avif" alt="The board on iPhone, zoomed in on a QFN and its decoupling capacitors">
+    </picture>
+  </div>
+  <div style="flex:1 1 12em; max-width:16em;">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Horizontal-iPhone-Voice-dark.avif">
+      <img src="docs/screenshots/Horizontal-iPhone-Voice.avif" alt="Horizontal listening on iPhone: saying highlight C 203 and C 205 has lit both capacitors on the board, with the transcript and result shown over the canvas">
+    </picture>
+  </div>
+</div>
 
-The other bundled components — RapidJSON (MIT), mapbox/earcut.hpp (ISC), Clipper
-(Boost 1.0), and the Hershey stroke font tables generated from OpenCV 4.4.0
-(BSD 3-Clause) — need only their notice, which is what ships. The Hershey vector
-outlines themselves are the work of Dr A. V. Hershey at the US National Bureau
-of Standards and were never subject to copyright; `Vendor/Hersheyish` holds the
-generator and the pinned upstream sources.
+## Support
 
-**Horizon pool items.** The app ships two padstacks from the
-[Horizon pool](https://github.com/horizon-eda/horizon-pool), its Circular via
-and Circular via (tented), so a new board has a via without a pool installed.
-They are horizon-pool's files, unchanged and under their own uuids, and stay
-under its licence, CC BY-SA 4.0 with an exception for designs, not Apache 2.0.
-`Sources/HorizontalProjectIO/Resources/horizon-pool` holds them, apart from the
-code, with that licence and their attribution.
+Please discuss and register issues on [GitHub](https://github.com/twarge/horizontal/issues).
+To build Horizontal or work on it, see [docs/development.md](https://github.com/twarge/horizontal/blob/main/docs/development.md).

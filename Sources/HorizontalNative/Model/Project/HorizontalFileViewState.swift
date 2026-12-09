@@ -124,6 +124,10 @@ final class HorizontalFileViewStateStore {
     /// survives the first save of a new document, a rename and a move —
     /// else by where its file is.
     func load(for fileURL: URL, projectID: String? = nil) -> HorizontalFileViewState? {
+        // A screenshot opens as it asks, whatever an earlier one left.
+        if HorizontalScreenshotMode.isOn {
+            return HorizontalScreenshotMode.viewState
+        }
         if let projectKey = key(forProjectID: projectID),
            let data = defaults.data(forKey: projectKey),
            let state = try? decoder.decode(HorizontalFileViewState.self, from: data) {
@@ -136,7 +140,7 @@ final class HorizontalFileViewStateStore {
     }
 
     func save(_ state: HorizontalFileViewState, for fileURL: URL, projectID: String? = nil) {
-        guard let data = try? encoder.encode(state) else {
+        guard !HorizontalScreenshotMode.isOn, let data = try? encoder.encode(state) else {
             return
         }
         defaults.set(data, forKey: key(forProjectID: projectID) ?? key(for: fileURL))
