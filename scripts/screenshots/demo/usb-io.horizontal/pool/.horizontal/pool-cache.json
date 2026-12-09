@@ -1,0 +1,260 @@
+{
+  "files" : {
+    "3d_models\/cache\/6d752bc3-29b3-45df-8cf2-1e3aacefbcc6\/3d_models\/connector\/header\/2.54mm\/PinHeader_1x05_P2.54mm_Vertical.step" : {
+      "baseline" : "f03b716e453f6d4f2a111a227c671d96f92708e72a5a663cd4889296d021f4c3",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "3d_models\/connector\/header\/2.54mm\/PinHeader_1x05_P2.54mm_Vertical.step"
+    },
+    "3d_models\/cache\/6d752bc3-29b3-45df-8cf2-1e3aacefbcc6\/3d_models\/ic\/qfn\/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm.step" : {
+      "baseline" : "f2b38b0b4bf967c77e683e8d4599608b9f0503055ec535b93c4ebb5d0163e916",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "3d_models\/ic\/qfn\/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm.step"
+    },
+    "3d_models\/cache\/6d752bc3-29b3-45df-8cf2-1e3aacefbcc6\/3d_models\/ic\/so\/SOT-223.step" : {
+      "baseline" : "0660db668a3a32b983ec7b1527316a990bb26bea8773d43e2522b7f80d0f4a1f",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "3d_models\/ic\/so\/SOT-223.step"
+    },
+    "3d_models\/cache\/6d752bc3-29b3-45df-8cf2-1e3aacefbcc6\/3d_models\/passive\/capacitor\/C_0402_1005Metric.step" : {
+      "baseline" : "03e44c4b2b727b8d4b6b1fd598cbd12dd5e614f1dfeefa96a92a07e3a3b312a2",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "3d_models\/passive\/capacitor\/C_0402_1005Metric.step"
+    },
+    "3d_models\/cache\/6d752bc3-29b3-45df-8cf2-1e3aacefbcc6\/3d_models\/passive\/capacitor\/C_0603_1608Metric.step" : {
+      "baseline" : "4857b3dc717675bf1fb22edda622ac3b3ae03cf44d81eefaf3fa3ba3a86d84c1",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "3d_models\/passive\/capacitor\/C_0603_1608Metric.step"
+    },
+    "3d_models\/cache\/6d752bc3-29b3-45df-8cf2-1e3aacefbcc6\/3d_models\/passive\/capacitor\/C_0805_2012Metric.step" : {
+      "baseline" : "9a669c1a2f1ea25b88b401acef6efeaa80a067bd7da9db6993de719a7fbe155c",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "3d_models\/passive\/capacitor\/C_0805_2012Metric.step"
+    },
+    "3d_models\/cache\/6d752bc3-29b3-45df-8cf2-1e3aacefbcc6\/3d_models\/passive\/resistor\/R_0603_1608Metric.step" : {
+      "baseline" : "1875571c326d0d9e96f36b4efeb8094068ef7619f0a449c781caf0b49c2e5861",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "3d_models\/passive\/resistor\/R_0603_1608Metric.step"
+    },
+    "entities\/cache\/1d0055e8-b654-4bb9-b3e2-5ad87079ecca.json" : {
+      "baseline" : "46d17a98a7b14107ad73b7ba5348bb3e5b5ca73fc742eea6f1e7a00e1e68ba7a",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "entities\/ic\/regulator\/three-terminal.json"
+    },
+    "entities\/cache\/3ce770af-7be0-4f72-b2af-2c8010911aaf.json" : {
+      "baseline" : "1056365459d5551760799f12258de7c140336a2275800be2026fd98652e36931",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "entities\/passive\/resistor\/resistor.json"
+    },
+    "entities\/cache\/7df8761c-9867-4b43-b018-5f5c3bfd0e6a.json" : {
+      "baseline" : "f4036c5d877f48e3ddd777eb871fbe43c0aca331e2c915d935a5db64643025a9",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "entities\/connector\/generic\/005.json"
+    },
+    "entities\/cache\/b3c7f10f-2160-4b68-a38b-10bf0263c097.json" : {
+      "baseline" : "4efae4cd57326bd5b5f15943e28004f2d0b40623b6ba3d4058d9927102d3e165",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "entities\/connector\/usb\/type-c-usb20.json"
+    },
+    "entities\/cache\/ca83a84f-6183-4088-84b6-5d79b2a119d4.json" : {
+      "baseline" : "4d2d2d45687c1abc4eaa1eaf9e710e7fce9aa3a8c1c227f7f2dadb061d00ebce",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "entities\/passive\/capacitor\/capacitor.json"
+    },
+    "entities\/cache\/e316729c-44da-45d7-a6df-246205e07187.json" : {
+      "baseline" : "54a8a1402133f6daae293364b3eb2074626d6c8c4170d4f8605e50e1b571977f",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "entities\/ic\/mcu\/stm\/STM32H503Cxxx.json"
+    },
+    "packages\/cache\/0c6f5ea3-c601-4b00-b985-6db23ce77246\/package.json" : {
+      "baseline" : "e1d93c0688770a7c3b985382ea2dd713fd8a38a121dcf70eba01d53b22e41595",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/passive\/smd\/C0603\/package.json"
+    },
+    "packages\/cache\/45ad1610-b116-4311-a9bc-3acf947db72f\/package.json" : {
+      "baseline" : "077fb23b11926fc5df721fd403e8a4405b4167a68c11aeb39481c2e1abe435b3",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/passive\/smd\/C0402\/package.json"
+    },
+    "packages\/cache\/4c8c3bc5-ef5b-4829-8e84-5c20ef7e195a\/package.json" : {
+      "baseline" : "a4f3b5ba53fdd05038c44ba0ac7d7a5cf94fe61d44cd39d5429ab4f0c3cf85f0",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/connector\/header\/pin\/2.54\/1x5-vertical\/package.json"
+    },
+    "packages\/cache\/602390ae-4cf7-4e64-ae67-df84f9cdb322\/package.json" : {
+      "baseline" : "fd116b56faf349082a682191da74539e8b8cacde44ec61898ff5b01af6a4b892",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/manufacturer\/stm\/ufqfpn48\/package.json"
+    },
+    "packages\/cache\/602390ae-4cf7-4e64-ae67-df84f9cdb322\/padstacks\/pad.json" : {
+      "baseline" : "c57483b11504372afb4bb16a909b731ec3b478d0c416920247f9e89f4f9e4fe9",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/manufacturer\/stm\/ufqfpn48\/padstacks\/pad.json"
+    },
+    "packages\/cache\/912ac77a-2d3a-46ce-a60d-18eb7a750a7c\/package.json" : {
+      "baseline" : "53467ee873cb0f25d4d816d5902100c37938482d4983633773a1b564b108256d",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/passive\/smd\/C0805\/package.json"
+    },
+    "packages\/cache\/bd668303-4b11-4126-ad76-83fa0ec72818\/package.json" : {
+      "baseline" : "67d25d5c419cee5770ffc41138fac6594d85c022d8c119f067c47092a39c9bdd",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/connector\/usb\/GCT\/USB4110-GF-A\/package.json"
+    },
+    "packages\/cache\/ca5d9f54-a411-4cee-abbb-7cc278bc91c8\/package.json" : {
+      "baseline" : "be958f413f7aad7e5692fafc60b3ad986cb6d550f065caa3e4c5cc026f94aab8",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/sot\/SOT-223\/package.json"
+    },
+    "packages\/cache\/fe22ac1d-25b9-4a47-8414-51c990d7f94b\/package.json" : {
+      "baseline" : "1bc5645b41f7fa4ee2877aa58cea4414bf25f3451a36e442f9216b4041a2577e",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "packages\/passive\/smd\/R0603\/package.json"
+    },
+    "padstacks\/cache\/296cf69b-9d53-45e4-aaab-4aedf4087d3a.json" : {
+      "baseline" : "ac274cf44f47ad8d7bc4e4893186e0daf9d5eb15f6e36a78fd2cbee877f31e18",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "padstacks\/th-round.json"
+    },
+    "padstacks\/cache\/3846f4bf-7acf-403a-bc36-771ec675eac9.json" : {
+      "baseline" : "9c266f2193bfea7f2fb5943f0983a5738843e72608ce39a9c67fd4bd5093d51b",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "padstacks\/smd-rect.json"
+    },
+    "padstacks\/cache\/762c84c2-187d-454a-af81-d3381bec5257.json" : {
+      "baseline" : "c48ebf9f341812e877b57dfdf7b9af6ffca5882e06db0dc362798d9f34d8fae3",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "padstacks\/hole.json"
+    },
+    "padstacks\/cache\/8e762581-e1b1-4fb4-81d3-7f8a1cabb97f.json" : {
+      "baseline" : "764842798d9557ffdf5ff2b7dc18bf9310c19febce8e8d49c2659569a2b9dbe3",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "padstacks\/smd-rect-round.json"
+    },
+    "parts\/cache\/0228e225-3aec-4167-aaaa-3c5e9d6351d3.json" : {
+      "baseline" : "25b30bf6c48ac8c97df11e6c1a0c5ea84cc9e95be94062c30442c738c5a0bfa0",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/capacitor\/cpl\/CPL-CAP-X5R-0805-10UF-16V.json"
+    },
+    "parts\/cache\/24eec3f0-adb0-4702-8ac9-13321082c45e.json" : {
+      "baseline" : "109abca212c587acd135f73f660f0a37e10979281620a22a43d6c2289db56b46",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/capacitor\/cpl\/CPL-CAP-X7R-0402-100NF-16V.json"
+    },
+    "parts\/cache\/29043bfd-c944-47cb-ae49-8dc6e1cf7257.json" : {
+      "baseline" : "e1c3961bbeee938267ff70f351dfb16c190d511cafab32fe0becc52818c43840",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/capacitor\/base-0402.json"
+    },
+    "parts\/cache\/2f50150e-b407-4eda-899c-4a8339af9433.json" : {
+      "baseline" : "0f9303d8e54f46e30f1647c2f9e42d59ff11c101dedf36e06373804bcc1f0f11",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/capacitor\/base-0805.json"
+    },
+    "parts\/cache\/436da8ee-a0a4-4ab4-ae41-10323bb580e5.json" : {
+      "baseline" : "8dbd9ee4ecef581067b1459c84222ee919ffeba31efff46387a59a5ba2ccf1f0",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/capacitor\/base-0603.json"
+    },
+    "parts\/cache\/4608bd7c-0916-40fc-8b94-f08f923aa1f9.json" : {
+      "baseline" : "031af926da816589efbedf73d1c01ba1b5cd9ea910daceb4864d4949ef9d71c9",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/ic\/regulator\/ams\/AMS1117.json"
+    },
+    "parts\/cache\/4c8c3bc5-ef5b-4829-8e84-5c20ef7e195a.json" : {
+      "baseline" : "1561ba2000b0ce01a57e119cc2e65eff20a2c340f2959258e34f5b97c7146b14",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/connector\/header\/pin\/2.54\/1x5-vertical.json"
+    },
+    "parts\/cache\/61c0e409-363b-4e3d-9dea-48f3c976b66f.json" : {
+      "baseline" : "1730d537d14f0b9660ce143e6856c9577075eaab6afc417a97f82853909e1f84",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/ic\/mcu\/stm\/STM32H503CBU6.json"
+    },
+    "parts\/cache\/9aec6cc5-e9e0-48fc-86bd-88fa2a55e520.json" : {
+      "baseline" : "8d199760c4697334c8554f373272529e8d0b0552c0483b0183debbfd1ea60257",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/connector\/usb\/gct\/USB4110-GF-A.json"
+    },
+    "parts\/cache\/a1baa25f-b9d2-4036-b367-daf83d883893.json" : {
+      "baseline" : "3c54bc7682d7300a79cd0e2b10a291b8c360c6c2b94928f3b9756bd750104307",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/ic\/regulator\/ams\/AMS1117-3.3.json"
+    },
+    "parts\/cache\/b2777684-da7a-44d6-9118-d2e97d7ade82.json" : {
+      "baseline" : "8fb32149092ffa576a39591d00d6e09a71832000868f2af2d791c6fa89adfa3d",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/capacitor\/cpl\/CPL-CAP-X5R-0603-4.7UF-10V.json"
+    },
+    "parts\/cache\/cbeda48c-7fb0-4cfb-a4de-d9672e8cc190.json" : {
+      "baseline" : "302e53f67051b45b23a136a846d7cff3ac3741b93bd27f18cc26170cfb632048",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/resistor\/base-0603.json"
+    },
+    "parts\/cache\/f0d7f51c-573d-4292-9591-1253a21bbb47.json" : {
+      "baseline" : "78bea2c2e54db58d00897b01e490777c25a930fce4a8cc96255f6c5eab2cbd0e",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "parts\/passive\/resistor\/cpl\/CPL-RES-0603-5.6K-0.1W.json"
+    },
+    "symbols\/cache\/1f176305-dbe6-4349-a3c0-fe0927faaec4.json" : {
+      "baseline" : "f1f91e29ba3c987a5635933cd67c984f1bd3e3a1368f0f969948a8f6c5a22ab8",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "symbols\/passive\/capacitor\/capacitor.json"
+    },
+    "symbols\/cache\/291f35b0-0dea-425c-a2d9-48a1e9a013cf.json" : {
+      "baseline" : "910dac57483314cabbdc0b6b062d6e7980637ca5c31475fd48e22e2645e17467",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "symbols\/connector\/generic\/005-1.json"
+    },
+    "symbols\/cache\/4e652245-510c-4d3a-91cc-09c5b6e4dd5a.json" : {
+      "baseline" : "234013537d56d6b458f876b8ee2d1eb0603ca6160608a8357c68910ecc69ed1d",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "symbols\/connector\/usb\/type-c-usb20.json"
+    },
+    "symbols\/cache\/6ca1fb3a-0f87-4e2b-8ebd-ebe9b6085fa1.json" : {
+      "baseline" : "42ee57a1666fc66369a920c8d0223a749f31136372efb2a4267e27e6c74b49b1",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "symbols\/ic\/mcu\/stm\/STM32H503Cxxx.json"
+    },
+    "symbols\/cache\/e2cde69b-9fa7-4332-ba8f-7e5b3ee8ad73.json" : {
+      "baseline" : "2e425dad6215dae38effe06b0f6a32e74a8c798c2d8a357bbc250f325add9d29",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "symbols\/passive\/resistor\/resistor.json"
+    },
+    "symbols\/cache\/e9b4bd8e-83ab-474a-9d91-b75f29dfe743.json" : {
+      "baseline" : "c1ffc8001ebc8fdd07109cbd5d2964d155a50c0244fd9eec4de3a346b043da56",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "symbols\/ic\/regulator\/three-terminal.json"
+    },
+    "units\/cache\/3363f7ef-c8bf-4c29-9d80-2551b4551806.json" : {
+      "baseline" : "a7a8506fedc9b120850ba43c6d3e0b7bb73ab020a6cd67789d105bca883558b7",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "units\/passive\/capacitors\/capacitor.json"
+    },
+    "units\/cache\/6fa5ece1-6291-4ba9-b04b-e2d61af2cd95.json" : {
+      "baseline" : "ca01d2e0e17c4335449206d78f8a0b3001fe8b41b28fb0c81007a0758eb82438",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "units\/connector\/generic\/005.json"
+    },
+    "units\/cache\/9b22b899-e8eb-4ce8-b62d-79b7b2db035e.json" : {
+      "baseline" : "d567a7bfb026f97b94f03c440d8fb16b19a4ffb214aba631303ef80f6604963c",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "units\/passive\/resistors\/resistor.json"
+    },
+    "units\/cache\/d121c548-57c1-438a-b83a-735791d95d4a.json" : {
+      "baseline" : "7e3d893add832279801d8db8d4cb21ef47a61bf90c977830da9a1d2b087ea2b9",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "units\/ic\/mcu\/stm\/STM32H503Cxxx.json"
+    },
+    "units\/cache\/d6eb9985-e536-4a5d-b7fc-816c4a22dc3b.json" : {
+      "baseline" : "cd7e9966020656e477e69d123316ce289715c8273ce163ea2773abbe4d5d3a3d",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "units\/ic\/regulators\/three-terminal.json"
+    },
+    "units\/cache\/ebf07627-6cc6-4ab0-9d3a-6b5bb09f1b2e.json" : {
+      "baseline" : "804023eb0fcc49ef7ead220d47e191346e8e44bff36e62d2e7f3f7b67cd27141",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "units\/connector\/usb\/type-c-usb20.json"
+    }
+  },
+  "version" : 1
+}

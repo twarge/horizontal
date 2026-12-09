@@ -2149,6 +2149,7 @@ struct ProjectWorkspaceView: View {
         // Spoken commands act on this window's document, not whichever is
         // in front when the words land.
         voiceControl.attach(handle: handle)
+        HorizontalScreenshotMode.documentOpened(handle: handle)
     }
 
     private func unregisterLiveDocument() {

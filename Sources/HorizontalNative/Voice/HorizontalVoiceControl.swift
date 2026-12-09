@@ -243,6 +243,8 @@ final class HorizontalVoiceControl {
     private func show(_ text: String) {
         message = text
         messageTimer?.cancel()
+        // A screenshot keeps what came of the command for as long as it takes.
+        guard !HorizontalScreenshotMode.isOn else { return }
         messageTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
             guard !Task.isCancelled else { return }

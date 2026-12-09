@@ -1,0 +1,1237 @@
+{
+    "block": "cc69a2ae-afaf-4e7b-8ef0-e572ac39879a",
+    "name": "Top",
+    "sheets": {
+        "d3c4baac-f296-448d-8a8c-456991e470b3": {
+            "arcs": {},
+            "block_symbols": {},
+            "bus_labels": {},
+            "bus_rippers": {},
+            "index": 1,
+            "junctions": {
+                "130e9772-f700-5fb1-a9d1-d8ec32be6d96": {
+                    "position": [
+                        3750000,
+                        45000000
+                    ]
+                },
+                "1342dbd2-0ec1-578f-9ddd-7f84b0fff973": {
+                    "position": [
+                        37500000,
+                        30000000
+                    ]
+                },
+                "1e151ccf-b619-515b-bd63-a885f275f9f3": {
+                    "position": [
+                        -87500000,
+                        -1250000
+                    ]
+                },
+                "20fc5680-5c92-5c6c-8bc9-ff979ebf3c3a": {
+                    "position": [
+                        -80000000,
+                        -21250000
+                    ]
+                },
+                "315a6e50-4042-40ae-9164-3908b3323361": {
+                    "position": [
+                        -37500000,
+                        11250000
+                    ]
+                },
+                "36d4974d-bf7a-4c6a-b974-d77134d3ff45": {
+                    "position": [
+                        20000000,
+                        35000000
+                    ]
+                },
+                "37119893-c424-588b-b079-d3857b913937": {
+                    "position": [
+                        -87500000,
+                        1250000
+                    ]
+                },
+                "3caed8d1-db2b-5501-9345-fc917db785e2": {
+                    "position": [
+                        10000000,
+                        45000000
+                    ]
+                },
+                "4455fd20-0991-520a-800a-769713605a04": {
+                    "position": [
+                        -87500000,
+                        21250000
+                    ]
+                },
+                "4a70cea6-6593-5578-8dac-91f8a0a49ea1": {
+                    "position": [
+                        -102500000,
+                        -21250000
+                    ]
+                },
+                "56aed3f1-99d8-579b-aa4b-ea7a3e710e6b": {
+                    "position": [
+                        -87500000,
+                        -21250000
+                    ]
+                },
+                "56f047ef-3f2e-4b66-9cde-ef3a723dec77": {
+                    "position": [
+                        30000000,
+                        35000000
+                    ]
+                },
+                "57910815-b1e7-54ea-aa34-d56af679178a": {
+                    "position": [
+                        35000000,
+                        20000000
+                    ]
+                },
+                "57cadde3-4468-555f-a6cf-004772fb1d92": {
+                    "position": [
+                        -35000000,
+                        -25000000
+                    ]
+                },
+                "6a6cdc61-093a-5f55-b3a1-e362d7030805": {
+                    "position": [
+                        -42500000,
+                        21250000
+                    ]
+                },
+                "71dc8a76-89e2-4de3-8e8c-f65e11d1f53c": {
+                    "position": [
+                        -7500000,
+                        -37500000
+                    ]
+                },
+                "7f8f3e49-9c62-42e2-ace3-7e16b64de054": {
+                    "position": [
+                        -60000000,
+                        11250000
+                    ]
+                },
+                "83960288-a28a-5c3a-87bf-8df177509ea5": {
+                    "position": [
+                        37500000,
+                        45000000
+                    ]
+                },
+                "8fdce37c-374e-5a5a-b2c7-73bbbaf05f9f": {
+                    "position": [
+                        -87500000,
+                        13750000
+                    ]
+                },
+                "9013d4fe-16d5-4a9d-870f-1820f629372e": {
+                    "position": [
+                        7500000,
+                        -37500000
+                    ]
+                },
+                "9d86152e-c83b-5292-81e3-927be4a4f5ef": {
+                    "position": [
+                        -7500000,
+                        45000000
+                    ]
+                },
+                "a187f4a0-66b5-5854-bfa8-f3093fd4c2eb": {
+                    "position": [
+                        -67500000,
+                        -21250000
+                    ]
+                },
+                "c817ae64-53dd-49a9-ad52-c5439b872b7d": {
+                    "position": [
+                        -80000000,
+                        11250000
+                    ]
+                },
+                "dd7f776b-7a7a-5795-ad9e-f7e24e685fa5": {
+                    "position": [
+                        -22500000,
+                        0
+                    ]
+                },
+                "de4ade98-f160-4987-ad1d-f7af48795e1e": {
+                    "position": [
+                        -35000000,
+                        -37500000
+                    ]
+                },
+                "e04376a5-269b-5d32-96a5-63a52ae5316a": {
+                    "position": [
+                        -87500000,
+                        -13750000
+                    ]
+                },
+                "e47d9618-5e2b-40d1-af19-9c258e5cac36": {
+                    "position": [
+                        -22500000,
+                        -37500000
+                    ]
+                },
+                "e98ed180-2ac9-4a06-a9eb-152acdb1ec98": {
+                    "position": [
+                        -20000000,
+                        -20000000
+                    ]
+                },
+                "ea4de293-9753-5607-a801-dde7399ab8fb": {
+                    "position": [
+                        -67500000,
+                        -6250000
+                    ]
+                },
+                "ef2315f3-24ca-5abf-92f7-5ecdefb8a528": {
+                    "position": [
+                        -22500000,
+                        -2500000
+                    ]
+                }
+            },
+            "lines": {},
+            "name": "Main",
+            "net_labels": {
+                "18e6a206-2da4-49f6-9a5a-9a57a4a4f91c": {
+                    "junction": "ef2315f3-24ca-5abf-92f7-5ecdefb8a528",
+                    "last_net": "2e6021c4-4b1f-4838-895d-10ad669d6584",
+                    "offsheet_refs": true,
+                    "orientation": "left",
+                    "show_port": false,
+                    "size": 1500000
+                },
+                "23b7158f-fe65-463e-bbd7-ccc4b092e2b5": {
+                    "junction": "37119893-c424-588b-b079-d3857b913937",
+                    "last_net": "2e6021c4-4b1f-4838-895d-10ad669d6584",
+                    "offsheet_refs": true,
+                    "orientation": "right",
+                    "show_port": false,
+                    "size": 1500000
+                },
+                "66c729b6-e64b-4e65-9022-f6dd889ce372": {
+                    "junction": "1e151ccf-b619-515b-bd63-a885f275f9f3",
+                    "last_net": "643b8ced-466f-421b-83c0-046083d97a6f",
+                    "offsheet_refs": true,
+                    "orientation": "right",
+                    "show_port": false,
+                    "size": 1500000
+                },
+                "96bede23-5284-4f74-947e-2428dee053cd": {
+                    "junction": "dd7f776b-7a7a-5795-ad9e-f7e24e685fa5",
+                    "last_net": "643b8ced-466f-421b-83c0-046083d97a6f",
+                    "offsheet_refs": true,
+                    "orientation": "left",
+                    "show_port": false,
+                    "size": 1500000
+                }
+            },
+            "net_lines": {
+                "017e20ad-42a4-41f3-a38d-2c8f21e09b19": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "9d86152e-c83b-5292-81e3-927be4a4f5ef",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "130e9772-f700-5fb1-a9d1-d8ec32be6d96",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "023bba3f-e095-4d3b-9190-71d60f8139a7": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "4455fd20-0991-520a-800a-769713605a04",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "43fbe4cf-3711-4b2c-a4ca-d5e2b8fe2748/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    }
+                },
+                "098ea0e2-e35e-4ea2-a885-887e1ebb8770": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "130e9772-f700-5fb1-a9d1-d8ec32be6d96",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "3caed8d1-db2b-5501-9345-fc917db785e2",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "0e1a863f-623f-4a5f-8b69-30ca9991a778": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "20fc5680-5c92-5c6c-8bc9-ff979ebf3c3a",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "a187f4a0-66b5-5854-bfa8-f3093fd4c2eb",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "0e4e9ebc-4432-4222-b377-efff6e8c89dc": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "759afe00-a3fb-40e1-817c-ead446fedb6b/29995253-b4b1-4c7c-a049-b6db2713ca7c",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "36d4974d-bf7a-4c6a-b974-d77134d3ff45",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "1ce0f1da-eb0b-4a33-ab4d-404bd0eb59e3": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "3c211db8-0337-4d81-8ad7-9c5f9a6630b8/6a44037c-65e2-4876-9359-42890048841d",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "20fc5680-5c92-5c6c-8bc9-ff979ebf3c3a",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "2121b974-00ad-44e0-b66b-23aa6f2fdf80": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "6a6cdc61-093a-5f55-b3a1-e362d7030805",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "c6060180-68b0-4684-a9bf-d605fecc398f/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    }
+                },
+                "3505f702-2d05-4b70-9df9-0fa92b523d26": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/7f5cddcf-0570-40ee-a19c-895b5a322c92",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "e98ed180-2ac9-4a06-a9eb-152acdb1ec98",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "365e5071-4099-4f3c-a45e-0e845df29ccc": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/7af8143a-eca2-432c-afb8-c47cf54e9890",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "d5c75b25-94d2-4be5-b255-a40a7bc182a6/c55a5926-9adb-4da9-914f-ecbe44911478",
+                        "port": null
+                    }
+                },
+                "38ef07f6-2847-4f22-97a7-05c68643c379": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "c6060180-68b0-4684-a9bf-d605fecc398f/29995253-b4b1-4c7c-a049-b6db2713ca7c",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "315a6e50-4042-40ae-9164-3908b3323361",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "40bb5108-0dcf-41a9-b2db-882ae5dea97a": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d/b1c2ee2f-b8be-44c0-9561-79a5d9d6bc0b",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "1e151ccf-b619-515b-bd63-a885f275f9f3",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "419a508a-3bd6-450a-9e4f-78c7cb7c3106": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d/7a4448f5-517d-4ec6-97f7-aefcdf13e02d",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "8fdce37c-374e-5a5a-b2c7-73bbbaf05f9f",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "4fb9e2cc-fa1a-4cd8-80f6-07fe2b827e78": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/714ec118-c409-47cf-a3ac-aeb8be973b73",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "d5c75b25-94d2-4be5-b255-a40a7bc182a6/b44c4791-5509-4fda-b027-ac181543a68a",
+                        "port": null
+                    }
+                },
+                "50952793-7cc0-4022-943d-cd14c457717a": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "43fbe4cf-3711-4b2c-a4ca-d5e2b8fe2748/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "4cf1f99b-98bb-4165-b9e5-da670ee7dc1e/304699c2-7433-4b03-ad2c-c8df631dd06f",
+                        "port": null
+                    }
+                },
+                "56ec9763-0a2a-428f-82e4-0081f0673791": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "87c92aeb-e2e0-415d-9cf3-4a6baf66f7ad/6a44037c-65e2-4876-9359-42890048841d",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "a187f4a0-66b5-5854-bfa8-f3093fd4c2eb",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "5c3a1645-392c-4867-8787-091444db0935": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/d077e7e8-4daf-4000-8cd1-e4b03367ee97",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "130e9772-f700-5fb1-a9d1-d8ec32be6d96",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "67a60bcb-0bd3-4378-8387-50a09b163498": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "4cf1f99b-98bb-4165-b9e5-da670ee7dc1e/559d5e91-2169-486b-9ece-8db9867957dd",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "6a6cdc61-093a-5f55-b3a1-e362d7030805",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "6a199389-d986-46b9-8869-a6052f4ffbc0": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/e8758c82-62a3-40ae-bc03-8acceebd50f9",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "57cadde3-4468-555f-a6cf-004772fb1d92",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "6eda9f03-79bf-4da5-a0ed-66ac8866c477": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/f155e79e-2317-493d-b0dc-0c11e84ff59b",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "71dc8a76-89e2-4de3-8e8c-f65e11d1f53c",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "74bbeccd-9d08-4367-b720-8ea392099e0a": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/83cf514f-96d9-400b-b275-933fe9507565",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "d5c75b25-94d2-4be5-b255-a40a7bc182a6/9fb34e7c-856b-4413-8d12-28af8cc54529",
+                        "port": null
+                    }
+                },
+                "7dc1b12a-7cd4-4c5d-bd19-fd784a32b003": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/87ac9c92-37da-4816-9237-463398d0ecd5",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "3caed8d1-db2b-5501-9345-fc917db785e2",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "81565397-60f2-4781-909e-98a669de9e0d": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "27934283-8069-4405-b8bf-69c7343800d8/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "83960288-a28a-5c3a-87bf-8df177509ea5",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "90d7812b-aa10-4074-a913-891967eb3d6e": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d/aee26174-f9f5-43a8-92e1-3ddf20d371b0",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "4a70cea6-6593-5578-8dac-91f8a0a49ea1",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "962b31ba-ef64-4418-99e3-4b3f804bfdf5": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d/f075d86c-b10a-412a-b49d-714cc3efcce7",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "ea4de293-9753-5607-a801-dde7399ab8fb",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "9633e5b4-a193-421a-a32d-04462418b65a": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "ea4de293-9753-5607-a801-dde7399ab8fb",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "87c92aeb-e2e0-415d-9cf3-4a6baf66f7ad/dda0ec99-5d70-4fbe-a8db-897542e7554e",
+                        "port": null
+                    }
+                },
+                "98b3f076-06be-49fa-bf69-781216aab845": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "4a70cea6-6593-5578-8dac-91f8a0a49ea1",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "56aed3f1-99d8-579b-aa4b-ea7a3e710e6b",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "9a6dc7af-255a-4d3c-af98-23079671cc8f": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "27934283-8069-4405-b8bf-69c7343800d8/29995253-b4b1-4c7c-a049-b6db2713ca7c",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "56f047ef-3f2e-4b66-9cde-ef3a723dec77",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "9b925321-aa78-4f09-bf48-cadf49b13745": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/3b0e5151-ee64-443d-ba7f-46a4a5f4fb7b",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "02735a9d-1db1-43f8-8427-6d6dae3a613c/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    }
+                },
+                "b2ecf4c8-f020-4e32-bef7-2b9f4dd594b3": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "4cf1f99b-98bb-4165-b9e5-da670ee7dc1e/20f0495c-5e6e-4975-b440-1399ca09d3c3",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "7f8f3e49-9c62-42e2-ace3-7e16b64de054",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "b683796c-2738-4412-9401-91823915fd15": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "1342dbd2-0ec1-578f-9ddd-7f84b0fff973",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "d5c75b25-94d2-4be5-b255-a40a7bc182a6/c28d4a18-905d-497d-8f4b-18b376769929",
+                        "port": null
+                    }
+                },
+                "bc609d29-a1b6-4736-ac94-8bfcabd76a73": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/98ad1261-4a6c-4c0a-a45b-1a1d0d19283e",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "dd7f776b-7a7a-5795-ad9e-f7e24e685fa5",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "bf2928d3-7169-49c8-99ff-cf4a8661975c": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "759afe00-a3fb-40e1-817c-ead446fedb6b/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "27934283-8069-4405-b8bf-69c7343800d8/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    }
+                },
+                "c1081e4f-56c2-465f-90d5-c3bf7fdfe7a9": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "02735a9d-1db1-43f8-8427-6d6dae3a613c/29995253-b4b1-4c7c-a049-b6db2713ca7c",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "e47d9618-5e2b-40d1-af19-9c258e5cac36",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "ca162e99-8433-43f6-b8c8-73e012304ea0": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "d5c75b25-94d2-4be5-b255-a40a7bc182a6/79dc1645-1dd2-4d10-a12a-ac4426be1ee7",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "57910815-b1e7-54ea-aa34-d56af679178a",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "ca68eebe-4087-41a4-8763-af514ff13556": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "43fbe4cf-3711-4b2c-a4ca-d5e2b8fe2748/29995253-b4b1-4c7c-a049-b6db2713ca7c",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "c817ae64-53dd-49a9-ad52-c5439b872b7d",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "cb23a49f-ade2-46f6-a78f-df0db8652881": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "e04376a5-269b-5d32-96a5-63a52ae5316a",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "56aed3f1-99d8-579b-aa4b-ea7a3e710e6b",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "cd44c99e-6b1b-4087-93d4-1b33826afb9f": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "29711083-d17f-4e3a-ab4d-d51a174a9a03/29995253-b4b1-4c7c-a049-b6db2713ca7c",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "de4ade98-f160-4987-ad1d-f7af48795e1e",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "cd80a442-1f73-422b-a248-9a24eca89418": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/3281f6b1-2eca-480e-a9d9-9ce5fd4cc1e6",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "9d86152e-c83b-5292-81e3-927be4a4f5ef",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "d179e4c5-ba33-47be-b570-d2941ebe38c3": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "57cadde3-4468-555f-a6cf-004772fb1d92",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "29711083-d17f-4e3a-ab4d-d51a174a9a03/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    }
+                },
+                "d6780cec-7ef4-4930-9d08-06b0e5055c16": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d/064529f5-6793-469d-8677-c79fcd871f28",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "37119893-c424-588b-b079-d3857b913937",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "d6ebf7b7-d177-4e16-bb18-c21ce64fa559": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/3a519555-0cbf-4dcc-a7e7-9350e0f006e7",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "ef2315f3-24ca-5abf-92f7-5ecdefb8a528",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "d833d667-a7b4-481b-bfa2-6792a02f79bf": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "56aed3f1-99d8-579b-aa4b-ea7a3e710e6b",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "20fc5680-5c92-5c6c-8bc9-ff979ebf3c3a",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "da2aca1e-c433-443a-9d59-f049895501cf": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d/d9e315ef-20c5-40e4-98ab-e604063682b5",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "3c211db8-0337-4d81-8ad7-9c5f9a6630b8/dda0ec99-5d70-4fbe-a8db-897542e7554e",
+                        "port": null
+                    }
+                },
+                "de7a446e-6915-4924-a822-123eabcf9b6d": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "3caed8d1-db2b-5501-9345-fc917db785e2",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "759afe00-a3fb-40e1-817c-ead446fedb6b/852f1fe6-06dc-4661-8a14-61a9a6ebb26a",
+                        "port": null
+                    }
+                },
+                "df6e9e26-b427-494f-93be-d47d0cac11cb": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "8fdce37c-374e-5a5a-b2c7-73bbbaf05f9f",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "4455fd20-0991-520a-800a-769713605a04",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "e9f7aef6-a7eb-432f-a2c8-b3d5f569b325": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": "83960288-a28a-5c3a-87bf-8df177509ea5",
+                        "pin": null,
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "1342dbd2-0ec1-578f-9ddd-7f84b0fff973",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "edfeab39-7df4-44f9-8ca0-5b41bece3329": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d/2717d9e3-9712-4526-8024-6efc1e8e0bc0",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "e04376a5-269b-5d32-96a5-63a52ae5316a",
+                        "pin": null,
+                        "port": null
+                    }
+                },
+                "ee271be7-eed1-473d-a054-4d2f35714290": {
+                    "from": {
+                        "bus_ripper": null,
+                        "junc": null,
+                        "pin": "140e63de-77a5-4cb4-ae5e-9ba017d77544/4eba108e-9a79-46b2-9061-76680dab7dfb",
+                        "port": null
+                    },
+                    "to": {
+                        "bus_ripper": null,
+                        "junc": "9013d4fe-16d5-4a9d-870f-1820f629372e",
+                        "pin": null,
+                        "port": null
+                    }
+                }
+            },
+            "pictures": {},
+            "power_symbols": {
+                "21561f81-bc36-4c2f-ba65-5f0f9a71c039": {
+                    "junction": "6a6cdc61-093a-5f55-b3a1-e362d7030805",
+                    "mirror": false,
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9",
+                    "orientation": "up"
+                },
+                "2d7bda1c-c503-4c5f-93dc-8de7764ae605": {
+                    "junction": "7f8f3e49-9c62-42e2-ace3-7e16b64de054",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "3194fde2-8d8b-42d7-b8a7-30407eea1f46": {
+                    "junction": "9013d4fe-16d5-4a9d-870f-1820f629372e",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "39b20237-85b8-4c95-a5fa-2e5e19bcb0b9": {
+                    "junction": "9d86152e-c83b-5292-81e3-927be4a4f5ef",
+                    "mirror": false,
+                    "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9",
+                    "orientation": "up"
+                },
+                "457accd2-9b9a-4335-99f7-315d7a3eb681": {
+                    "junction": "e47d9618-5e2b-40d1-af19-9c258e5cac36",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "6d086379-333e-48e4-bf1c-b58e318abafc": {
+                    "junction": "e98ed180-2ac9-4a06-a9eb-152acdb1ec98",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "7f6f097d-30c1-4e76-9d45-689a5ab7e6a3": {
+                    "junction": "c817ae64-53dd-49a9-ad52-c5439b872b7d",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "8a3791f2-6763-4498-9b9d-56736e30ca54": {
+                    "junction": "56f047ef-3f2e-4b66-9cde-ef3a723dec77",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "aaedb2c7-17ed-4615-aecc-3d74523f776a": {
+                    "junction": "4455fd20-0991-520a-800a-769713605a04",
+                    "mirror": false,
+                    "net": "8565c2bd-ffc6-4c5c-9f27-e265d6d25fa5",
+                    "orientation": "up"
+                },
+                "b9b9dcc9-4bcd-4bd9-84f0-0b4c98c31286": {
+                    "junction": "20fc5680-5c92-5c6c-8bc9-ff979ebf3c3a",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "cee6992a-6e43-4610-9ac6-17e4526345e2": {
+                    "junction": "315a6e50-4042-40ae-9164-3908b3323361",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "d28ac483-22c8-47bd-8ae1-3dd098b0d9e0": {
+                    "junction": "71dc8a76-89e2-4de3-8e8c-f65e11d1f53c",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "dadf1a60-621b-42bd-bbbd-337f2e71d9d2": {
+                    "junction": "de4ade98-f160-4987-ad1d-f7af48795e1e",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "dc1ad31f-b02c-47ca-8997-274f8d9191bf": {
+                    "junction": "57910815-b1e7-54ea-aa34-d56af679178a",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                },
+                "f95640d5-b145-431b-86f1-e06fdf9df2e9": {
+                    "junction": "36d4974d-bf7a-4c6a-b974-d77134d3ff45",
+                    "mirror": false,
+                    "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+                    "orientation": "down"
+                }
+            },
+            "symbols": {
+                "02735a9d-1db1-43f8-8427-6d6dae3a613c": {
+                    "component": "bc775ca4-cf46-43b8-a0a2-10942e61ed3e",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "9bfcf213-2a7e-444e-8312-ce57209fc9ec",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            -22500000,
+                            -31250000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "1f176305-dbe6-4349-a3c0-fe0927faaec4",
+                    "texts": []
+                },
+                "140e63de-77a5-4cb4-ae5e-9ba017d77544": {
+                    "component": "9ce82781-4616-4b1d-89f9-9df8d2364901",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "729cc62f-3f4f-4846-9f97-2d0bc00f2a64",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            0,
+                            0
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "6ca1fb3a-0f87-4e2b-8ebd-ebe9b6085fa1",
+                    "texts": []
+                },
+                "27934283-8069-4405-b8bf-69c7343800d8": {
+                    "component": "cfff7ede-b9a8-48df-b834-ba8fcb637983",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "9bfcf213-2a7e-444e-8312-ce57209fc9ec",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            30000000,
+                            41250000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "1f176305-dbe6-4349-a3c0-fe0927faaec4",
+                    "texts": []
+                },
+                "29711083-d17f-4e3a-ab4d-d51a174a9a03": {
+                    "component": "8e953e02-f964-44a2-bb20-05f887e457ab",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "9bfcf213-2a7e-444e-8312-ce57209fc9ec",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            -35000000,
+                            -31250000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "1f176305-dbe6-4349-a3c0-fe0927faaec4",
+                    "texts": []
+                },
+                "3c211db8-0337-4d81-8ad7-9c5f9a6630b8": {
+                    "component": "87355fce-34db-4fea-b1fd-0c4fb765c464",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "48af78e5-730e-44eb-977a-cf188e4fcb39",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 16384,
+                        "mirror": false,
+                        "shift": [
+                            -80000000,
+                            -12500000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "e2cde69b-9fa7-4332-ba8f-7e5b3ee8ad73",
+                    "texts": []
+                },
+                "43fbe4cf-3711-4b2c-a4ca-d5e2b8fe2748": {
+                    "component": "0bc78cb4-8e57-4c05-bf13-d7971ad5cf5d",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "9bfcf213-2a7e-444e-8312-ce57209fc9ec",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            -80000000,
+                            17500000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "1f176305-dbe6-4349-a3c0-fe0927faaec4",
+                    "texts": []
+                },
+                "4cf1f99b-98bb-4165-b9e5-da670ee7dc1e": {
+                    "component": "a62b4718-d8a8-41ba-a5eb-20e59e22185c",
+                    "custom_value": "AMS1117-3.3",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "8b4c20d8-37fd-40a5-8239-db8803c0baa0",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            -60000000,
+                            21250000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "e9b4bd8e-83ab-474a-9d91-b75f29dfe743",
+                    "texts": []
+                },
+                "759afe00-a3fb-40e1-817c-ead446fedb6b": {
+                    "component": "54bd02f9-eaee-4d80-a973-dceb499f3727",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "9bfcf213-2a7e-444e-8312-ce57209fc9ec",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            20000000,
+                            41250000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "1f176305-dbe6-4349-a3c0-fe0927faaec4",
+                    "texts": []
+                },
+                "87c92aeb-e2e0-415d-9cf3-4a6baf66f7ad": {
+                    "component": "417b3fc1-7b6d-4184-ae1e-31395e7f9ba2",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "48af78e5-730e-44eb-977a-cf188e4fcb39",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 16384,
+                        "mirror": false,
+                        "shift": [
+                            -67500000,
+                            -12500000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "e2cde69b-9fa7-4332-ba8f-7e5b3ee8ad73",
+                    "texts": []
+                },
+                "c6060180-68b0-4684-a9bf-d605fecc398f": {
+                    "component": "e15341dd-4adb-455f-afef-655349838ea1",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "9bfcf213-2a7e-444e-8312-ce57209fc9ec",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            -37500000,
+                            17500000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "1f176305-dbe6-4349-a3c0-fe0927faaec4",
+                    "texts": []
+                },
+                "cbb84123-a3df-4ed1-b9d7-bcbdd0b67f8d": {
+                    "component": "d11d5874-8d84-44ca-87a2-cd351dd1c600",
+                    "custom_value": "USB-C",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "c8b7918e-fbf3-4d3d-9629-7888c2542a58",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": false,
+                        "shift": [
+                            -100000000,
+                            0
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "4e652245-510c-4d3a-91cc-09c5b6e4dd5a",
+                    "texts": []
+                },
+                "d5c75b25-94d2-4be5-b255-a40a7bc182a6": {
+                    "component": "c59114d4-b1cc-4aa6-88f1-ae8cf1bc7637",
+                    "custom_value": "I/O",
+                    "display_all_pads": true,
+                    "display_directions": false,
+                    "expand": 0,
+                    "gate": "fdf2cef9-c614-4909-a559-883ba8cf8cbb",
+                    "pin_display_mode": "selected_only",
+                    "placement": {
+                        "angle": 0,
+                        "mirror": true,
+                        "shift": [
+                            45000000,
+                            25000000
+                        ]
+                    },
+                    "smashed": false,
+                    "symbol": "291f35b0-0dea-425c-a2d9-48a1e9a013cf",
+                    "texts": []
+                }
+            },
+            "texts": {},
+            "title_block_values": {}
+        }
+    },
+    "title_block_values": {},
+    "type": "schematic_block",
+    "uuid": "026f3422-e990-446d-ad93-fce0b818e7f0",
+    "version": 9
+}

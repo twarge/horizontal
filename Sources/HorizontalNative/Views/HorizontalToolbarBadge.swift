@@ -36,7 +36,9 @@ extension HorizontalPartLibraryMonitor {
     /// their pools left as they were, or in no attached pool — as the Parts
     /// pane's badge counts them.
     var attentionCount: Int {
-        guard let review else { return 0 }
+        // A screenshot's app has no pools of its own attached, so every part
+        // would count as in none: a badge about the machine, not the design.
+        guard let review, !HorizontalScreenshotMode.isOn else { return 0 }
         return review.outdatedInUse.count + review.editedInUse.count + review.notInAttachedPoolInUse.count
     }
 }

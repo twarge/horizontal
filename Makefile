@@ -22,6 +22,7 @@
 #   make python     set up the Python package and MCP server
 #   make python-test run the Python package tests
 #   make lint       check the source invariants (no try!, no fatalError)
+#   make screenshots retake the README's screenshots (iPhone simulator, then the Mac)
 #   make deps       build the vendored dependencies (OpenCascade)
 #   make clean      remove build products
 #   make help       list targets
@@ -40,7 +41,7 @@ XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(
 OCCT_XCFRAMEWORK := Vendor/OpenCascadeStatic/OpenCascadeStairs.xcframework
 OCCT_LIB         := $(OCCT_XCFRAMEWORK)/macos-arm64/libOpenCascadeStairs-macos-arm64.a
 
-.PHONY: all build run release ios visionos test deps clean help app-path archive upload native python python-test lint python-lint
+.PHONY: all build run release ios visionos test deps clean help app-path archive upload native python python-test lint python-lint screenshots
 
 all: build
 
@@ -126,6 +127,13 @@ lint:
 ## python-lint: ruff over python/ (configured in python/pyproject.toml)
 python-lint:
 	cd python && uvx ruff check .
+
+# The README's screenshots, light and dark, of the demo project in
+# scripts/screenshots/demo; the script's header says what it needs. The Mac
+# shots take over the screen for a few minutes and need it unlocked.
+## screenshots: retake the screenshots and install them in docs/screenshots
+screenshots: deps
+	scripts/screenshots.sh --install
 
 # ---------------------------------------------------------------------------
 # App Store distribution

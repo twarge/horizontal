@@ -10,8 +10,8 @@ import HorizontalProjectIO
     private func messages(_ sheet: HorizontalSchematicSheet) -> Set<String> {
         Set(HorizontalSchematicWarnings.evaluate(sheet).flatMap(\.messages))
     }
-    private func net(_ id: String, name: String, power: Bool = false) -> HorizontalNetDetails {
-        .init(id: id, name: name, netClassID: nil, netClassName: nil, isPower: power)
+    private func net(_ id: String, name: String, power: Bool = false, style: String? = nil) -> HorizontalNetDetails {
+        .init(id: id, name: name, netClassID: nil, netClassName: nil, isPower: power, powerSymbolStyle: style)
     }
 
     @Test func testConnectedWireEndpointIsNotAPinOnLineWarningButCrossingWireIs() {
@@ -61,7 +61,7 @@ import HorizontalProjectIO
 
     @Test func testMissingLabelsAreCheckedPerConnectedSegmentAndPowerSymbolsCountAsLabels() {
         var sheet = sheet()
-        sheet.netDetails = ["n": net("n", name: "VCC", power: true)]
+        sheet.netDetails = ["n": net("n", name: "VCC", power: true, style: "dot")]
         sheet.junctions = ["a": .zero, "b": .init(x: 100, y: 0), "c": .init(x: 200, y: 0)]
         sheet.junctionNetIDs = ["a": "n", "b": "n", "c": "n"]
         sheet.netLines = [.init(id: "wire", from: .zero, to: .init(x: 100, y: 0), width: 0, layer: nil, netID: "n",
@@ -71,6 +71,38 @@ import HorizontalProjectIO
         #expect(warnings.count == 1)
         #expect(warnings.first?.position == .init(x: 200, y: 0))
         #expect(Set(warnings.first?.messages ?? []) == ["Label missing", "Power sym missing"])
+    }
+
+    /// Horizon draws ground and earth hanging down only, and marks one turned
+    /// any other way "Unsupported orientation"; a dot or an antenna may point
+    /// anywhere.
+    @Test func testGroundOrEarthSymbolNotHangingDownWarns() {
+        var sheet = sheet()
+        sheet.junctions = ["a": .init(x: 100, y: 0)]
+        sheet.junctionNetIDs = ["a": "n"]
+        sheet.powerSymbols = [.init(id: "power", junctionID: "a", netID: "n", orientation: "up", mirrored: false)]
+        func orientationWarnings() -> [HorizontalSchematicWarningFinding] {
+            HorizontalSchematicWarnings.findings(sheet).filter { $0.message == "Unsupported orientation" }
+        }
+        for style in [nil, "gnd", "earth"] {
+            sheet.netDetails = ["n": net("n", name: "GND", power: true, style: style)]
+            for orientation in ["up", "left", "right"] {
+                sheet.powerSymbols[0].orientation = orientation
+                let found = orientationWarnings()
+                #expect(found.count == 1, "\(style ?? "default") \(orientation)")
+                #expect(found.first?.position == .init(x: 100, y: 0))
+                #expect(found.first?.netID == "n")
+            }
+            sheet.powerSymbols[0].orientation = "down"
+            #expect(orientationWarnings().isEmpty, "\(style ?? "default") down")
+        }
+        for style in ["dot", "antenna"] {
+            sheet.netDetails = ["n": net("n", name: "+3V3", power: true, style: style)]
+            for orientation in ["up", "down", "left", "right"] {
+                sheet.powerSymbols[0].orientation = orientation
+                #expect(orientationWarnings().isEmpty, "\(style) \(orientation)")
+            }
+        }
     }
 
     @Test func testStaleGroundWireMetadataDoesNotMakeReferenceNetAPowerSegment() throws {

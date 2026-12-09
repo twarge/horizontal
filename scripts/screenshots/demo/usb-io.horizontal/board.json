@@ -1,0 +1,3773 @@
+{
+    "arcs": {},
+    "block": "cc69a2ae-afaf-4e7b-8ef0-e572ac39879a",
+    "board_panels": {},
+    "connection_lines": {},
+    "decals": {},
+    "dimensions": {},
+    "holes": {},
+    "included_boards": {},
+    "junctions": {
+        "00459ef6-fd58-43d5-b3ae-14cb367be191": {
+            "position": [
+                24600000,
+                8150000
+            ]
+        },
+        "006daa2c-6ac4-4a28-8bee-6e14c1b1443a": {
+            "position": [
+                4550000,
+                21300000
+            ]
+        },
+        "018d6267-8766-4e12-aa83-be86249f87c7": {
+            "position": [
+                16150000,
+                6325000
+            ]
+        },
+        "03e92a33-6ab2-4b24-a6a8-9a6e650ee741": {
+            "position": [
+                1900000,
+                18900000
+            ]
+        },
+        "0dd9ce97-ebd7-4e1e-9c61-7271c77d1ec8": {
+            "position": [
+                17250000,
+                12000000
+            ]
+        },
+        "105bd4ff-30c9-4d7a-a0b8-eb9fd4e20846": {
+            "position": [
+                8250000,
+                10750000
+            ]
+        },
+        "1defb83c-d151-45cb-9403-6615ac650493": {
+            "position": [
+                19250000,
+                13925000
+            ]
+        },
+        "1e0385bc-04c6-4e28-86ca-f3b7510ec8ce": {
+            "position": [
+                16325000,
+                8000000
+            ]
+        },
+        "222cfb9f-3177-491c-95a4-40905c2930d8": {
+            "position": [
+                16325000,
+                13350000
+            ]
+        },
+        "239f6fc7-fbf2-495a-b562-6ab8821c8bf4": {
+            "position": [
+                8205000,
+                13300000
+            ]
+        },
+        "29d4667e-0bfd-4366-b084-bf3aad4b2bfd": {
+            "position": [
+                21800000,
+                4175000
+            ]
+        },
+        "2aa9f5b0-b6c5-48ea-9a1d-17767ac41817": {
+            "position": [
+                8505000,
+                10000000
+            ]
+        },
+        "2b80d17f-3107-4144-8b1f-f56cc8e5282a": {
+            "position": [
+                25200000,
+                7880000
+            ]
+        },
+        "2c1008d3-e36b-4696-8e54-8e2f4de92aec": {
+            "position": [
+                1800000,
+                14610000
+            ]
+        },
+        "2ce05fd4-ab18-45f8-a31e-1ffcb4f64ae5": {
+            "position": [
+                21250000,
+                10475000
+            ]
+        },
+        "36d55089-11de-4672-a0f6-a8668d1ee228": {
+            "position": [
+                22250000,
+                5475000
+            ]
+        },
+        "37794c09-5b39-411a-a367-5083179cefe9": {
+            "position": [
+                19500000,
+                11500000
+            ]
+        },
+        "3aa4f95e-0540-4424-9b8b-37f8156a074e": {
+            "position": [
+                8505000,
+                9500000
+            ]
+        },
+        "3ae4cf64-90b8-4fd7-9378-45f1ca970194": {
+            "position": [
+                6705000,
+                9500000
+            ]
+        },
+        "3d5bf1bc-c070-458a-9d35-751ae8c1120c": {
+            "position": [
+                8500000,
+                11550000
+            ]
+        },
+        "3daa67ab-cd30-4ce3-a110-1a53982b603f": {
+            "position": [
+                20500000,
+                11225000
+            ]
+        },
+        "3f98a30b-eca2-47d0-acc3-eb88e4b8f3f7": {
+            "position": [
+                21250000,
+                4800000
+            ]
+        },
+        "4041c78d-4239-4ea6-974b-e14d5c50138e": {
+            "position": [
+                21500000,
+                10750000
+            ]
+        },
+        "40e740f7-c552-40fd-aa05-bb93e354916d": {
+            "position": [
+                30600000,
+                13280000
+            ]
+        },
+        "4702dd82-ae87-4b3f-b40c-ea68c2598f25": {
+            "position": [
+                9700000,
+                7750000
+            ]
+        },
+        "4c47da1d-f704-456d-8199-08b8e9feb2c0": {
+            "position": [
+                17750000,
+                17050000
+            ]
+        },
+        "4eec1dd5-4193-4729-8466-f429d8609ed9": {
+            "position": [
+                32200000,
+                13980000
+            ]
+        },
+        "50a901bc-3b49-4802-bb48-454a61569e15": {
+            "position": [
+                6305000,
+                11700000
+            ]
+        },
+        "56879670-8c32-46a8-9f88-4f9b7ea17b9f": {
+            "position": [
+                16150000,
+                7225000
+            ]
+        },
+        "5c05e2f5-8c3f-4785-8513-f35ffacfcb4a": {
+            "position": [
+                6955000,
+                8750000
+            ]
+        },
+        "60cd99a2-7ac8-4ecd-8130-e493eabf5369": {
+            "position": [
+                15575000,
+                7250000
+            ]
+        },
+        "62686142-c836-46c2-accd-ba77a35071d7": {
+            "position": [
+                21500000,
+                3875000
+            ]
+        },
+        "632c8aad-0b16-447f-99ac-77df14a15b3a": {
+            "position": [
+                18000000,
+                11500000
+            ]
+        },
+        "64ecbb5b-8f20-472e-bb58-0a937934fc1e": {
+            "position": [
+                31000000,
+                9475000
+            ]
+        },
+        "6773c57c-1569-44c6-97d1-604162f69550": {
+            "position": [
+                8500000,
+                11000000
+            ]
+        },
+        "69910fe9-d757-4dfd-b47e-ab0f74ab93fb": {
+            "position": [
+                18550000,
+                13925000
+            ]
+        },
+        "71899b85-409e-486f-abe7-2f8f960ebf0c": {
+            "position": [
+                19750000,
+                13725000
+            ]
+        },
+        "7861e4a9-3987-4835-9109-e7a9920f51bb": {
+            "position": [
+                8255000,
+                9250000
+            ]
+        },
+        "7f7392e3-a9c9-43aa-879f-561d12cb266e": {
+            "position": [
+                21000000,
+                11500000
+            ]
+        },
+        "803b56b4-8f7f-48da-b232-030c3069af0c": {
+            "position": [
+                14200000,
+                21650100
+            ]
+        },
+        "8158f59a-224d-4fdb-83cc-c44807b43709": {
+            "position": [
+                7405000,
+                11700000
+            ]
+        },
+        "88c7d51a-1c0c-4514-a9e1-9fd2d3000c89": {
+            "position": [
+                4555000,
+                11000000
+            ]
+        },
+        "8972d204-21d4-4a07-a977-21b5003bf24c": {
+            "position": [
+                23275000,
+                11250000
+            ]
+        },
+        "8aeef29d-0087-4641-9eaa-fcc21a8d3e83": {
+            "position": [
+                14200000,
+                18900000
+            ]
+        },
+        "8b8bde78-374b-4c62-a425-c281b744c022": {
+            "position": [
+                30000000,
+                10475000
+            ]
+        },
+        "8cff2c1f-6b99-450a-a041-371312f026e7": {
+            "position": [
+                22550000,
+                3950000
+            ]
+        },
+        "8ea1ea94-e4dd-4c60-83fa-558b5b1ac30d": {
+            "position": [
+                10600000,
+                4800000
+            ]
+        },
+        "8f9c9281-1271-4aee-b8a4-ab7a96034cce": {
+            "position": [
+                31000000,
+                12025000
+            ]
+        },
+        "93ea3e93-7fc5-4414-8aba-f340e4a609c0": {
+            "position": [
+                21000000,
+                10000000
+            ]
+        },
+        "95ee4b9e-2b2f-47cd-92c8-970d3b7caf03": {
+            "position": [
+                4555000,
+                17600000
+            ]
+        },
+        "963ebcf4-a705-4133-b1cc-c60c0b26766e": {
+            "position": [
+                4605000,
+                17600000
+            ]
+        },
+        "968b83da-3e39-488c-bac6-120ec64589be": {
+            "position": [
+                5730000,
+                4390000
+            ]
+        },
+        "999bc6ab-7ab4-4c4c-a38d-773f6846a5ce": {
+            "position": [
+                18550000,
+                14075000
+            ]
+        },
+        "9b0a27c0-29e0-4c55-9c29-8c34bdb0d9c9": {
+            "position": [
+                20500000,
+                11275000
+            ]
+        },
+        "9c6daf27-3a42-4edb-bd7c-fe6f4e0e46e8": {
+            "position": [
+                6705000,
+                9000000
+            ]
+        },
+        "9c8eabda-1875-4611-8e0e-4434682455f7": {
+            "position": [
+                3200000,
+                17600000
+            ]
+        },
+        "9ee560e2-ae29-4d32-9dc9-eadffff15a97": {
+            "position": [
+                8205000,
+                5700000
+            ]
+        },
+        "9fb1881e-0925-4cc8-9941-e81dd8458083": {
+            "position": [
+                18600000,
+                3875000
+            ]
+        },
+        "a0186e8a-1baa-47c0-9e29-c48fbc6eba8f": {
+            "position": [
+                7600000,
+                10750000
+            ]
+        },
+        "a02913f9-f413-4aa0-87c1-a4be47728c36": {
+            "position": [
+                18000000,
+                8500000
+            ]
+        },
+        "a0f0f3cc-da03-43b4-b9f8-89ce49214fb3": {
+            "position": [
+                19500000,
+                10000000
+            ]
+        },
+        "a14ba7bc-1a97-4e99-b3ff-5b495c9e0625": {
+            "position": [
+                31500000,
+                13280000
+            ]
+        },
+        "a375d492-e169-4ae3-bf64-70f3940d604e": {
+            "position": [
+                20550000,
+                14525000
+            ]
+        },
+        "ab5b5646-e061-4505-9217-aeb3bcec5cc2": {
+            "position": [
+                31000000,
+                14525000
+            ]
+        },
+        "af31bf8e-2706-4ec7-9344-84d685c98061": {
+            "position": [
+                19500000,
+                8500000
+            ]
+        },
+        "b009f663-27ba-43a4-8c0d-30ea0ba655d1": {
+            "position": [
+                1800000,
+                4390000
+            ]
+        },
+        "b0e49814-7c4c-419e-9504-374853b8a5df": {
+            "position": [
+                10600000,
+                11600000
+            ]
+        },
+        "b3953860-1e0c-4fd6-8274-985e5dbfe541": {
+            "position": [
+                22900000,
+                7250000
+            ]
+        },
+        "b3be9ac9-b3b3-4b95-93f4-bea3364b10bc": {
+            "position": [
+                23275000,
+                7250000
+            ]
+        },
+        "b49b540a-3b87-4ffc-9e79-f8cf14027f5b": {
+            "position": [
+                13200000,
+                19900000
+            ]
+        },
+        "b588f349-c782-45b7-959d-92742d9c4dbb": {
+            "position": [
+                16050000,
+                15750000
+            ]
+        },
+        "b7878db6-cb0e-4413-9c5e-5c5ce5c8a5b5": {
+            "position": [
+                14200000,
+                15950000
+            ]
+        },
+        "be867433-fd71-4386-a898-3e29debcb49d": {
+            "position": [
+                21000000,
+                8500000
+            ]
+        },
+        "c2f5cee8-4962-4792-b02a-090dd7c3ef5d": {
+            "position": [
+                18550000,
+                13225000
+            ]
+        },
+        "c58de5f7-7c15-4aa9-8ee4-1a656ada0f1e": {
+            "position": [
+                24600000,
+                6480000
+            ]
+        },
+        "cb3a434c-682e-4341-9de8-adfa50fd9541": {
+            "position": [
+                4605000,
+                13400000
+            ]
+        },
+        "d6c128bd-8673-4043-905f-55d32c5decd6": {
+            "position": [
+                32200000,
+                15880000
+            ]
+        },
+        "d702f76f-ab0d-47b1-bf7f-bff45ce6f2dd": {
+            "position": [
+                8455000,
+                7100000
+            ]
+        },
+        "dacdd65c-63d8-42b2-9345-42a93cf9c2e0": {
+            "position": [
+                21150000,
+                12025000
+            ]
+        },
+        "dc2ab82e-ea76-4e0e-88a7-578d4d4df7fe": {
+            "position": [
+                1900000,
+                21650100
+            ]
+        },
+        "dd1dd00b-ce13-467d-9caf-a74911ad8d57": {
+            "position": [
+                16725000,
+                13350000
+            ]
+        },
+        "e0c100c3-039e-428d-9b03-d7148d8fc2a0": {
+            "position": [
+                6955000,
+                9750000
+            ]
+        },
+        "e11328f2-eb78-44ff-81db-7fd5f5d7fe73": {
+            "position": [
+                15500000,
+                14625000
+            ]
+        },
+        "e290be67-6404-411d-bb76-bb7d5535734f": {
+            "position": [
+                20250000,
+                8000000
+            ]
+        },
+        "e72ebd74-164a-401e-895d-74fbdadb8212": {
+            "position": [
+                21750000,
+                8000000
+            ]
+        },
+        "e8083b49-2be7-4a48-bad8-70429776c1a7": {
+            "position": [
+                21800000,
+                5025000
+            ]
+        },
+        "ee0cdadb-a41e-411c-91a1-1dea978a9e43": {
+            "position": [
+                23525000,
+                7500000
+            ]
+        },
+        "ee618ddf-fbcd-43b0-a9f8-ede03b725e58": {
+            "position": [
+                17500000,
+                7750000
+            ]
+        },
+        "f0f4cd81-49d5-4084-b5ea-d175c1a93388": {
+            "position": [
+                18750000,
+                13725000
+            ]
+        },
+        "f3f5475c-2ccf-4882-8066-7d6ca13f4532": {
+            "position": [
+                8255000,
+                10250000
+            ]
+        },
+        "f6212f2e-c85a-420c-8976-655a9469745e": {
+            "position": [
+                7600000,
+                7750000
+            ]
+        },
+        "f6dab71c-0ae5-46dd-93ff-955abde45aab": {
+            "position": [
+                23700000,
+                6450000
+            ]
+        },
+        "f8650e86-a675-45aa-bf35-e8bb9400d027": {
+            "position": [
+                5730000,
+                14610000
+            ]
+        },
+        "f87f8343-4c51-4f2f-b971-4329732564e6": {
+            "position": [
+                18000000,
+                10000000
+            ]
+        },
+        "fd2f8bdc-8bdf-4bfa-ba81-a679235a020a": {
+            "position": [
+                25200000,
+                7080000
+            ]
+        },
+        "fe9e647b-30ae-4acb-9718-aeada161351d": {
+            "position": [
+                23525000,
+                11000000
+            ]
+        }
+    },
+    "keepouts": {},
+    "lines": {},
+    "n_inner_layers": 0,
+    "net_ties": {},
+    "packages": {
+        "003d4fde-5909-4757-8a83-b863146cc392": {
+            "component": "54bd02f9-eaee-4d80-a973-dceb499f3727",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 16384,
+                "mirror": false,
+                "shift": [
+                    15500000,
+                    15200000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a": {
+            "component": "9ce82781-4616-4b1d-89f9-9df8d2364901",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": false,
+            "placement": {
+                "angle": 32768,
+                "mirror": false,
+                "shift": [
+                    19500000,
+                    10000000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "2348c683-aaeb-424c-8edc-0b0df0d6b93d": {
+            "component": "c59114d4-b1cc-4aa6-88f1-ae8cf1bc7637",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": false,
+            "placement": {
+                "angle": 0,
+                "mirror": false,
+                "shift": [
+                    31000000,
+                    12000000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "3a13563b-3f12-4f1f-b8be-19cbc33606df": {
+            "component": "0bc78cb4-8e57-4c05-bf13-d7971ad5cf5d",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 16384,
+                "mirror": false,
+                "shift": [
+                    1900000,
+                    19900000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "593891cc-8a5e-4dc7-93a8-3dc2f4a09577": {
+            "component": "417b3fc1-7b6d-4184-ae1e-31395e7f9ba2",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 16384,
+                "mirror": false,
+                "shift": [
+                    10600000,
+                    12900000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "5f88d24a-63c5-456b-92e0-0dcf25b53b79": {
+            "component": "bc775ca4-cf46-43b8-a0a2-10942e61ed3e",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 0,
+                "mirror": false,
+                "shift": [
+                    21800000,
+                    4600000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "6b227706-a66b-49b7-8a89-a3256edf6baf": {
+            "component": "cfff7ede-b9a8-48df-b834-ba8fcb637983",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 16384,
+                "mirror": false,
+                "shift": [
+                    24600000,
+                    7000000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "8b4e9708-c7cd-44fc-b324-39c7be9b7688": {
+            "component": "d11d5874-8d84-44ca-87a2-cd351dd1c600",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": false,
+            "placement": {
+                "angle": 49152,
+                "mirror": false,
+                "shift": [
+                    3100000,
+                    9500000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "8e587271-015d-491d-87e3-77480c1b9a36": {
+            "component": "87355fce-34db-4fea-b1fd-0c4fb765c464",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 16384,
+                "mirror": false,
+                "shift": [
+                    10600000,
+                    6100000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "b2f7108e-5b20-4c8e-88f7-584a3ea6159e": {
+            "component": "8e953e02-f964-44a2-bb20-05f887e457ab",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 16384,
+                "mirror": false,
+                "shift": [
+                    17750000,
+                    15600000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "d3113203-e532-4707-9c24-f87efaf9e9d0": {
+            "component": "e15341dd-4adb-455f-afef-655349838ea1",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": true,
+            "placement": {
+                "angle": 16384,
+                "mirror": false,
+                "shift": [
+                    14200000,
+                    19900000
+                ]
+            },
+            "smashed": false,
+            "texts": []
+        },
+        "e4b0ca3b-78a3-42e5-b254-4499a57ce798": {
+            "component": "a62b4718-d8a8-41ba-a5eb-20e59e22185c",
+            "fixed": false,
+            "flip": false,
+            "omit_silkscreen": false,
+            "placement": {
+                "angle": 0,
+                "mirror": false,
+                "shift": [
+                    7600000,
+                    19900000
+                ]
+            },
+            "smashed": true,
+            "texts": [
+                "c751e031-261f-41c3-8571-ca390ee5dc18"
+            ]
+        }
+    },
+    "pictures": {},
+    "planes": {
+        "15751dcd-9e7b-4353-8055-76c4bb0d10c8": {
+            "from_rules": true,
+            "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "polygon": "57c3f348-fe12-4c14-8d7a-5a2162865a62",
+            "priority": 0,
+            "settings": {}
+        }
+    },
+    "polygons": {
+        "57c3f348-fe12-4c14-8d7a-5a2162865a62": {
+            "layer": -100,
+            "parameter_class": "",
+            "vertices": [
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        1300000,
+                        300000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        32700000,
+                        300000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        33700000,
+                        1300000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        33700000,
+                        22700000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        32700000,
+                        23700000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        1300000,
+                        23700000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        300000,
+                        22700000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        300000,
+                        1300000
+                    ],
+                    "type": "line"
+                }
+            ]
+        },
+        "f5ff1a0b-a861-4962-bcad-1af8f25af904": {
+            "layer": 100,
+            "parameter_class": "",
+            "vertices": [
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        1000000,
+                        0
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        33000000,
+                        0
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        34000000,
+                        1000000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        34000000,
+                        23000000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        33000000,
+                        24000000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        1000000,
+                        24000000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        0,
+                        23000000
+                    ],
+                    "type": "line"
+                },
+                {
+                    "arc_center": [
+                        0,
+                        0
+                    ],
+                    "arc_reverse": false,
+                    "position": [
+                        0,
+                        1000000
+                    ],
+                    "type": "line"
+                }
+            ]
+        }
+    },
+    "rules": {
+        "clearance_copper": {
+            "58eec8cf-2390-4f4a-8ea3-846e3e9b46ff": {
+                "clearances": [
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "other"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "track"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "pad"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "pad_th"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "via"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "plane"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "hole_pth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "other",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "track"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "pad"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "pad_th"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "via"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "plane"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "hole_pth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "pad"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "pad_th"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "via"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "plane"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "hole_pth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "pad_th"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "via"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "plane"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "hole_pth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "via"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "plane"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "hole_pth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "plane",
+                            "plane"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "plane",
+                            "hole_pth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "plane",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "plane",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "plane",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "plane",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_pth",
+                            "hole_pth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_pth",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_pth",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_pth",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_pth",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_npth",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_npth",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_npth",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "hole_npth",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "board_edge",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "board_edge",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "board_edge",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "text",
+                            "text"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "text",
+                            "net_tie"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "net_tie",
+                            "net_tie"
+                        ]
+                    }
+                ],
+                "enabled": true,
+                "layer": 10000,
+                "match_1": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "match_2": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "order": 0,
+                "routing_offset": 25000
+            }
+        },
+        "clearance_copper_keepout": {
+            "98b1bcc8-910d-42c0-b109-7b1c2ae21853": {
+                "clearances": {},
+                "enabled": true,
+                "match": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "match_keepout": {
+                    "component": "00000000-0000-0000-0000-000000000000",
+                    "keepout_class": "",
+                    "mode": "all"
+                },
+                "order": 0,
+                "routing_offset": 25000
+            }
+        },
+        "clearance_copper_other": {
+            "04f00b23-86a8-4c5b-844f-6e7c1b70c8c3": {
+                "clearances": [
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "track",
+                            "other"
+                        ]
+                    },
+                    {
+                        "clearance": 150000,
+                        "types": [
+                            "track",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 250000,
+                        "types": [
+                            "track",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad",
+                            "other"
+                        ]
+                    },
+                    {
+                        "clearance": 150000,
+                        "types": [
+                            "pad",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 250000,
+                        "types": [
+                            "pad",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "pad_th",
+                            "other"
+                        ]
+                    },
+                    {
+                        "clearance": 150000,
+                        "types": [
+                            "pad_th",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 250000,
+                        "types": [
+                            "pad_th",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "via",
+                            "other"
+                        ]
+                    },
+                    {
+                        "clearance": 150000,
+                        "types": [
+                            "via",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 250000,
+                        "types": [
+                            "via",
+                            "board_edge"
+                        ]
+                    },
+                    {
+                        "clearance": 125000,
+                        "types": [
+                            "plane",
+                            "other"
+                        ]
+                    },
+                    {
+                        "clearance": 150000,
+                        "types": [
+                            "plane",
+                            "hole_npth"
+                        ]
+                    },
+                    {
+                        "clearance": 250000,
+                        "types": [
+                            "plane",
+                            "board_edge"
+                        ]
+                    }
+                ],
+                "enabled": true,
+                "layer": 10000,
+                "match": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "order": 0,
+                "routing_offset": 25000
+            }
+        },
+        "clearance_same_net": {},
+        "clearance_silkscreen_exposed_copper": {
+            "clearance_bottom": 100000,
+            "clearance_top": 100000,
+            "enabled": true,
+            "order": -1,
+            "pads_only": false
+        },
+        "diffpair": {},
+        "height_restrictions": {
+            "enabled": true,
+            "order": -1
+        },
+        "hole_size": {
+            "c2aaed7c-eac9-4b76-84e8-57d79f54c5fd": {
+                "diameter_max": 10000000,
+                "diameter_min": 200000,
+                "enabled": true,
+                "match": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "order": 0
+            }
+        },
+        "layer_pair": {},
+        "parameters": {
+            "courtyard_expansion": 250000,
+            "enabled": true,
+            "hole_solder_mask_expansion": 100000,
+            "order": -1,
+            "paste_mask_contraction": 0,
+            "solder_mask_expansion": 70000,
+            "via_solder_mask_expansion": 100000
+        },
+        "plane": {
+            "dbbb9322-c685-41ee-8d35-0fa99c56bc41": {
+                "enabled": true,
+                "layer": 10000,
+                "match": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "order": 0,
+                "settings": {
+                    "angle": 0,
+                    "connect_style": "solid",
+                    "fill_style": "solid",
+                    "hatch_border_width": 500000,
+                    "hatch_line_spacing": 500000,
+                    "hatch_line_width": 200000,
+                    "keep_orphans": false,
+                    "min_width": 200000,
+                    "n_spokes": 4,
+                    "style": "round",
+                    "text_style": "expand",
+                    "thermal_gap_width": 200000,
+                    "thermal_spoke_width": 200000
+                }
+            }
+        },
+        "shorted_pads": {},
+        "thermals": {},
+        "track_width": {
+            "ee0a7f83-9ba3-4bad-9dd6-d00492aa0fa0": {
+                "enabled": true,
+                "match": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "order": 0,
+                "widths": {
+                    "-100": {
+                        "def": 250000,
+                        "max": 10000000,
+                        "min": 125000
+                    },
+                    "0": {
+                        "def": 250000,
+                        "max": 10000000,
+                        "min": 125000
+                    }
+                }
+            }
+        },
+        "via": {
+            "e28cb3c1-1d0c-4fda-83f0-eed1eb00f168": {
+                "enabled": true,
+                "match": {
+                    "mode": "all",
+                    "net": "00000000-0000-0000-0000-000000000000",
+                    "net_class": "00000000-0000-0000-0000-000000000000",
+                    "net_name_regex": ""
+                },
+                "order": 0,
+                "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+                "parameter_set": {
+                    "hole_diameter": 200000,
+                    "via_diameter": 500000
+                }
+            }
+        },
+        "via_definitions": {
+            "enabled": true,
+            "order": -1,
+            "via_definitions": {}
+        }
+    },
+    "stackup": {
+        "-100": {
+            "substrate_thickness": 0,
+            "thickness": 35000
+        },
+        "0": {
+            "substrate_thickness": 1600000,
+            "thickness": 35000
+        }
+    },
+    "texts": {
+        "b2600f51-c213-4d60-8f80-672c5e22d05b": {
+            "font": "simplex",
+            "from_smash": false,
+            "layer": 20,
+            "origin": "center",
+            "placement": {
+                "angle": 0,
+                "mirror": false,
+                "shift": [
+                    24000000,
+                    21800000
+                ]
+            },
+            "size": 1000000,
+            "text": "USB I/O  REV A",
+            "width": 0
+        },
+        "c751e031-261f-41c3-8571-ca390ee5dc18": {
+            "font": "simplex",
+            "from_smash": true,
+            "layer": 20,
+            "origin": "center",
+            "placement": {
+                "angle": 0,
+                "mirror": false,
+                "shift": [
+                    12200000,
+                    22900000
+                ]
+            },
+            "size": 1000000,
+            "text": "$RD",
+            "width": 150000
+        }
+    },
+    "tracks": {
+        "016683a7-a779-4c2f-ac89-37dfda2dfae6": {
+            "from": {
+                "junc": "88c7d51a-1c0c-4514-a9e1-9fd2d3000c89",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "95ee4b9e-2b2f-47cd-92c8-970d3b7caf03",
+                "pad": null
+            },
+            "width": 400000,
+            "width_from_net_class": false
+        },
+        "01c56968-b872-415d-af7a-b45badf59245": {
+            "from": {
+                "junc": "40e740f7-c552-40fd-aa05-bb93e354916d",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "2b80d17f-3107-4144-8b1f-f56cc8e5282a",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "05ebe2e4-ff32-44dd-8392-f0319060c248": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/dd704ae4-4737-45ff-92f7-4b599d6dcedf"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/e7a0a276-a614-46e4-9397-9d3f9343db9a"
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "060d318d-181a-4bc3-8f23-b68405b576c8": {
+            "from": {
+                "junc": "64ecbb5b-8f20-472e-bb58-0a937934fc1e",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "2348c683-aaeb-424c-8edc-0b0df0d6b93d/37ad2e38-76ac-4a0b-adf3-2500e30336a0"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "075d9cfb-8a4b-46bd-a278-989fa8353abc": {
+            "from": {
+                "junc": "b0e49814-7c4c-419e-9504-374853b8a5df",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "593891cc-8a5e-4dc7-93a8-3dc2f4a09577/63256dd2-2eab-46fe-9201-b2e553476e98"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "0b0732aa-fe6c-462d-b0c5-ba4be5e6cb25": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/f7215973-c1be-4fe4-a91f-cbeb9cc2e4d2"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "8972d204-21d4-4a07-a977-21b5003bf24c",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "0b12a9a1-fee1-4600-b9dc-2d9610f0996a": {
+            "from": {
+                "junc": "dc2ab82e-ea76-4e0e-88a7-578d4d4df7fe",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "3a13563b-3f12-4f1f-b8be-19cbc33606df/a80c8983-726b-40b0-87a2-ef2e6575ff1b"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "0d9053ff-ed74-4829-8751-812efad227fd": {
+            "from": {
+                "junc": "4c47da1d-f704-456d-8199-08b8e9feb2c0",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "b2f7108e-5b20-4c8e-88f7-584a3ea6159e/5eb3d31f-6cc4-43f5-a1e0-6ff6d5834e89"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "0f764485-c859-4ada-8722-2f04a8aa0704": {
+            "from": {
+                "junc": "b009f663-27ba-43a4-8c0d-30ea0ba655d1",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/14489afe-4df0-495e-8399-cf0818be9427"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "0fe5902b-7e9b-46d0-8b13-04c9d83c6278": {
+            "from": {
+                "junc": "29d4667e-0bfd-4366-b084-bf3aad4b2bfd",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "62686142-c836-46c2-accd-ba77a35071d7",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "11bc8eea-384e-46ca-a1ec-eb8c7346ed8b": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/4e4a4c4c-e09e-4ada-8d5d-fdeaf1c61cbd"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "ee618ddf-fbcd-43b0-a9f8-ede03b725e58",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "1235a97e-eed1-43e1-836f-04a6cfca930b": {
+            "from": {
+                "junc": "9c8eabda-1875-4611-8e0e-4434682455f7",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "03e92a33-6ab2-4b24-a6a8-9a6e650ee741",
+                "pad": null
+            },
+            "width": 400000,
+            "width_from_net_class": false
+        },
+        "1f22933a-3fda-49b7-aa5e-97d006f843e0": {
+            "from": {
+                "junc": "8b8bde78-374b-4c62-a425-c281b744c022",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "64ecbb5b-8f20-472e-bb58-0a937934fc1e",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "1f64a399-7951-4ece-9a85-95c418db3ef2": {
+            "from": {
+                "junc": null,
+                "pad": "6b227706-a66b-49b7-8a89-a3256edf6baf/69205d76-735b-4b4e-b3b0-31d90ac2016d"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "f6dab71c-0ae5-46dd-93ff-955abde45aab",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "1fa81f8c-3c0b-4334-979d-8b6375419f43": {
+            "from": {
+                "junc": "d702f76f-ab0d-47b1-bf7f-bff45ce6f2dd",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "88c7d51a-1c0c-4514-a9e1-9fd2d3000c89",
+                "pad": null
+            },
+            "width": 400000,
+            "width_from_net_class": false
+        },
+        "207170d9-6528-4820-a191-d62d264101c0": {
+            "from": {
+                "junc": "e72ebd74-164a-401e-895d-74fbdadb8212",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/20a064d7-8128-4997-9947-2881948e5bd6"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "21df5101-e012-4126-844e-3ebd8cf1d0a2": {
+            "from": {
+                "junc": "9b0a27c0-29e0-4c55-9c29-8c34bdb0d9c9",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "3daa67ab-cd30-4ce3-a110-1a53982b603f",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "21e5bc3e-166e-436c-a712-a49e2b0ad5bf": {
+            "from": {
+                "junc": "9fb1881e-0925-4cc8-9941-e81dd8458083",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "018d6267-8766-4e12-aa83-be86249f87c7",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "249a29a2-c4d3-4bcd-adcf-4ad5cd7437b3": {
+            "from": {
+                "junc": "e290be67-6404-411d-bb76-bb7d5535734f",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/20a064d7-8128-4997-9947-2881948e5bd6"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "26582e66-b6c2-4087-8561-f9fed626ac45": {
+            "from": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/89f802c0-6dc7-407b-a3ed-783c15fbc380"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "d702f76f-ab0d-47b1-bf7f-bff45ce6f2dd",
+                "pad": null
+            },
+            "width": 400000,
+            "width_from_net_class": false
+        },
+        "2784f638-d199-4206-b29c-93a25f501abd": {
+            "from": {
+                "junc": "3aa4f95e-0540-4424-9b8b-37f8156a074e",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "2aa9f5b0-b6c5-48ea-9a1d-17767ac41817",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "28a48e36-e6fb-49ff-8cb3-919fe1c89140": {
+            "from": {
+                "junc": "dacdd65c-63d8-42b2-9345-42a93cf9c2e0",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "8f9c9281-1271-4aee-b8a4-ab7a96034cce",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "28e577c2-8483-4ab8-b314-f927be9c12e1": {
+            "from": {
+                "junc": "018d6267-8766-4e12-aa83-be86249f87c7",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "56879670-8c32-46a8-9f88-4f9b7ea17b9f",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "291a767c-a7f6-4098-acc7-cba28b81df27": {
+            "from": {
+                "junc": "03e92a33-6ab2-4b24-a6a8-9a6e650ee741",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "3a13563b-3f12-4f1f-b8be-19cbc33606df/487097d5-96e7-4e99-841a-42e1abf1d9cc"
+            },
+            "width": 400000,
+            "width_from_net_class": false
+        },
+        "2bf801ac-774f-4238-9cee-fdb0e479b343": {
+            "from": {
+                "junc": "e0c100c3-039e-428d-9b03-d7148d8fc2a0",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/5edf7b1c-0da8-4715-825e-98b440cd1ba6"
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "2e72bf1f-6e78-4afd-91a2-3cebaf3fcdf3": {
+            "from": {
+                "junc": "803b56b4-8f7f-48da-b232-030c3069af0c",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "d3113203-e532-4707-9c24-f87efaf9e9d0/a80c8983-726b-40b0-87a2-ef2e6575ff1b"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "2f3ac702-08d2-411a-8f07-527659368a71": {
+            "from": {
+                "junc": "a0186e8a-1baa-47c0-9e29-c48fbc6eba8f",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/0e9b89cc-8bfe-44e1-9e72-648b1a4886c0"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "384958d4-5104-4848-85a0-c83c2e252f89": {
+            "from": {
+                "junc": "69910fe9-d757-4dfd-b47e-ab0f74ab93fb",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "999bc6ab-7ab4-4c4c-a38d-773f6846a5ce",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "38dc4598-b2f9-40e2-86a7-2c6f707890a7": {
+            "from": {
+                "junc": "fe9e647b-30ae-4acb-9718-aeada161351d",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "ee0cdadb-a41e-411c-91a1-1dea978a9e43",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "3f13a275-b0df-431c-83ea-4b5c1a9ac1f8": {
+            "from": {
+                "junc": "50a901bc-3b49-4802-bb48-454a61569e15",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "cb3a434c-682e-4341-9de8-adfa50fd9541",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "412a4d9d-feae-4c44-9dfd-fa1e7267ebf9": {
+            "from": {
+                "junc": "1defb83c-d151-45cb-9403-6615ac650493",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "dacdd65c-63d8-42b2-9345-42a93cf9c2e0",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "46c0c39f-1be6-42da-a005-774d66d82c74": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/066666e5-3a7f-4c85-9aff-51a30147518d"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/81afb191-1e5b-4e9d-b9ab-bc86d5e7515e"
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "470bbf19-2356-4cad-ba7f-2439714a2a2d": {
+            "from": {
+                "junc": "006daa2c-6ac4-4a28-8bee-6e14c1b1443a",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "e4b0ca3b-78a3-42e5-b254-4499a57ce798/aab39acd-7b1b-4524-a679-931ff77c0e4b"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "4735d382-9a4d-4498-b075-0d05c600b8eb": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/66fc5c79-3076-496f-9efe-55bad52e0a61"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "36d55089-11de-4672-a0f6-a8668d1ee228",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "47c42de9-211a-4115-a0a9-79e689520db1": {
+            "from": {
+                "junc": "239f6fc7-fbf2-495a-b562-6ab8821c8bf4",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/aaa49170-e9e1-4dd8-8c4a-46b3c2ad00d8"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "4ca5c967-e0cd-4e4b-923b-37255766cfe6": {
+            "from": {
+                "junc": "60cd99a2-7ac8-4ecd-8130-e493eabf5369",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "1e0385bc-04c6-4e28-86ca-f3b7510ec8ce",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "4d5e0b23-312f-42fd-b6aa-708299ffb5e1": {
+            "from": {
+                "junc": "8f9c9281-1271-4aee-b8a4-ab7a96034cce",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "2348c683-aaeb-424c-8edc-0b0df0d6b93d/f4f2991b-d46c-492e-b2b6-beacc3120e00"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "4db3c564-9dc5-4cde-96d9-bdda4426b43e": {
+            "from": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/7d960f22-1d86-483c-a26d-0affffd551d2"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "8158f59a-224d-4fdb-83cc-c44807b43709",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "4effc335-996c-4fcb-8e35-1e06556dd89c": {
+            "from": {
+                "junc": "b3be9ac9-b3b3-4b95-93f4-bea3364b10bc",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/ead6e6bc-08d6-4dda-8155-0433e891211d"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "4f86d0ce-1c0e-4432-993b-7be51d83a387": {
+            "from": {
+                "junc": "3f98a30b-eca2-47d0-acc3-eb88e4b8f3f7",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "5f88d24a-63c5-456b-92e0-0dcf25b53b79/dbd0c5ca-3d47-4dc1-9012-bed19d601c53"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "500c8e01-9b60-4b1f-8ae5-e94c7bb49708": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/64bc4405-5a43-4652-b1ab-415ac2d59139"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "f0f4cd81-49d5-4084-b5ea-d175c1a93388",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "5027f16e-34e4-48ae-8b65-dbfd24c6972e": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/2fee81f1-e706-4860-a6f0-07847d4f14e3"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "e11328f2-eb78-44ff-81db-7fd5f5d7fe73",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "51b94d61-2a56-46de-acaf-39651543b54c": {
+            "from": {
+                "junc": "e11328f2-eb78-44ff-81db-7fd5f5d7fe73",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "003d4fde-5909-4757-8a83-b863146cc392/69205d76-735b-4b4e-b3b0-31d90ac2016d"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "52a94048-ee4d-4f6f-b577-6a644dce10b5": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/e33961ba-1b36-4be1-9db6-798e90ffd820"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "1defb83c-d151-45cb-9403-6615ac650493",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "5338786d-da3d-494e-93f0-35164e57b00f": {
+            "from": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/e7a0a276-a614-46e4-9397-9d3f9343db9a"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "5c05e2f5-8c3f-4785-8513-f35ffacfcb4a",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "55ed2417-c419-41da-9576-2e7cbdf490a6": {
+            "from": {
+                "junc": "3d5bf1bc-c070-458a-9d35-751ae8c1120c",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "6773c57c-1569-44c6-97d1-604162f69550",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "590a8d67-3924-4954-ac8c-149b6284e1b1": {
+            "from": {
+                "junc": null,
+                "pad": "003d4fde-5909-4757-8a83-b863146cc392/69205d76-735b-4b4e-b3b0-31d90ac2016d"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "b7878db6-cb0e-4413-9c5e-5c5ce5c8a5b5",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "5a5f0f70-6574-4fae-9eb6-aaf52b0575aa": {
+            "from": {
+                "junc": "5c05e2f5-8c3f-4785-8513-f35ffacfcb4a",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "9c6daf27-3a42-4edb-bd7c-fe6f4e0e46e8",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "5bc335b6-5994-477e-9219-ef1204de793f": {
+            "from": {
+                "junc": "3ae4cf64-90b8-4fd7-9378-45f1ca970194",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "e0c100c3-039e-428d-9b03-d7148d8fc2a0",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "606dfba9-c35d-4a19-bb12-3b590372bba3": {
+            "from": {
+                "junc": "8158f59a-224d-4fdb-83cc-c44807b43709",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "50a901bc-3b49-4802-bb48-454a61569e15",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "649bc01a-b057-4681-a43c-3e041c299602": {
+            "from": {
+                "junc": "dd1dd00b-ce13-467d-9caf-a74911ad8d57",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/2fee81f1-e706-4860-a6f0-07847d4f14e3"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "676115b1-3a01-495d-970f-400db4864ebd": {
+            "from": {
+                "junc": "a375d492-e169-4ae3-bf64-70f3940d604e",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "ab5b5646-e061-4505-9217-aeb3bcec5cc2",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "6778365d-0e99-462a-a5bf-a78d2d24ff3e": {
+            "from": {
+                "junc": "8cff2c1f-6b99-450a-a041-371312f026e7",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "5f88d24a-63c5-456b-92e0-0dcf25b53b79/5eb3d31f-6cc4-43f5-a1e0-6ff6d5834e89"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "67c53374-878c-4e82-8175-6d395c77e227": {
+            "from": {
+                "junc": "4eec1dd5-4193-4729-8466-f429d8609ed9",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "a14ba7bc-1a97-4e99-b3ff-5b495c9e0625",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "69014070-145d-40fc-a727-8c3cd70c43d0": {
+            "from": {
+                "junc": "c2f5cee8-4962-4792-b02a-090dd7c3ef5d",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "9b0a27c0-29e0-4c55-9c29-8c34bdb0d9c9",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "6a74db26-c31f-43ef-9919-1aeca12a4d49": {
+            "from": {
+                "junc": "963ebcf4-a705-4133-b1cc-c60c0b26766e",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "e4b0ca3b-78a3-42e5-b254-4499a57ce798/054f29e1-f03d-4150-926a-789da437d5bd"
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "6ee86e75-c70e-40c5-84f3-819cd33f08ed": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/be4efb91-4674-4382-bc5e-c7492247f2e0"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "60cd99a2-7ac8-4ecd-8130-e493eabf5369",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "6f0f8231-21b6-4e76-8625-695210361836": {
+            "from": {
+                "junc": "105bd4ff-30c9-4d7a-a0b8-eb9fd4e20846",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "a0186e8a-1baa-47c0-9e29-c48fbc6eba8f",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "71c8c016-420d-4c5e-a24f-a7fe46645c38": {
+            "from": {
+                "junc": "fd2f8bdc-8bdf-4bfa-ba81-a679235a020a",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "c58de5f7-7c15-4aa9-8ee4-1a656ada0f1e",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "72a99611-b167-4f85-8f88-1ac47dc81d6a": {
+            "from": {
+                "junc": "f0f4cd81-49d5-4084-b5ea-d175c1a93388",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "69910fe9-d757-4dfd-b47e-ab0f74ab93fb",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "72af90f2-2dfa-4b98-a8f1-cf01cd55b388": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/112de53c-d6fe-4278-bc67-698a4a98eee9"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "71899b85-409e-486f-abe7-2f8f960ebf0c",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "74918e11-aade-41ce-ab9a-c724528e8e83": {
+            "from": {
+                "junc": "cb3a434c-682e-4341-9de8-adfa50fd9541",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "963ebcf4-a705-4133-b1cc-c60c0b26766e",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "751dc077-2b9a-445b-9761-46c7bef5f441": {
+            "from": {
+                "junc": null,
+                "pad": "2348c683-aaeb-424c-8edc-0b0df0d6b93d/7bc2147a-0234-41f6-ab65-444e57a43ce5"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "d6c128bd-8673-4043-905f-55d32c5decd6",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "75bc0995-8cfd-4fd3-a508-6c2f06870388": {
+            "from": {
+                "junc": "4702dd82-ae87-4b3f-b40c-ea68c2598f25",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "f6212f2e-c85a-420c-8976-655a9469745e",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "7765e6d3-56bc-4c16-849a-7d85a71d91e9": {
+            "from": {
+                "junc": "b7878db6-cb0e-4413-9c5e-5c5ce5c8a5b5",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "8aeef29d-0087-4641-9eaa-fcc21a8d3e83",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "7d85a425-885f-4ab7-869a-aa98e4a54846": {
+            "from": {
+                "junc": "ee0cdadb-a41e-411c-91a1-1dea978a9e43",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "b3be9ac9-b3b3-4b95-93f4-bea3364b10bc",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "831c1fe9-c4c7-49df-b3b3-810957bf80f7": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/6da91d7c-191c-41a3-96f8-c4064686d561"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "e290be67-6404-411d-bb76-bb7d5535734f",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "871e0127-5894-4bb3-96fa-ece607d07a1d": {
+            "from": {
+                "junc": "222cfb9f-3177-491c-95a4-40905c2930d8",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "dd1dd00b-ce13-467d-9caf-a74911ad8d57",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "87248569-db0f-41b2-aa7d-618ddcdfabdb": {
+            "from": {
+                "junc": "8ea1ea94-e4dd-4c60-83fa-558b5b1ac30d",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8e587271-015d-491d-87e3-77480c1b9a36/63256dd2-2eab-46fe-9201-b2e553476e98"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "873b5638-340f-4f9e-a316-0da188f4619a": {
+            "from": {
+                "junc": null,
+                "pad": "593891cc-8a5e-4dc7-93a8-3dc2f4a09577/6dd73a26-6e83-43b6-8317-09836acef67d"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "3d5bf1bc-c070-458a-9d35-751ae8c1120c",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "8dd3633a-09a8-4c62-81d7-ad2e8cecb2d2": {
+            "from": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/81afb191-1e5b-4e9d-b9ab-bc86d5e7515e"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "7861e4a9-3987-4835-9109-e7a9920f51bb",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "8e5a0ed6-afcc-463c-99c6-369ab2b2fd52": {
+            "from": {
+                "junc": "7861e4a9-3987-4835-9109-e7a9920f51bb",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "3aa4f95e-0540-4424-9b8b-37f8156a074e",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "8eb40101-e181-436b-a7e9-22403d378806": {
+            "from": {
+                "junc": "8aeef29d-0087-4641-9eaa-fcc21a8d3e83",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "d3113203-e532-4707-9c24-f87efaf9e9d0/487097d5-96e7-4e99-841a-42e1abf1d9cc"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "8eb970e5-2b43-4e83-bdda-a300775e4d01": {
+            "from": {
+                "junc": "0dd9ce97-ebd7-4e1e-9c61-7271c77d1ec8",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/20a064d7-8128-4997-9947-2881948e5bd6"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "94024e32-2372-4da9-a108-9d15e425dda3": {
+            "from": {
+                "junc": "2c1008d3-e36b-4696-8e54-8e2f4de92aec",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/816a3bd1-83c9-4d9e-8810-9e5cb903817e"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "94a1c145-1a5a-4614-a243-27f4bdc7080f": {
+            "from": {
+                "junc": "999bc6ab-7ab4-4c4c-a38d-773f6846a5ce",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "c2f5cee8-4962-4792-b02a-090dd7c3ef5d",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "95755646-38d3-4f8c-bd42-f39e1754905c": {
+            "from": {
+                "junc": "9ee560e2-ae29-4d32-9dc9-eadffff15a97",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/0919fdcf-4fec-4a0b-8cd4-38e68d83af3c"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "95cd8766-112c-4601-82d7-36b8549cdb1e": {
+            "from": {
+                "junc": "ab5b5646-e061-4505-9217-aeb3bcec5cc2",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "2348c683-aaeb-424c-8edc-0b0df0d6b93d/7de8ad61-d839-4bad-85e8-5b3d093d4d6c"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "95f6df6a-3511-4792-8b37-d40f339667e3": {
+            "from": {
+                "junc": "f3f5475c-2ccf-4882-8066-7d6ca13f4532",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/c1de7d0a-458a-4105-85b6-7aa456c141b2"
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "9a8c20cf-fdfc-4129-85a4-ed938826f348": {
+            "from": {
+                "junc": "b588f349-c782-45b7-959d-92742d9c4dbb",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "003d4fde-5909-4757-8a83-b863146cc392/3dea6323-9c61-422c-ad53-770cdf22ce12"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "9c0eb72b-5048-448e-ae99-2d429d4bf1ae": {
+            "from": {
+                "junc": "b3953860-1e0c-4fd6-8274-985e5dbfe541",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/ead6e6bc-08d6-4dda-8155-0433e891211d"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "9e359545-4dd6-448c-9be4-3c668765f2c8": {
+            "from": {
+                "junc": null,
+                "pad": "e4b0ca3b-78a3-42e5-b254-4499a57ce798/054f29e1-f03d-4150-926a-789da437d5bd"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "9c8eabda-1875-4611-8e0e-4434682455f7",
+                "pad": null
+            },
+            "width": 400000,
+            "width_from_net_class": false
+        },
+        "a15f107a-5c98-4d1d-9b9b-63cab2cbe4d1": {
+            "from": {
+                "junc": "e8083b49-2be7-4a48-bad8-70429776c1a7",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "29d4667e-0bfd-4366-b084-bf3aad4b2bfd",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "a3422e4c-6d9d-42cd-aab3-e105ef15b623": {
+            "from": {
+                "junc": "36d55089-11de-4672-a0f6-a8668d1ee228",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "e8083b49-2be7-4a48-bad8-70429776c1a7",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "a4d7cd37-ac74-453a-8d16-3b843f2f6998": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/70fcf8d1-aadf-41a9-ba38-e897a500b816"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "3f98a30b-eca2-47d0-acc3-eb88e4b8f3f7",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "a7864e11-77f6-47e4-917d-c749f153be77": {
+            "from": {
+                "junc": "ee618ddf-fbcd-43b0-a9f8-ede03b725e58",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/20a064d7-8128-4997-9947-2881948e5bd6"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "acef846e-beba-449d-a70b-4facd2056e9b": {
+            "from": {
+                "junc": "95ee4b9e-2b2f-47cd-92c8-970d3b7caf03",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "e4b0ca3b-78a3-42e5-b254-4499a57ce798/054f29e1-f03d-4150-926a-789da437d5bd"
+            },
+            "width": 400000,
+            "width_from_net_class": false
+        },
+        "ae02687d-0a4f-4d1f-85ad-7da5ca0155c0": {
+            "from": {
+                "junc": null,
+                "pad": "8e587271-015d-491d-87e3-77480c1b9a36/6dd73a26-6e83-43b6-8317-09836acef67d"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "4702dd82-ae87-4b3f-b40c-ea68c2598f25",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "aebe4e54-5242-42b1-8b84-96d4eb8fffed": {
+            "from": {
+                "junc": null,
+                "pad": "e4b0ca3b-78a3-42e5-b254-4499a57ce798/41454731-8468-4e57-be99-a40cff48376c"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "e4b0ca3b-78a3-42e5-b254-4499a57ce798/bd48c805-e32c-4720-a532-f40c01052ca6"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "b05ec1a5-c174-41e2-80a7-e1e651d6ff34": {
+            "from": {
+                "junc": "56879670-8c32-46a8-9f88-4f9b7ea17b9f",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/be4efb91-4674-4382-bc5e-c7492247f2e0"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "b0b5eb21-632c-41b4-83ea-1e4a167b67d6": {
+            "from": {
+                "junc": "6773c57c-1569-44c6-97d1-604162f69550",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "105bd4ff-30c9-4d7a-a0b8-eb9fd4e20846",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "b1a24fe4-637b-428a-b297-c75ddfee101e": {
+            "from": {
+                "junc": "f6212f2e-c85a-420c-8976-655a9469745e",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/6717e49f-5065-4782-854d-a55895f28a86"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "b4d9959f-6c57-461b-9bec-ce51dbba3f2d": {
+            "from": {
+                "junc": "2b80d17f-3107-4144-8b1f-f56cc8e5282a",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "fd2f8bdc-8bdf-4bfa-ba81-a679235a020a",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "b4fcf2a6-1df4-4a0a-a195-a53ebb194bc1": {
+            "from": {
+                "junc": "62686142-c836-46c2-accd-ba77a35071d7",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "9fb1881e-0925-4cc8-9941-e81dd8458083",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "b5968f63-96e8-4e61-8a77-13d7a6fa35aa": {
+            "from": {
+                "junc": "8972d204-21d4-4a07-a977-21b5003bf24c",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "fe9e647b-30ae-4acb-9718-aeada161351d",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "bd69cba9-c07a-4604-8678-1285b5a754bb": {
+            "from": {
+                "junc": "f6dab71c-0ae5-46dd-93ff-955abde45aab",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "b3953860-1e0c-4fd6-8274-985e5dbfe541",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "c1427d78-b3cd-4e38-811a-f7dcbfa577d3": {
+            "from": {
+                "junc": "2ce05fd4-ab18-45f8-a31e-1ffcb4f64ae5",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "8b8bde78-374b-4c62-a425-c281b744c022",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "c78abff1-d148-4aed-ab90-454c56e169a7": {
+            "from": {
+                "junc": null,
+                "pad": "e4b0ca3b-78a3-42e5-b254-4499a57ce798/bd48c805-e32c-4720-a532-f40c01052ca6"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "b49b540a-3b87-4ffc-9e79-f8cf14027f5b",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "cc6e0cca-9903-4978-bccc-8ebfb641e306": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/e95c6c49-b2a2-49cf-bd27-e87849b2d4b1"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "0dd9ce97-ebd7-4e1e-9c61-7271c77d1ec8",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "d105a1c3-b396-4471-a580-8775ad3fc262": {
+            "from": {
+                "junc": "3daa67ab-cd30-4ce3-a110-1a53982b603f",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "2ce05fd4-ab18-45f8-a31e-1ffcb4f64ae5",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "d6290d67-be62-455b-a33e-af6546fe8b7d": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/53b67a10-187f-458d-bf09-d34b9681278e"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "e72ebd74-164a-401e-895d-74fbdadb8212",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "d7d89f72-dab6-4864-a1cf-bb40b5181b68": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/1c4cbd0a-c63c-4ffa-9140-8648518029a6"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "b2f7108e-5b20-4c8e-88f7-584a3ea6159e/dbd0c5ca-3d47-4dc1-9012-bed19d601c53"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "d7db96ac-379e-4a0e-8aa9-98830cb1ca08": {
+            "from": {
+                "junc": "d6c128bd-8673-4043-905f-55d32c5decd6",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "4eec1dd5-4193-4729-8466-f429d8609ed9",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "d7ed2474-bad7-468f-b774-4811875d3c4d": {
+            "from": {
+                "junc": "2aa9f5b0-b6c5-48ea-9a1d-17767ac41817",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "f3f5475c-2ccf-4882-8066-7d6ca13f4532",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        },
+        "dbad6535-a20f-423f-a7c6-c54de3b9b165": {
+            "from": {
+                "junc": "a14ba7bc-1a97-4e99-b3ff-5b495c9e0625",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "40e740f7-c552-40fd-aa05-bb93e354916d",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "dbbd5b4e-e962-498f-b299-7359fe059377": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/1a20aaa0-2155-47ea-8063-6b3a13617e98"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "4041c78d-4239-4ea6-974b-e14d5c50138e",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "e542d5f0-592b-454e-bc68-276dc5b90488": {
+            "from": {
+                "junc": "71899b85-409e-486f-abe7-2f8f960ebf0c",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "a375d492-e169-4ae3-bf64-70f3940d604e",
+                "pad": null
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "e95c25ab-a859-4296-a9c8-566d69448ba3": {
+            "from": {
+                "junc": "f8650e86-a675-45aa-bf35-e8bb9400d027",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/0cc52dd7-75dc-41a9-9f67-a5578ef04612"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "f6612236-b6e5-45e9-a13d-94512576afb8": {
+            "from": {
+                "junc": "4041c78d-4239-4ea6-974b-e14d5c50138e",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/20a064d7-8128-4997-9947-2881948e5bd6"
+            },
+            "width": 200000,
+            "width_from_net_class": false
+        },
+        "f6ad8f5b-61d6-4014-a023-fb498a6d6120": {
+            "from": {
+                "junc": "00459ef6-fd58-43d5-b3ae-14cb367be191",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "6b227706-a66b-49b7-8a89-a3256edf6baf/3dea6323-9c61-422c-ad53-770cdf22ce12"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "f886e160-6028-41b9-b3db-37008bf9b05b": {
+            "from": {
+                "junc": "c58de5f7-7c15-4aa9-8ee4-1a656ada0f1e",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "6b227706-a66b-49b7-8a89-a3256edf6baf/69205d76-735b-4b4e-b3b0-31d90ac2016d"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "fab9575a-d45c-443c-a336-2b75a88592ad": {
+            "from": {
+                "junc": "b49b540a-3b87-4ffc-9e79-f8cf14027f5b",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "8aeef29d-0087-4641-9eaa-fcc21a8d3e83",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "fb5900e2-3b09-49ac-980c-396048390591": {
+            "from": {
+                "junc": "8aeef29d-0087-4641-9eaa-fcc21a8d3e83",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "d3113203-e532-4707-9c24-f87efaf9e9d0/487097d5-96e7-4e99-841a-42e1abf1d9cc"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "fcac6844-88b9-4906-b2d6-48c4d9e87323": {
+            "from": {
+                "junc": "1e0385bc-04c6-4e28-86ca-f3b7510ec8ce",
+                "pad": null
+            },
+            "layer": -100,
+            "locked": false,
+            "to": {
+                "junc": "222cfb9f-3177-491c-95a4-40905c2930d8",
+                "pad": null
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "fdcc5989-3b81-425e-b360-8a2645782edc": {
+            "from": {
+                "junc": "968b83da-3e39-488c-bac6-120ec64589be",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "8b4e9708-c7cd-44fc-b324-39c7be9b7688/5cab3cdb-cec7-4b21-9980-f0fe1384bc42"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "fe217f16-1f32-45f3-9f0d-dcf69b234b0e": {
+            "from": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/ead6e6bc-08d6-4dda-8155-0433e891211d"
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": null,
+                "pad": "1e0b0fea-c3b0-46e9-9f27-8876a7f5be3a/66fc5c79-3076-496f-9efe-55bad52e0a61"
+            },
+            "width": 300000,
+            "width_from_net_class": false
+        },
+        "ffd9fcd0-f70b-4981-bfd5-b84b600c12dc": {
+            "from": {
+                "junc": "9c6daf27-3a42-4edb-bd7c-fe6f4e0e46e8",
+                "pad": null
+            },
+            "layer": 0,
+            "locked": false,
+            "to": {
+                "junc": "3ae4cf64-90b8-4fd7-9378-45f1ca970194",
+                "pad": null
+            },
+            "width": 250000,
+            "width_from_net_class": false
+        }
+    },
+    "type": "board",
+    "uuid": "26507e97-32bc-4423-a220-f9f7ab5c08ac",
+    "version": 21,
+    "vias": {
+        "06e61929-2b48-41bb-a3d5-2ba0252a488e": {
+            "from_rules": true,
+            "junction": "b588f349-c782-45b7-959d-92742d9c4dbb",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "0cc8646c-26ba-42cf-85ef-50bbb3d4abcc": {
+            "from_rules": true,
+            "junction": "2c1008d3-e36b-4696-8e54-8e2f4de92aec",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "15dc1e73-5f59-4550-bff1-e43b4741116e": {
+            "from_rules": true,
+            "junction": "a02913f9-f413-4aa0-87c1-a4be47728c36",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "2caabfb6-c14f-44cf-aa20-826975378456": {
+            "from_rules": true,
+            "junction": "60cd99a2-7ac8-4ecd-8130-e493eabf5369",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "388b4851-3abc-457f-8271-d604d5058b34": {
+            "from_rules": true,
+            "junction": "4c47da1d-f704-456d-8199-08b8e9feb2c0",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "45ea3a1c-8079-48a1-be69-f5f6a6d380db": {
+            "from_rules": true,
+            "junction": "00459ef6-fd58-43d5-b3ae-14cb367be191",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "48a8e4cf-d755-4f56-aca0-9c76f9613209": {
+            "from_rules": true,
+            "junction": "239f6fc7-fbf2-495a-b562-6ab8821c8bf4",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "49549a03-2b6b-4d97-a79c-77605ed421ce": {
+            "from_rules": true,
+            "junction": "8cff2c1f-6b99-450a-a041-371312f026e7",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "4f67873c-e9b3-42ff-8d8c-543ed0350e90": {
+            "from_rules": true,
+            "junction": "d702f76f-ab0d-47b1-bf7f-bff45ce6f2dd",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "50d4b9eb-99be-48f3-8596-65e053da47e9": {
+            "from_rules": true,
+            "junction": "be867433-fd71-4386-a898-3e29debcb49d",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "5d6d5f2f-0fd3-41ed-aced-24ae3f43dac7": {
+            "from_rules": true,
+            "junction": "37794c09-5b39-411a-a367-5083179cefe9",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "5e1021ab-4731-4a74-aaec-ebf083947a00": {
+            "from_rules": true,
+            "junction": "f87f8343-4c51-4f2f-b971-4329732564e6",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "5ec93688-3ef5-4e8d-8f68-c25e3225ed27": {
+            "from_rules": true,
+            "junction": "f8650e86-a675-45aa-bf35-e8bb9400d027",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "72b3e8f0-4893-4b91-9cfd-396bf6305559": {
+            "from_rules": true,
+            "junction": "b0e49814-7c4c-419e-9504-374853b8a5df",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "79feb598-9368-4f49-bf66-7b45d9374d57": {
+            "from_rules": true,
+            "junction": "7f7392e3-a9c9-43aa-879f-561d12cb266e",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "8eafc080-2290-4d49-bb70-e168382b3326": {
+            "from_rules": true,
+            "junction": "9ee560e2-ae29-4d32-9dc9-eadffff15a97",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "8ec993fb-0d26-410d-8c8f-7ce207a41210": {
+            "from_rules": true,
+            "junction": "1defb83c-d151-45cb-9403-6615ac650493",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "923e5c80-39de-419c-929e-18440ebdcf9d": {
+            "from_rules": true,
+            "junction": "93ea3e93-7fc5-4414-8aba-f340e4a609c0",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "9de46f90-bd05-4ec7-b402-29418c94f6c1": {
+            "from_rules": true,
+            "junction": "af31bf8e-2706-4ec7-9344-84d685c98061",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "ace0096b-10ca-4fda-8c6f-7fb0db57bb16": {
+            "from_rules": true,
+            "junction": "dc2ab82e-ea76-4e0e-88a7-578d4d4df7fe",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "ca30984e-4402-47f0-a778-d7f8154829ab": {
+            "from_rules": true,
+            "junction": "632c8aad-0b16-447f-99ac-77df14a15b3a",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "ce1cccf1-ad94-46d4-94f2-b1d6f2fea4d4": {
+            "from_rules": true,
+            "junction": "88c7d51a-1c0c-4514-a9e1-9fd2d3000c89",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "db268e40-be38-4cf0-bcc2-a8ac6d64b8b0": {
+            "from_rules": true,
+            "junction": "803b56b4-8f7f-48da-b232-030c3069af0c",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "dbcf47c3-0fc7-4d57-924d-3f31b795f373": {
+            "from_rules": true,
+            "junction": "999bc6ab-7ab4-4c4c-a38d-773f6846a5ce",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "e350a215-2df9-49d2-aa56-e84e6e3bb8e8": {
+            "from_rules": true,
+            "junction": "968b83da-3e39-488c-bac6-120ec64589be",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "e35b919a-7cbc-41b8-b931-ce1daebec7cb": {
+            "from_rules": true,
+            "junction": "222cfb9f-3177-491c-95a4-40905c2930d8",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "ea5a85e1-1ac5-44f7-990e-31bb56910cd5": {
+            "from_rules": true,
+            "junction": "a0f0f3cc-da03-43b4-b9f8-89ce49214fb3",
+            "locked": false,
+            "net_set": "d0246b43-3a68-47b5-93e0-516dfb75a4d8",
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "ecf8b966-8a09-4f9f-8d3d-41666428e891": {
+            "from_rules": true,
+            "junction": "b009f663-27ba-43a4-8c0d-30ea0ba655d1",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "ed1e114e-35f2-4be6-be87-a8d67ed757a4": {
+            "from_rules": true,
+            "junction": "006daa2c-6ac4-4a28-8bee-6e14c1b1443a",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        },
+        "f92d534f-2116-4962-8e5c-35efcfd91a50": {
+            "from_rules": true,
+            "junction": "8ea1ea94-e4dd-4c60-83fa-558b5b1ac30d",
+            "locked": false,
+            "padstack": "8b6dee4b-af88-4c0f-b38b-c5364649e65e",
+            "parameter_set": {
+                "hole_diameter": 200000,
+                "via_diameter": 500000
+            },
+            "source": "rules"
+        }
+    }
+}

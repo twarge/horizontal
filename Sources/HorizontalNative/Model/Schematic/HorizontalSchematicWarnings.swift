@@ -159,6 +159,14 @@ enum HorizontalSchematicWarnings {
             }
         }
         for line in sheet.netLines where key(line.from) == key(line.to) { warn(line.from, "Zero length line") }
+        // Horizon draws a ground or earth symbol hanging down and marks it
+        // turned any other way, an upside-down ground most often, where a
+        // supply wants a dot or an antenna (`Canvas::render(const PowerSymbol &)`).
+        for symbol in sheet.powerSymbols where symbol.orientation != "down" {
+            guard let point = sheet.junctions[symbol.junctionID] else { continue }
+            let style = symbol.netID.flatMap { sheet.netDetails[$0]?.powerSymbolStyle } ?? "gnd"
+            if style == "gnd" || style == "earth" { warn(point, "Unsupported orientation", net: symbol.netID) }
+        }
 
         let electricalKeys = Set(sheet.netLines.flatMap { [key($0.from), key($0.to)] }
             + sheet.netLabels.map { key($0.position) } + sheet.busLabels.map { key($0.position) }

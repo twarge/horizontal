@@ -13,6 +13,9 @@ import AppKit
 final class HorizontalCursorInput {
     private var storedLocation: CGPoint?
     @ObservationIgnored private var suppressedUntil = Date.distantPast
+    /// A screenshot is the same wherever the mouse is resting, so screenshot
+    /// mode takes no pointer: no crosshair, readout or hover.
+    @ObservationIgnored private let ignoresPointer = HorizontalScreenshotMode.isOn
 
     /// Publishes only on an actual change, so repeated same-position pointer events
     /// (a stationary cursor that keeps firing) don't re-render the layer for nothing.
@@ -31,7 +34,7 @@ final class HorizontalCursorInput {
     /// testing along with the visual cursor update.
     @discardableResult
     func updateLocation(_ newValue: CGPoint?) -> Bool {
-        if newValue != nil, Date() < suppressedUntil { return false }
+        if newValue != nil, ignoresPointer || Date() < suppressedUntil { return false }
         guard newValue != storedLocation else { return true }
         storedLocation = newValue
         return true

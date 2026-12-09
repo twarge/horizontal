@@ -3275,6 +3275,7 @@ struct HorizontalIPadProjectView: View {
         // The document that just came up is the one in front.
         HorizontalDispatchSession.shared.noteLiveDocumentInFront(handle: handle)
         voiceControl.attach(handle: handle)
+        HorizontalScreenshotMode.documentOpened(handle: handle)
     }
 
     private func unregisterLiveDocument() {
@@ -3284,6 +3285,7 @@ struct HorizontalIPadProjectView: View {
         voiceControl.detach()
         HorizontalDispatchSession.shared.unregisterLive(handle: liveHandle)
         self.liveHandle = nil
+        HorizontalScreenshotMode.documentClosed()
     }
 
 

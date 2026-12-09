@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 @MainActor
 final class HorizontalNativeAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // A screenshot's document comes from the script, and neither an Open
+        // panel nor the pool offer belongs in front of it.
+        guard !HorizontalScreenshotMode.isOn else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Self.hasVisibleDocumentWindow else {
