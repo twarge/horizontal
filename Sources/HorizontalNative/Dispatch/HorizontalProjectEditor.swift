@@ -2076,6 +2076,10 @@ final class HorizontalProjectEditor {
         switch kind {
         case "power":
             if let style = params.string("style") { mark["style"] = style }
+            // Horizon draws ground and earth hanging down only: off a pin
+            // pointing sideways the symbol hangs below the stub's end.
+            let style = params.string("style") ?? nets()[net]?.string("power_symbol_style") ?? "gnd"
+            if (style == "gnd" || style == "earth") && (facing == "left" || facing == "right") { mark["orientation"] = "down" }
             placed = try placePowerSymbol(mark)
         case "label":
             if let size = params.double("size_mm") { mark["size_mm"] = size }
