@@ -75,10 +75,10 @@ claude plugin install horizontal@twarge
 
 The README's screenshots, in `docs/screenshots/`, are made by
 `scripts/screenshots.sh`; `make screenshots` runs it and installs what it
-makes. It builds the app, opens the demo project in the iPhone simulator and
-on the Mac, in light and dark, and captures each shot; its header says what
-it needs and which shots are still made by hand. The Mac shots take over the
-screen for a few minutes and need it unlocked.
+makes. It builds the app, opens the demo project in the iPhone and iPad
+simulators and on the Mac, in light and dark, and captures each shot; its
+header says what it needs and which shots it can't make. The Mac shots take
+over the screen for a few minutes and need it unlocked.
 
 The demo, `scripts/screenshots/demo/sensor-node.horizontal`, is a made-up
 board built from horizon-pool parts by `scripts/screenshots/make-demo-board.py`.

@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Regenerates Horizontal's screenshots, light and dark, on the iPhone and the
-# Mac.
+# Regenerates Horizontal's screenshots, light and dark, on the iPhone, the
+# iPad and the Mac.
 #
-#   scripts/screenshots.sh [-o <folder>] [--no-build] [--install] [iphone] [macos]
+#   scripts/screenshots.sh [-o <folder>] [--no-build] [--install] [iphone] [ipad] [macos]
 #
 # Each run builds the app and captures every shot below in both appearances.
 # The shots are of scripts/screenshots/demo/sensor-node.horizontal, a small
@@ -15,12 +15,10 @@
 # them. scripts/screenshots/kit.sh has the rest: the options, where files go,
 # and what the Mac shots need. `make screenshots` runs it with --install.
 #
-# Not made here, and not in docs/screenshots: the web page's iPad shots
-# (Horizontal-iPad-Board and -Schematic) are in landscape, and nothing turns a
-# simulator without a window in Xcode 27 (simctl cannot, and iPadOS ignores an
-# app's own request). When something can, add "ipad" with
-# IPAD="iPad Pro 13-inch (M5)" and the Mac's shots; kit_frame already frames
-# a landscape capture.
+# The iPad's shot is in portrait. The old web page's landscape iPad shots
+# (Horizontal-iPad-Board and -Schematic) are not made, and not in
+# docs/screenshots: nothing turns a simulator without a window in Xcode 27
+# (simctl cannot, and iPadOS ignores an app's own request).
 #
 # The Mac's screen has to be unlocked for the Mac shots; the script stops
 # with a message if it is not.
@@ -28,7 +26,7 @@ set -euo pipefail
 cd "${0:A:h}/.."
 
 APP=Horizontal
-PLATFORMS=(iphone macos)
+PLATFORMS=(iphone ipad macos)
 source scripts/screenshots/kit.sh
 kit_start "$@"
 
@@ -37,6 +35,7 @@ BUNDLE_ID=com.twarge.app.horizontal
 DERIVED=build/ScreenshotsDerivedData
 DEMO=scripts/screenshots/demo/sensor-node.horizontal
 IPHONE="iPhone 17 Pro"                    # 1206x2622, the App Store's 6.3-inch size
+IPAD="iPad Pro 13-inch (M5)"              # 2064x2752 in portrait, the App Store's 13-inch size
 
 # The microcontroller and its decoupling capacitors: on the board, framed by
 # the capacitors either side of it; on its sheet, with those above and below;
@@ -59,6 +58,9 @@ IPHONE_SHOTS=(
     "Board|-ScreenshotPanes board -ScreenshotFrame $QFN_BOARD"
     "Voice|-ScreenshotPanes board -ScreenshotFrame $QFN_BOARD -ScreenshotVoice Highlight_C_203_and_C_205."
 )
+IPAD_SHOTS=(
+    "|-ScreenshotPanes schematic,board -ScreenshotSheet MCU -ScreenshotSelect U201 -ScreenshotFrame $QFN_BOTH"
+)
 # Arguments are split at spaces; an underscore in one stands for a space.
 
 # What every launch has: screenshot mode, the theme, and no offer of Horizon's
@@ -75,9 +77,9 @@ shot_words() {
     done
 }
 
-# --- iPhone ------------------------------------------------------------------------
+# --- iPhone and iPad ---------------------------------------------------------------
 
-if kit_wants iphone && (( KIT_BUILD )); then
+if { kit_wants iphone || kit_wants ipad } && (( KIT_BUILD )); then
     kit_step "Building for the iOS Simulator"
     xcodebuild -project Horizontal.xcodeproj -scheme Horizontal -configuration Debug \
         -destination 'generic/platform=iOS Simulator' -derivedDataPath $DERIVED -quiet build
@@ -123,9 +125,12 @@ sim_shot() {
     kit_fail "the demo never opened for $out"
 }
 
-if kit_wants iphone; then
-    kit_step "Preparing $APP Screenshots ($IPHONE)"
-    udid=$(kit_sim "$IPHONE")
+# sim_platform <platform> <name in the file names> <device type> <shots...>
+sim_platform() {
+    local platform=$1 label=$2 device=$3 udid look entry name arguments; shift 3
+    kit_wants $platform || return 0
+    kit_step "Preparing $APP Screenshots ($device)"
+    udid=$(kit_sim "$device")
     kit_sim_install $udid $DERIVED/Build/Products/Debug-iphonesimulator/Horizontal.app
     for look in $APPEARANCES; do
         # Switched with the app closed, and given time to finish redrawing:
@@ -133,17 +138,20 @@ if kit_wants iphone; then
         xcrun simctl terminate $udid $BUNDLE_ID 2>/dev/null || true
         kit_sim_appearance $udid $look
         sleep 10
-        for entry in $IPHONE_SHOTS; do
+        for entry in "$@"; do
             IFS='|' read -r name arguments <<< "$entry"
-            kit_step "iPhone $look ${name:-main}"
-            sim_shot $udid "$(kit_name iPhone "$name" $look)" "$IPHONE" \
+            kit_step "$label $look ${name:-main}"
+            sim_shot $udid "$(kit_name $label "$name" $look)" "$device" \
                 "${(@f)$(common_arguments $look)}" "${(@f)$(shot_words "$arguments")}"
         done
     done
     xcrun simctl terminate $udid $BUNDLE_ID 2>/dev/null || true
     kit_sim_appearance $udid light
     xcrun simctl shutdown $udid 2>/dev/null || true
-fi
+}
+
+sim_platform iphone iPhone "$IPHONE" "${IPHONE_SHOTS[@]}"
+sim_platform ipad iPad "$IPAD" "${IPAD_SHOTS[@]}"
 
 # --- Mac ---------------------------------------------------------------------------
 
