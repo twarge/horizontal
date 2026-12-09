@@ -6,8 +6,6 @@
   </a>
 </p>
 
-> Horizontal is a work in progress. Don't use it for production work, and keep backups of anything you open with it.
-
 Horizontal designs printed circuit boards on the Mac, iPad and iPhone. It opens and edits [Horizon EDA](https://horizon-eda.org) projects (`.hprj` and `.horizontal`) and writes them as Horizon does. It needs macOS 27, iPadOS 27 or iOS 27.
 
 <picture>
