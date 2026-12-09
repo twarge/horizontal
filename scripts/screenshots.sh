@@ -161,7 +161,7 @@ if kit_wants macos; then
         xcodebuild -project Horizontal.xcodeproj -scheme Horizontal -configuration Debug -destination platform=macOS \
             -derivedDataPath $DERIVED CODE_SIGNING_ALLOWED=NO -quiet build
     fi
-    # The kit's Mac lock, taken here: kit_mac_lock (KIT_VERSION=1) sets its
+    # The kit's Mac lock, taken here: kit_mac_lock (KIT_VERSION=1 and 2) sets its
     # EXIT trap inside a function, and zsh runs such a trap as the function
     # returns, which would let the lock go at once. Set at the top level, the
     # trap holds the lock until the script exits.
@@ -182,7 +182,7 @@ if kit_wants macos; then
         || kit_fail "the Mac's screen is locked: unlock it and run '${0:t} --no-build macos'"
 
     app=$(kit_mac_copy $DERIVED/Build/Products/Debug/Horizontal.app $BUNDLE_ID.screenshots)
-    # kit_mac_shot (KIT_VERSION=1) looks for the app with `pgrep | head`,
+    # kit_mac_shot (KIT_VERSION=1 and 2) looks for the app with `pgrep | head`,
     # which under pipefail ends the script, saying nothing, when the app is
     # not up at the first look.
     set +o pipefail
