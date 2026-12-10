@@ -285,6 +285,10 @@ As built (Design ▸ Tune Track, or the board rail's Tune track button):
   spacing, the target and where it comes from, and the readout: the net, its
   length now, the tuned length, the cells and how many slots were blocked, and
   what the tune does or why it doesn't.
+- As the cursor stretches the meander far enough to reach the target, the
+  canvas plays a haptic: a level-change tap on a Force Touch trackpad, a path
+  completed on Apple Pencil Pro (`BoardTuneState.reachesTarget`,
+  `HorizontalCanvasHaptics`). Settings ▸ Canvas ▸ Haptic Feedback turns it off.
 - A second click lays it as one undo step: the track replaced by the chain of
   tracks and junctions, each the track's width, layer and net, its width from
   the rules if the original's was (`widthFromRules`), an arc stored from the end

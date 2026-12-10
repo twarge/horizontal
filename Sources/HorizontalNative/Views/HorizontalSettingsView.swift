@@ -9,6 +9,7 @@ struct HorizontalSettingsView: View {
     @AppStorage(HorizontalRulesCheckDefaults.checksAutomaticallyKey) private var checksRulesAutomatically = true
     @AppStorage(HorizontalExportDefaults.updatesOnCloseKey) private var updatesExportsOnClose = false
     @AppStorage(HorizontalSpotlightFraming.framesEveryViewKey) private var spotlightFramesEveryView = HorizontalSpotlightFraming.framesEveryViewByDefault
+    @AppStorage(HorizontalHapticDefaults.enabledKey) private var playsHaptics = HorizontalHapticDefaults.enabledByDefault
 
     var body: some View {
         Form {
@@ -75,6 +76,11 @@ struct HorizontalSettingsView: View {
                 Toggle("Show Hover Popover", isOn: appearanceSettings.hoverPopoverBinding())
 
                 Toggle("Show the Spotlight in Every View", isOn: $spotlightFramesEveryView)
+
+                // A tap as the cursor snaps to a pin, pad or track while a
+                // tool or a move is under way, and when a tune reaches its
+                // target: on a Force Touch trackpad, or an Apple Pencil Pro.
+                Toggle("Haptic Feedback", isOn: $playsHaptics)
 
                 // As in the rules results sidebar: with the warnings off the
                 // checks pause, and Check Rules Automatically hides.

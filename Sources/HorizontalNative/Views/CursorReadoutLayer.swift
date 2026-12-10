@@ -485,28 +485,28 @@ struct CursorReadoutLayer: View {
         let index = snapIndexCache.index(for: snapTargets)
 
         if let exactTarget = index.exactMatch(gridPoint) {
-            return HorizontalSnappedCursor(point: exactTarget, isTarget: true)
+            return HorizontalSnappedCursor(point: exactTarget, target: .point(exactTarget))
         }
 
         if let nearestTarget = nearestSnapTarget(index: index, to: location, transform: transform) {
-            return HorizontalSnappedCursor(point: nearestTarget, isTarget: true)
+            return HorizontalSnappedCursor(point: nearestTarget, target: .point(nearestTarget))
         }
 
         // No end, via or pad near: the middle of a track under the pointer,
         // which the grid alone reaches only where a grid point lies on it.
         if !snapTracks.isEmpty {
             let radius = snapRadius(at: location, transform: transform)
-            if let onTrack = trackSnapIndexCache.index(for: snapTracks).snap(
+            if let onTrack = trackSnapIndexCache.index(for: snapTracks).snapOnTrack(
                 pointer: worldPoint,
                 gridPoint: grid == nil ? nil : gridPoint,
                 reach: radius * 8 / 30,
                 gridReach: radius
             ) {
-                return HorizontalSnappedCursor(point: onTrack, isTarget: true)
+                return HorizontalSnappedCursor(point: onTrack.point, target: .track(onTrack.track))
             }
         }
 
-        return HorizontalSnappedCursor(point: gridPoint, isTarget: false)
+        return HorizontalSnappedCursor(point: gridPoint, target: nil)
     }
 
     /// The snap radius, 30 screen points, in world units at `location`.

@@ -1592,7 +1592,8 @@ struct BoardCanvasView: View {
                 || roundOffVertexState != nil || addVertexState != nil || tuneState != nil || packagePlacementState != nil
                 || moveState?.tracksCursor == true,
             supportsTrackVias: true,
-            switchesPanes: onSwitchPane != nil
+            switchesPanes: onSwitchPane != nil,
+            goalReached: tuneState?.reachesTarget == true
         )
         .onChange(of: syncRevision) { _, _ in
             adoptExternallyUpdatedBoard()

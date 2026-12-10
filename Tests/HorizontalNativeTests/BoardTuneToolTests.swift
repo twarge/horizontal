@@ -93,6 +93,26 @@ import SwiftUI
         #expect(state.preview(of: board()).tracks.map(\.id) == ["t"])
     }
 
+    /// What the canvas taps for: the meander under the cursor coming to
+    /// reach the target. Not before the cursor has stretched any cells, not
+    /// while they fall short, and not for a net at its target already, with
+    /// nothing to lay.
+    @Test func testReachesTargetOnlyWithAMeanderThatGetsThere() {
+        var state = BoardTuneState(board: board())
+        let settings = HorizontalMeander.Settings()
+        state.start(at: p(6, 10), reach: 100_000, target: 34 * mm, settings: settings)
+        #expect(!state.reachesTarget, "no cells yet")
+        state.move(to: p(8, 11), target: 34 * mm, settings: settings)
+        #expect(!state.reachesTarget, "too short a stretch")
+        state.move(to: p(34, 11), target: 34 * mm, settings: settings)
+        #expect(state.reachesTarget)
+        state.update(target: 30 * mm, settings: settings)
+        #expect(state.result?.status == .reached)
+        #expect(!state.reachesTarget, "the net is 30 mm already")
+        state.update(target: nil, settings: settings)
+        #expect(!state.reachesTarget)
+    }
+
     @Test func testNoTargetLaysNothing() {
         var state = BoardTuneState(board: board())
         state.start(at: p(6, 10), reach: 100_000, target: nil, settings: HorizontalMeander.Settings())

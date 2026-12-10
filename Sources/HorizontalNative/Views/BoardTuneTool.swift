@@ -26,6 +26,14 @@ struct BoardTuneState {
 
     var hasStarted: Bool { trackID != nil }
 
+    /// The meander under the cursor brings the net to its target: there is
+    /// one to lay, and it reaches. A net at its target already, with nothing
+    /// to lay, doesn't count; the canvas taps as this turns true.
+    var reachesTarget: Bool {
+        guard let result else { return false }
+        return result.status == .reached && result.hasCells
+    }
+
     /// A click: on a straight track before a tune has started, starts one
     /// there; returns false where it found no track to start on.
     @discardableResult

@@ -86,6 +86,17 @@ struct HorizontalTrackSnapIndex {
         reach: Double,
         gridReach: Double
     ) -> HorizontalPoint? {
+        snapOnTrack(pointer: pointer, gridPoint: gridPoint, reach: reach, gridReach: gridReach)?.point
+    }
+
+    /// As `snap`, with the track the point is on: what the cursor landed on,
+    /// which stays the same while the point slides along it.
+    func snapOnTrack(
+        pointer: HorizontalPoint,
+        gridPoint: HorizontalPoint?,
+        reach: Double,
+        gridReach: Double
+    ) -> (point: HorizontalPoint, track: HorizontalSnapTrack)? {
         guard !tracks.isEmpty, reach.isFinite, reach >= 0 else {
             return nil
         }
@@ -121,17 +132,17 @@ struct HorizontalTrackSnapIndex {
                 .filter { $0.distance <= gridReach }
                 .min { $0.distance < $1.distance }
             if let onGridLine {
-                return onGridLine.point
+                return (onGridLine.point, track)
             }
         }
         let trackReach = max(track.halfWidth, reach, 1)
         if let onLine = HorizontalTrackSnap.wholePoint(near: pointer, from: track.from, to: track.to, reach: trackReach) {
-            return onLine
+            return (onLine, track)
         }
         // Past an end, on its round cap, or on a track at an odd angle with
         // no whole point near: the nearer end, when it is in reach.
         let end = (pointer - track.from).length <= (pointer - track.to).length ? track.from : track.to
-        return (pointer - end).length <= trackReach ? end : nil
+        return (pointer - end).length <= trackReach ? (end, track) : nil
     }
 
     private static func cell(_ value: Double, _ size: Double) -> Int64 {

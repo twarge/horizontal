@@ -392,7 +392,10 @@ enum HorizontalTargetItemMenuEntry {
 
 struct HorizontalSnappedCursor {
     var point: HorizontalPoint
-    var isTarget: Bool
+    /// What the cursor snapped to; nil where it is on the grid alone.
+    var target: HorizontalSnapTarget?
+
+    var isTarget: Bool { target != nil }
 }
 
 /// Where the pointer is in the world, two ways: snapped to the grid and the
@@ -782,6 +785,9 @@ struct InteractiveCanvasView: View {
     /// When true, Tab is `.switchPane` (the schematic and the board canvases);
     /// otherwise the canvas leaves Tab alone.
     var switchesPanes = false
+    /// A tool has reached what it was after: the tune tool's meander brings
+    /// the net to its target length. Turning true plays a haptic.
+    var goalReached = false
 
     /// Room left at the scale bar's start for a pane's keyboard-focus badge.
     @Environment(\.horizonScaleBarLeadingClearance) private var scaleBarLeadingClearance
@@ -824,6 +830,9 @@ struct InteractiveCanvasView: View {
     /// snapping stays O(1)-ish per move (held in @State to persist across renders).
     @State private var snapIndexCache = HorizontalSnapIndexCache()
     @State private var trackSnapIndexCache = HorizontalTrackSnapIndexCache()
+    /// The taps under the user's finger as the cursor snaps and as a tool
+    /// reaches its goal (held, not observed, as `cursorInput` is).
+    @State private var haptics = HorizontalCanvasHaptics()
     #if canImport(MetalKit)
     @State private var viewportDriver = HorizontalCanvasViewportDriver()
     @State private var liveChromeViewport: CanvasViewport?
@@ -1323,6 +1332,7 @@ struct InteractiveCanvasView: View {
                         onHover: { location in
                             reportCursorLocation(location, size: proxy.size, fitInsets: fitInsets)
                         },
+                        haptics: haptics,
                         onPan: { delta in
                             onViewportMovement()
                             updateLiveViewport { viewport in
@@ -1487,6 +1497,11 @@ struct InteractiveCanvasView: View {
         }
         .onChange(of: viewport) { _, newValue in
             synchronizeLiveViewportFromBinding(newValue)
+        }
+        .onChange(of: goalReached) { _, reached in
+            if reached {
+                haptics.play(.goalReached, at: cursorInput.location)
+            }
         }
         .onDisappear {
             flushLiveViewport()
@@ -1829,13 +1844,18 @@ struct InteractiveCanvasView: View {
 
     private func reportCursorWorldPoint(_ location: CGPoint?, size: CGSize, fitInsets: HorizontalCanvasInsets) {
         guard let location else {
+            haptics.cursorSnapped(to: nil, at: nil, interacting: handlesInteractionKeys)
             onCursorWorldPointChange(nil, 0)
             return
         }
 
         let transform = currentTransform(size: size, fitInsets: fitInsets)
+        let snapped = snappedCursor(at: location, transform: transform)
+        // A tool, a move or a placement under way is what takes the
+        // interaction keys; the pointer moved about with none takes no tap.
+        haptics.cursorSnapped(to: snapped.target, at: location, interacting: handlesInteractionKeys)
         onCursorWorldPointChange(
-            pointer(at: location, transform: transform),
+            HorizontalCanvasPointer(snapped: snapped.point, raw: transform.worldPoint(location)),
             worldUnitsPerScreenPoint(transform: transform, size: size)
         )
     }
@@ -2673,28 +2693,28 @@ struct InteractiveCanvasView: View {
         let index = snapIndexCache.index(for: snapTargets)
 
         if let exactTarget = index.exactMatch(gridPoint) {
-            return HorizontalSnappedCursor(point: exactTarget, isTarget: true)
+            return HorizontalSnappedCursor(point: exactTarget, target: .point(exactTarget))
         }
 
         if let nearestTarget = nearestSnapTarget(index: index, to: location, transform: transform) {
-            return HorizontalSnappedCursor(point: nearestTarget, isTarget: true)
+            return HorizontalSnappedCursor(point: nearestTarget, target: .point(nearestTarget))
         }
 
         // No end, via or pad near: the middle of a track under the pointer,
         // which the grid alone reaches only where a grid point lies on it.
         if !snapTracks.isEmpty {
             let radius = snapRadius(at: location, transform: transform)
-            if let onTrack = trackSnapIndexCache.index(for: snapTracks).snap(
+            if let onTrack = trackSnapIndexCache.index(for: snapTracks).snapOnTrack(
                 pointer: worldPoint,
                 gridPoint: grid == nil ? nil : gridPoint,
                 reach: radius * 8 / 30,
                 gridReach: radius
             ) {
-                return HorizontalSnappedCursor(point: onTrack, isTarget: true)
+                return HorizontalSnappedCursor(point: onTrack.point, target: .track(onTrack.track))
             }
         }
 
-        return HorizontalSnappedCursor(point: gridPoint, isTarget: false)
+        return HorizontalSnappedCursor(point: gridPoint, target: nil)
     }
 
     /// The snap radius, 30 screen points, in world units at `location`.
@@ -3364,6 +3384,9 @@ struct HorizontalMultitouchView: UIViewRepresentable {
     var onContextMenuTargetAction: (HorizontalSelectionTargetItem) -> Void
     /// Apple Pencil / trackpad-pointer hover → cursor (nil when it leaves).
     var onHover: (CGPoint?) -> Void
+    /// Plays its taps on the Apple Pencil Pro over this view, whose points
+    /// the cursor's locations are in.
+    var haptics: HorizontalCanvasHaptics? = nil
     /// One/two-finger + trackpad pan: incremental translation delta (points).
     var onPan: (CGSize) -> Void
     /// Combined zoom+pan: incremental scale ratio, the pinch-centroid anchor
@@ -3399,6 +3422,7 @@ struct HorizontalMultitouchView: UIViewRepresentable {
     func makeUIView(context: Context) -> KeyableTouchView {
         let view = KeyableTouchView()
         view.onKeyEvent = onKeyEvent
+        haptics?.attach(to: view)
         view.backgroundColor = .clear
         view.isMultipleTouchEnabled = true
         let coordinator = context.coordinator
@@ -3470,6 +3494,7 @@ struct HorizontalMultitouchView: UIViewRepresentable {
 
     func updateUIView(_ uiView: KeyableTouchView, context: Context) {
         uiView.onKeyEvent = onKeyEvent
+        haptics?.attach(to: uiView)
         let coordinator = context.coordinator
         coordinator.onTap = onTap
         coordinator.contextMenuTargets = contextMenuTargets

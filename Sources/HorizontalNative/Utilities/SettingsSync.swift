@@ -36,6 +36,7 @@ final class SettingsSync {
         HorizontalPlaneFillDefaults.updatesAutomaticallyKey,
         HorizontalRulesCheckDefaults.checksAutomaticallyKey,
         HorizontalSpotlightFraming.framesEveryViewKey,
+        HorizontalHapticDefaults.enabledKey,
         HorizontalDrawingToolSettings.rectanglePlacementModeKey,
         // `HorizontalBoardToolSettings`: how the router is driven. The widths
         // and diameters beside them belong to the board last routed.
