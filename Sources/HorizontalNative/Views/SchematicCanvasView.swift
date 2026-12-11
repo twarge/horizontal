@@ -4379,6 +4379,11 @@ struct SchematicCanvasView: View {
         guard deleteSelectedObjects(from: &draft) else {
             return
         }
+        // Before the runs join up, while the junction a power symbol stood
+        // on is still a wire's end.
+        if !editorProfile.isPoolMode {
+            draft.releaseWiringLeftWithoutPowerSymbol(since: previousSheet)
+        }
         // Taking a branch off a T leaves a straight run through a bare
         // junction, which Horizon joins into one wire again.
         simplifyNetLines(in: &draft)

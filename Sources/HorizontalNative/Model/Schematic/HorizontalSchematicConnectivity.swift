@@ -368,6 +368,10 @@ extension HorizontalSchematicSheet {
         var pins: [SchematicPinRef] = []
         /// Block symbol ports, as `<block symbol>/<port>`.
         var ports: [String] = []
+        /// A power symbol stands on it, which holds it on the symbol's net.
+        var hasPowerSymbol = false
+        /// A bus ripper ends on it, which holds it on the bus member's net.
+        var hasBusRipper = false
     }
 
     /// The sheet's wiring split into connected pieces, as Horizon's net
@@ -460,6 +464,7 @@ extension HorizontalSchematicSheet {
                 islands[islandID].ports.append(path)
                 addNet(portNetID(path), to: islandID)
             case .busRipper(let id):
+                islands[islandID].hasBusRipper = true
                 addNet(busRipperLines.first { schematicMetalGroupID($0.id) == id }?.netID, to: islandID)
             case .free(let pointKey):
                 islands[islandID].pointKeys.insert(pointKey)
@@ -471,7 +476,9 @@ extension HorizontalSchematicSheet {
             addNet(label.netID, to: islandID)
         }
         for (index, symbol) in powerSymbols.enumerated() {
-            addNet(symbol.netID, to: island(for: powerNodes[index]))
+            let islandID = island(for: powerNodes[index])
+            islands[islandID].hasPowerSymbol = true
+            addNet(symbol.netID, to: islandID)
         }
         return islands
     }
