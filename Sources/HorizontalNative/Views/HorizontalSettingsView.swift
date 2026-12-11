@@ -10,6 +10,7 @@ struct HorizontalSettingsView: View {
     @AppStorage(HorizontalExportDefaults.updatesOnCloseKey) private var updatesExportsOnClose = false
     @AppStorage(HorizontalSpotlightFraming.framesEveryViewKey) private var spotlightFramesEveryView = HorizontalSpotlightFraming.framesEveryViewByDefault
     @AppStorage(HorizontalHapticDefaults.enabledKey) private var playsHaptics = HorizontalHapticDefaults.enabledByDefault
+    @AppStorage(HorizontalSecretStore.syncsWithICloudKey) private var syncsCredentialsWithICloud = true
 
     var body: some View {
         Form {
@@ -162,6 +163,13 @@ struct HorizontalSettingsView: View {
                 HorizontalMCPSetup()
             }
             #endif
+
+            Section {
+                Toggle("Sync Distributor Credentials with iCloud", isOn: $syncsCredentialsWithICloud)
+                    .onChange(of: syncsCredentialsWithICloud) { HorizontalCredentialSync.preferenceChanged() }
+            } footer: {
+                Text("The API keys go to iCloud Keychain, with the DigiKey client ID and Arrow login, so they follow you to your other devices. Off, this device keeps its own copy and your other devices keep theirs.")
+            }
 
             HorizontalDigiKeySettingsSection()
 

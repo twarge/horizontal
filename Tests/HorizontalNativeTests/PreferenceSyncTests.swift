@@ -46,6 +46,26 @@ import Testing
                       domain: name)
     }
 
+    @Test func testDistributorAccountsTravelOnlyWhileTheirSwitchIsOn() throws {
+        let cloud = Cloud()
+        let idKey = HorizontalDigiKeyStockMonitor.clientIDKey
+        let mac = try makeDevice(cloud)
+        mac.defaults.set("client", forKey: idKey)
+        mac.sync.start()
+        #expect(cloud.values[idKey] as? String == "client")
+
+        let pad = try makeDevice(cloud)
+        pad.defaults.set(false, forKey: HorizontalSecretStore.syncsWithICloudKey)
+        pad.defaults.set("ipad's own", forKey: idKey)
+        pad.sync.start()
+        #expect(pad.defaults.string(forKey: idKey) == "ipad's own", "off, the cloud's is not taken")
+        #expect(cloud.values[idKey] as? String == "client", "nor is this one sent")
+
+        pad.defaults.set(true, forKey: HorizontalSecretStore.syncsWithICloudKey)
+        pad.sync.credentialSyncChanged()
+        #expect(pad.defaults.string(forKey: idKey) == "client", "back on, the cloud's wins")
+    }
+
     @Test func testAStoreThatTakesNothingRemovesNothingAtTheNextLaunch() throws {
         let cloud = DeafCloud()
         let mac = try makeDevice(cloud)

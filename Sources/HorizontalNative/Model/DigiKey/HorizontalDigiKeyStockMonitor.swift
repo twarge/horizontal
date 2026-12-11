@@ -307,6 +307,23 @@ final class HorizontalDigiKeyStockMonitor {
         credentialsChanged()
     }
 
+    /// Looks again at the client ID in the settings and the secret in the
+    /// keychain, which another of the user's devices may have changed
+    /// through iCloud, and starts over if either did.
+    func reloadCredentials() {
+        let id = defaults.string(forKey: Self.clientIDKey) ?? ""
+        let secretExists = secrets.exists()
+        var secretChanged = secretExists != hasClientSecret
+        if !secretChanged, secretExists, let held = clientSecret {
+            secretChanged = secrets.read() != held
+        }
+        guard id != clientID || secretChanged else { return }
+        clientID = id
+        hasClientSecret = secretExists
+        clientSecret = nil
+        credentialsChanged()
+    }
+
     /// Signs in once, for Settings to say whether DigiKey takes the
     /// credentials.
     func verifyCredentials() async {

@@ -24,6 +24,7 @@ struct HorizontalNativeApp: App {
         // for a screenshot, which shows the settings it was launched with.
         if !HorizontalScreenshotMode.isOn {
             SettingsSync.shared.start()
+            HorizontalCredentialSync.start()
         }
     }
 

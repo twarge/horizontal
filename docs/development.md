@@ -40,8 +40,15 @@ A signed build uses two iCloud capabilities, which the App ID
 `com.twarge.app.horizontal` must have: iCloud Documents with the container
 `iCloud.com.twarge.app.horizontal`, for the Horizontal folder in iCloud Drive,
 and the key-value store, through which the preferences that describe the
-person (colours, line widths, canvas and router options) follow them between
-devices. Those that describe one device or one document stay on it.
+person (colours, line widths, canvas and router options, the DigiKey client
+ID and Arrow login) follow them between devices. Those that describe one
+device or one document stay on it. The distributors' secrets (DigiKey client
+secret, Arrow and Mouser API keys) are synchronizable keychain items, so they
+travel through iCloud Keychain unless Settings' Sync Distributor Credentials
+with iCloud is off (it is on by default; off, the client ID, login and
+secrets stay on the device); that needs no capability beyond a signed
+build's own application identifier. A build without it, such as `swift test`
+or the command line tool, keeps them in the keychain on the machine.
 
 ## Automation
 

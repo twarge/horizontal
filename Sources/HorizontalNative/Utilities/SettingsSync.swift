@@ -18,7 +18,9 @@ extension NSUbiquitousKeyValueStore: SettingsSyncStore {}
 /// copies a fixed list of keys in both directions. What describes one device
 /// or one document rather than the person stays put: bookmarks and pool
 /// paths, window and column layout, per-document view state, the theme, the
-/// read-only lock, the live server and the distributors' accounts.
+/// read-only lock and the live server. The distributors' accounts follow
+/// the person unless Settings says not to: the DigiKey client ID and Arrow
+/// login here, their secrets in iCloud Keychain (`HorizontalSecretStore`).
 ///
 /// A setting put back to its default is a key removed, and the removal
 /// travels too: `mirrored` remembers which keys this device and the cloud
@@ -46,6 +48,19 @@ final class SettingsSync {
         "boardTool.removeLoops",
         "boardTool.startsOnCopper",
     ]
+
+    /// The distributors' account names, synced beside `syncedKeys` while
+    /// `HorizontalSecretStore.syncsWithICloud` is on. Off, they stay on the
+    /// device, and what the cloud holds is left for the user's others.
+    static let credentialKeys: [String] = [
+        HorizontalDigiKeyStockMonitor.clientIDKey,
+        HorizontalArrowStockMonitor.loginKey,
+    ]
+
+    /// What this device syncs now.
+    private var keys: [String] {
+        HorizontalSecretStore.syncsWithICloud(defaults) ? Self.syncedKeys + Self.credentialKeys : Self.syncedKeys
+    }
 
     /// `ubiquityIdentityToken`, archived: which iCloud account, if any.
     typealias Account = @MainActor () -> Data?
@@ -105,7 +120,7 @@ final class SettingsSync {
             MainActor.assumeIsolated { self?.schedulePush() }
         })
         store.synchronize()
-        pull(keys: Self.syncedKeys, takesRemovals: true)
+        pull(keys: keys, takesRemovals: true)
         push()
     }
 
@@ -119,11 +134,11 @@ final class SettingsSync {
             // Another account's store is not this one with keys removed.
             mirrored = []
             forgetMirroredKeysIfAccountChanged()
-            pull(keys: Self.syncedKeys, takesRemovals: false)
+            pull(keys: self.keys, takesRemovals: false)
         case NSUbiquitousKeyValueStoreInitialSyncChange:
-            pull(keys: keys ?? Self.syncedKeys, takesRemovals: false)
+            pull(keys: keys ?? self.keys, takesRemovals: false)
         default:
-            pull(keys: keys ?? Self.syncedKeys, takesRemovals: true)
+            pull(keys: keys ?? self.keys, takesRemovals: true)
         }
         push()
     }
@@ -132,7 +147,7 @@ final class SettingsSync {
     /// `takesRemovals`, a key the cloud held and no longer does is removed
     /// here as it was there.
     private func pull(keys: [String], takesRemovals: Bool) {
-        let synced = Set(Self.syncedKeys)
+        let synced = Set(self.keys)
         var changed = false
         isApplying = true
         for key in keys where synced.contains(key) {
@@ -159,7 +174,7 @@ final class SettingsSync {
     /// the cloud.
     func push() {
         let chosen = defaults.persistentDomain(forName: domain) ?? [:]
-        for key in Self.syncedKeys {
+        for key in keys {
             if let value = chosen[key] as? NSObject {
                 if (store.object(forKey: key) as? NSObject) != value {
                     store.set(value, forKey: key)
@@ -180,6 +195,15 @@ final class SettingsSync {
         isApplying = true
         saveMirrored()
         isApplying = false
+    }
+
+    /// The iCloud preference for distributor credentials was turned on or
+    /// off. On, what the cloud holds wins, as it does for the secrets, and
+    /// what it lacks goes up; off, nothing more travels either way.
+    func credentialSyncChanged() {
+        guard started, HorizontalSecretStore.syncsWithICloud(defaults) else { return }
+        pull(keys: Self.credentialKeys, takesRemovals: false)
+        push()
     }
 
     /// `UserDefaults` reports every write, a slider's each step among them,

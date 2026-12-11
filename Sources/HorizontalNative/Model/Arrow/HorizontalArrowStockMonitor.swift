@@ -414,6 +414,23 @@ final class HorizontalArrowStockMonitor {
         keyChanged()
     }
 
+    /// Looks again at the login in the settings and the key in the keychain,
+    /// which another of the user's devices may have changed through iCloud,
+    /// and starts over if either did.
+    func reloadCredentials() {
+        let login = defaults.string(forKey: Self.loginKey) ?? ""
+        let keyExists = secrets.exists()
+        var keyChangedElsewhere = keyExists != hasAPIKey
+        if !keyChangedElsewhere, keyExists, let held = apiKey {
+            keyChangedElsewhere = secrets.read() != held
+        }
+        guard login != self.login || keyChangedElsewhere else { return }
+        self.login = login
+        hasAPIKey = keyExists
+        apiKey = nil
+        keyChanged()
+    }
+
     /// Searches once, for Settings to say whether Arrow takes the login and
     /// key.
     func verifyCredentials() async {

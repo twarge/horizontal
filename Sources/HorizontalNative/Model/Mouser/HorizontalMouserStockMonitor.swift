@@ -403,6 +403,20 @@ final class HorizontalMouserStockMonitor {
         keyChanged()
     }
 
+    /// Looks again at the key in the keychain, which another of the user's
+    /// devices may have changed through iCloud, and starts over if it did.
+    func reloadCredentials() {
+        let keyExists = secrets.exists()
+        var changed = keyExists != hasAPIKey
+        if !changed, keyExists, let held = apiKey {
+            changed = secrets.read() != held
+        }
+        guard changed else { return }
+        hasAPIKey = keyExists
+        apiKey = nil
+        keyChanged()
+    }
+
     /// Searches once, for Settings to say whether Mouser takes the key.
     func verifyAPIKey() async {
         guard isEnabled, isConfigured, let client = currentClient() else {
