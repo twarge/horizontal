@@ -470,6 +470,29 @@ treatment the pour got:
    brought the whole sample's share from 41 s to 2 s. An armed via is dropped where the
    route stops, which the route's own clearance doesn't account for.
 
+   **A route that stops short lies on the edge it stopped at**
+   (`HorizontalRouteFinder.landed`). Running the cursor past the track
+   before is how a bus is drawn, and it asks for a point the route can't
+   reach, so the route was the search's path to its nearest grid node and
+   a hop from there to the clearance. Beside a horizontal track on the
+   same grid the node is on the edge and nobody could tell. Beside a
+   diagonal one it can't be, the edge being √2 times a round number away:
+   the last diagonal ran along the grid up to a step short (24 µm at the
+   usual 0.4 mm keep-off) and ended in a 34 µm jog. A route begun off the
+   grid, as the next click along a diagonal's edge is, did the same beside
+   a horizontal track. Now the end is moved along the faces it stands
+   against to the point nearest the cursor (`slid`: the foot of the
+   perpendicular, or whatever stops it on the way), and the route is drawn
+   to that by the plain elbow where one is clear, as it would be to a
+   cursor resting there, so its last leg is on the edge itself. Where no
+   elbow is clear the found path is carried on to the point and tightened,
+   and tightening now tries both postures of each shortcut, since only one
+   of them takes the corner out of a jog. With a via armed the end is
+   still where the via may stand, found as before. What this does not
+   touch is a route that arrives: its corners part-way are still the
+   search's grid nodes, so a leg of a detour that runs along a diagonal
+   can sit up to a grid step off it.
+
    **Loop removal is back** (`BoardTrackLoops`, "Remove loops" in the tool
    settings, on by default). The vendored engine replaced the copper a
    reroute bypassed; this router only ever added copper, so rerouting a

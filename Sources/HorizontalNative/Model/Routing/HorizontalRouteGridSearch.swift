@@ -119,6 +119,33 @@ final class HorizontalRouteCollider {
         return depth
     }
 
+    /// The directions the faces `point` stands against look in: those of
+    /// every grown hull whose edge the point is on, to the nanometre. Two for
+    /// a point on a hull's corner, or where two hulls meet; none for a point
+    /// in the open.
+    ///
+    /// A route that stops at something stops on such a face, and can go on
+    /// along it, in either direction at right angles to where it looks,
+    /// without coming any nearer.
+    func facesTouching(_ point: HorizontalPoint) -> [HorizontalDirection45] {
+        let supports = HorizontalOctagon.supports(point)
+        var faces: [HorizontalDirection45] = []
+        for position in hulls(within: Self.touchReach, of: point) {
+            guard let hull = hull(position) else { continue }
+            let margins = hull.margins(from: supports)
+            for direction in HorizontalDirection45.allCases
+            where abs(margins[direction.rawValue]) < Self.touchReach && !faces.contains(direction) {
+                faces.append(direction)
+            }
+        }
+        return faces
+    }
+
+    /// How near a face a point on it is. The last whole step of a diagonal
+    /// run before a face ends up to √2 nm short of it, and a hull grown by
+    /// half an odd width has its faces half a nanometre off the grid.
+    private static let touchReach = 2.0
+
     /// Of `candidates`, those whose grown hull lies within `radius` of `point`
     /// — the only ones a step of that length from the point can touch.
     func candidates(

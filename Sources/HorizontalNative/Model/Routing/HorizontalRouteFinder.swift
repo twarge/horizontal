@@ -150,7 +150,7 @@ enum HorizontalRouteFinder {
         }
     }
 
-    private static func distance(_ a: HorizontalPoint, _ b: HorizontalPoint) -> Double {
+    static func distance(_ a: HorizontalPoint, _ b: HorizontalPoint) -> Double {
         ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).squareRoot()
     }
 
@@ -316,6 +316,12 @@ enum HorizontalRouteFinder {
     /// directly is still clear of everything, the corner goes. Only shortcuts
     /// that are checked against the board are taken, so tightening can shorten a
     /// route but never make it illegal.
+    ///
+    /// Both postures of the shortcut are tried, the route's own first. A jog
+    /// — two parallel runs joined by a short step — is three segments where
+    /// two would do, and only one posture of the elbow across it lines up
+    /// with the run beyond and so takes a corner out; which one depends on
+    /// which end of the jog the step is at.
     static func tightened(
         _ points: [HorizontalPoint],
         collider: HorizontalRouteCollider,
@@ -333,20 +339,24 @@ enum HorizontalRouteFinder {
             passes += 1
             var index0 = 1
             while index0 < result.count - 1 {
-                guard let shortcut = clearElbow(
-                    from: result[index0 - 1], to: result[index0 + 1],
-                    collider: collider, diagonalFirst: diagonalFirst
-                ) else {
-                    index0 += 1
-                    continue
+                var shorter: [HorizontalPoint]?
+                for posture in [diagonalFirst, !diagonalFirst] {
+                    let shortcut = HorizontalRoute45.elbow(
+                        from: result[index0 - 1], to: result[index0 + 1], diagonalFirst: posture)
+                    var candidate = Array(result[..<(index0 - 1)])
+                    candidate.append(contentsOf: shortcut)
+                    candidate.append(contentsOf: result[(index0 + 2)...])
+                    let simplified = HorizontalRoute45.simplified(candidate)
+                    // Counting corners is cheaper than asking the board, and
+                    // most shortcuts take none out.
+                    if HorizontalRoute45.corners(of: simplified) < HorizontalRoute45.corners(of: result),
+                       collider.isClear(shortcut) {
+                        shorter = simplified
+                        break
+                    }
                 }
-                var candidate = Array(result[..<(index0 - 1)])
-                candidate.append(contentsOf: shortcut)
-                candidate.append(contentsOf: result[(index0 + 2)...])
-                let simplified = HorizontalRoute45.simplified(candidate)
-
-                if HorizontalRoute45.corners(of: simplified) < HorizontalRoute45.corners(of: result) {
-                    result = simplified
+                if let shorter {
+                    result = shorter
                     changed = true
                 } else {
                     index0 += 1
@@ -506,11 +516,17 @@ enum HorizontalRouteFinder {
             points = pulled(points, collider: collider, diagonalFirst: diagonalFirst)
             points = tightened(points, collider: collider, diagonalFirst: diagonalFirst)
             points = extended(points, toward: goal, collider: collider, diagonalFirst: diagonalFirst)
-            // Where the track could get to is not always where the via may
-            // stand: back along the route to the last point it may.
             if let viaCollider {
+                // Where the track could get to is not always where the via
+                // may stand: back along the route to the last point it may.
                 if blocker < 0, let end = points.last, let hit = viaCollider.blocker(at: end) { blocker = hit }
                 points = viaCollider.trimmed(points)
+            } else {
+                // That end is where the search's grid put it, a step short
+                // of the edge it stopped at or a hop onto it. Along the edge
+                // to the point nearest the cursor, and drawn to that
+                // (`landed`), the route lies on the edge itself.
+                points = landed(points, toward: to, collider: collider, diagonalFirst: diagonalFirst)
             }
             return Approach(points: points, reachesTarget: false, blocker: blocker)
         }

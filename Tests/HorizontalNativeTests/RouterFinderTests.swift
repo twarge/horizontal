@@ -327,10 +327,17 @@ extension RouterFinderTests {
         #expect(result.isComplete, "the channel is wide enough and the walls too long to go around")
         assertLegal45(result.points)
         #expect(violations(result, walls) == 0)
-        let crossing = result.points.filter { abs($0.x - 5_000_000) < 600_000 }
-        #expect(!crossing.isEmpty)
-        for point in crossing {
-            #expect(abs(point.y) < half, "it crossed the wall line outside the channel")
+        // Where its segments cross the walls' line, which need not be at a
+        // corner: a route with nothing to turn for goes straight through.
+        var crossings: [Double] = []
+        for i in 1..<max(result.points.count, 1) {
+            let a = result.points[i - 1], b = result.points[i]
+            guard a.x != b.x, (a.x - 5_000_000) * (b.x - 5_000_000) <= 0 else { continue }
+            crossings.append(a.y + (b.y - a.y) * (5_000_000 - a.x) / (b.x - a.x))
+        }
+        #expect(!crossings.isEmpty, "\(result.points)")
+        for y in crossings {
+            #expect(abs(y) < half, "it crossed the wall line outside the channel")
         }
     }
 

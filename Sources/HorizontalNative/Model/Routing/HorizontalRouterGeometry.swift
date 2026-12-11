@@ -200,7 +200,15 @@ struct HorizontalOctagon: Equatable, Sendable {
     /// cannot reach, without a per-step test.
     @inline(__always)
     func separation(from supports: SIMD8<Double>) -> Double {
-        ((supports - extents) * Self.laneScale).max()
+        margins(from: supports).max()
+    }
+
+    /// How far a point — given by its `supports` — lies beyond the line of
+    /// each face, per direction: negative on the octagon's side of it, and
+    /// about zero for a point on that face.
+    @inline(__always)
+    func margins(from supports: SIMD8<Double>) -> SIMD8<Double> {
+        (supports - extents) * Self.laneScale
     }
 
     /// The extents re-ordered so that lane `d` holds the extent along `d`'s
