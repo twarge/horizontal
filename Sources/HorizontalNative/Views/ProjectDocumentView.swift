@@ -1458,6 +1458,9 @@ struct ProjectWorkspaceView: View {
         Binding(get: { diskReloadError != nil }, set: { if !$0 { diskReloadError = nil } })
     }
 
+    /// The navigator's narrowest, and the width it opens at.
+    private static let navigatorMinimumWidth: CGFloat = 144
+
     private var workspaceContent: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             ProjectNavigatorView(
@@ -1498,12 +1501,27 @@ struct ProjectWorkspaceView: View {
             // minimum width, so at small sizes AppKit squeezed the sidebar
             // narrower than its rows and clipped their text at BOTH edges
             // ("Schematic" rendering as "ematic").
-            .navigationSplitViewColumnWidth(min: 110, ideal: 130, max: 420)
+            //
+            // The minimum is the width macOS opens the column at whatever
+            // smaller one is asked for: the window's buttons and the sidebar
+            // button side by side. Asked for less (it was 110), the open
+            // column was no narrower, but with it closed the toolbar took the
+            // sidebar button's place to be that narrow, too narrow for it
+            // beside the window's buttons, and put it in the overflow menu
+            // instead of left of the title.
+            .navigationSplitViewColumnWidth(
+                min: Self.navigatorMinimumWidth, ideal: Self.navigatorMinimumWidth, max: 420
+            )
         } detail: {
             workspaceDetail
-        }
-        .toolbar {
-            workspaceToolbar
+                // The detail column's toolbar, not the split view's. Given to
+                // the split view, the items still came out over the detail,
+                // but the spacers between their groups went to the sidebar's
+                // end of the bar, ahead of the sidebar button, and the groups
+                // ran together into one capsule.
+                .toolbar {
+                    workspaceToolbar
+                }
         }
         .toolbar(isWindowToolbarHidden || isDistractionFree ? .hidden : .visible, for: .windowToolbar)
     }
@@ -1649,55 +1667,80 @@ struct ProjectWorkspaceView: View {
 
     @ToolbarContentBuilder
     private var workspaceToolbar: some ToolbarContent {
-        // One ToolbarItem so every control shares a single glass island, the
-        // way the iPad toolbar does — separate items (and ControlGroups) each
-        // rendered their own capsule, which read as scattered buttons.
-        ToolbarItem(placement: .primaryAction) {
-            HStack(spacing: 14) {
-                ToolbarFindControl(
-                    text: $navigatorSearchText,
-                    isPresented: $findIsPresented,
-                    activationID: findActivationID
-                )
+        // Three glass islands, as the iPad toolbar has two: finding and
+        // speaking, the panes the window shows, and the inspectors beside
+        // them. Each is a group of items, which share a capsule; the fixed
+        // spacers are what part one capsule from the next.
+        ToolbarItemGroup(placement: .primaryAction) {
+            ToolbarFindControl(
+                text: $navigatorSearchText,
+                isPresented: $findIsPresented,
+                activationID: findActivationID
+            )
 
-                if HorizontalVoiceControl.isAvailable {
-                    HorizontalVoiceControlButton(control: voiceControl)
-                }
-
-                paneSelector
-
-                Button {
-                    toggleRightSidebar(.selection)
-                } label: {
-                    Label(selectionSidebarToggleTitle, systemImage: "sidebar.trailing")
-                }
-                .help(selectionSidebarToggleTitle)
-                .accessibilityLabel(selectionSidebarToggleTitle)
-
-                Button {
-                    toggleRightSidebar(.rulesResults)
-                } label: {
-                    Label {
-                        Text(rulesResultsSidebarToggleTitle)
-                    } icon: {
-                        Image(systemName: "checklist.checked")
-                            .toolbarBadge(rulesBadgeCount, color: rulesResultsState?.badgeColor ?? .orange)
-                    }
-                }
-                .help(rulesResultsHelp)
-                .accessibilityLabel(rulesResultsSidebarToggleTitle)
-                .accessibilityValue(rulesResultsHelp)
-
-                Button {
-                    toggleRightSidebar(.export)
-                } label: {
-                    Label(exportSidebarToggleTitle, systemImage: "square.and.arrow.up")
-                }
-                .help(exportSidebarToggleTitle)
-                .accessibilityLabel(exportSidebarToggleTitle)
+            if HorizontalVoiceControl.isAvailable {
+                HorizontalVoiceControlButton(control: voiceControl)
             }
-            .labelStyle(.iconOnly)
-            .imageScale(.large)
+        }
+
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+
+        ToolbarItemGroup(placement: .primaryAction) {
+            paneSelector
+        }
+
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+
+        ToolbarItemGroup(placement: .primaryAction) {
+            inspectorToggle(.selection, title: selectionSidebarToggleTitle) {
+                Image(systemName: "sidebar.trailing")
+            }
+
+            inspectorToggle(.rulesResults, title: rulesResultsSidebarToggleTitle, help: rulesResultsHelp) {
+                Image(systemName: "checklist.checked")
+                    .toolbarBadge(rulesBadgeCount, color: rulesResultsState?.badgeColor ?? .orange)
+            }
+            .accessibilityValue(rulesResultsHelp)
+
+            inspectorToggle(.export, title: exportSidebarToggleTitle) {
+                Image(systemName: "square.and.arrow.up")
+            }
+        }
+    }
+
+    /// An inspector's toolbar button: lit while its inspector is the one
+    /// open, as a pane's button is while the pane shows. One inspector shows
+    /// at a time, so at most one of the three is lit.
+    private func inspectorToggle(
+        _ pane: HorizontalWorkspaceRightSidebar,
+        title: String,
+        help: String? = nil,
+        @ViewBuilder icon: () -> some View
+    ) -> some View {
+        Toggle(isOn: rightSidebarBinding(for: pane)) {
+            Label {
+                Text(title)
+            } icon: {
+                icon()
+            }
+        }
+        .toggleStyle(.button)
+        .labelStyle(.iconOnly)
+        .imageScale(.large)
+        .controlSize(.large)
+        .help(help ?? title)
+        .accessibilityLabel(title)
+    }
+
+    private func rightSidebarBinding(for pane: HorizontalWorkspaceRightSidebar) -> Binding<Bool> {
+        Binding {
+            rightSidebarPane == pane
+        } set: { isOpen in
+            if isOpen {
+                rightSidebarPane = pane
+            } else if rightSidebarPane == pane {
+                rightSidebarPane = nil
+            }
         }
     }
 
