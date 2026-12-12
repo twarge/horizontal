@@ -791,6 +791,7 @@ struct InteractiveCanvasView: View {
 
     /// Room left at the scale bar's start for a pane's keyboard-focus badge.
     @Environment(\.horizonScaleBarLeadingClearance) private var scaleBarLeadingClearance
+    @Environment(\.horizonPaneCloseButtonClearance) private var closeButtonClearance
     #if canImport(AppKit)
     /// What puts the canvas's menus on screen: the app's pops them up, and a
     /// test's keeps them instead.
@@ -1482,7 +1483,7 @@ struct InteractiveCanvasView: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinateSpace)) } action: {
                         unplacedObjectColumnFrame = $0
                     }
-                    .padding(.top, overlayInsets.top)
+                    .padding(.top, unplacedObjectColumnTopPadding(overlayInsets))
                     .padding(unplacedObjectColumnHorizontalEdge, unplacedObjectColumnHorizontalPadding(overlayInsets))
                     .padding(.bottom, unplacedObjectColumnBottomPadding(overlayInsets))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: unplacedObjectColumnAlignment)
@@ -1553,6 +1554,12 @@ struct InteractiveCanvasView: View {
 
     private func unplacedObjectColumnHorizontalPadding(_ insets: EdgeInsets) -> CGFloat {
         (placesUnplacedObjectsOnTrailingEdge ? insets.trailing : insets.leading) + 8
+    }
+
+    /// On the trailing edge the column starts under the pane's close button,
+    /// which has the upper right corner when the pane has one.
+    private func unplacedObjectColumnTopPadding(_ insets: EdgeInsets) -> CGFloat {
+        insets.top + (placesUnplacedObjectsOnTrailingEdge ? closeButtonClearance : 0)
     }
 
     /// On the leading edge the column stops above the lower left's scale bar,

@@ -108,6 +108,7 @@ struct HorizontalPartBrowserView: View {
     @State private var selectedPartID: HorizontalPoolPart.ID?
     @State private var sortOrder = [KeyPathComparator(\HorizontalPoolPart.mpn)]
     @Environment(\.horizonPoolRevealAction) private var poolRevealAction
+    @Environment(\.horizonPaneClose) private var closePane
     @Environment(\.horizonPartReplaceActions) private var partReplaceActions
     @Environment(\.openURL) private var openURL
     #if os(macOS)
@@ -289,6 +290,9 @@ struct HorizontalPartBrowserView: View {
         #else
         .background(Color(uiColor: .systemGroupedBackground))
         #endif
+        // The close action is this pane's: nothing in it (a sheet, a
+        // nested editor's rail) draws a second button that closes the pane.
+        .environment(\.horizonPaneClose, nil)
     }
 
     /// One row; the commands under the search; then, for a pane narrower
@@ -297,18 +301,25 @@ struct HorizontalPartBrowserView: View {
     /// fits. A wider row in a narrow pane was centred over the pane's edges,
     /// painting the pane's background over its neighbour, left of the table.
     private var browserToolbar: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                searchControls(compact: false)
-                partCommands(compact: false).fixedSize()
+        // The pane's close button ends the toolbar's first row, whichever
+        // layout fits.
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    searchControls(compact: false)
+                    partCommands(compact: false).fixedSize()
+                }
+                VStack(spacing: 8) {
+                    searchControls(compact: false)
+                    HStack { Spacer(); partCommands(compact: false) }
+                }
+                VStack(spacing: 8) {
+                    searchControls(compact: true)
+                    HStack { Spacer(); partCommands(compact: true) }
+                }
             }
-            VStack(spacing: 8) {
-                searchControls(compact: false)
-                HStack { Spacer(); partCommands(compact: false) }
-            }
-            VStack(spacing: 8) {
-                searchControls(compact: true)
-                HStack { Spacer(); partCommands(compact: true) }
+            if let closePane {
+                HorizontalPaneCloseButton(action: closePane)
             }
         }
         .padding(.horizontal, 12)

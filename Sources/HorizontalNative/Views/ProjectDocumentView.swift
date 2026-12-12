@@ -2686,7 +2686,9 @@ struct ProjectWorkspaceView: View {
             panes: panes,
             sizeFractions: $paneSizeFractions,
             leadingInset: safeAreaInsets.leading,
-            keepsMounted: Set(HorizontalPane.allCases.filter(\.staysMountedWhenHidden))
+            keepsMounted: Set(HorizontalPane.allCases.filter(\.staysMountedWhenHidden)),
+            // As its toolbar button turned off.
+            onClose: { paneVisibilityBinding(for: $0).wrappedValue = false }
         ) { pane, isLeadingPane in
             paneView(
                 pane,

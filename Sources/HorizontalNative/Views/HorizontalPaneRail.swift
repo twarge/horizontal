@@ -16,6 +16,7 @@ struct PaneOverlayContainer<
 >: View {
     @HorizontalAppearance private var appearanceSettings
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizonPaneClose) private var closeAction
 
     var pane: HorizontalPane
     var safeAreaInsets: EdgeInsets
@@ -45,6 +46,9 @@ struct PaneOverlayContainer<
         // Room for the badge whether or not this pane has the keyboard, so
         // the scale bar stays put as focus moves between panes.
         .environment(\.horizonScaleBarLeadingClearance, showsTools ? PaneKeyboardFocusBadge.scaleBarClearance : 0)
+        // The unplaced column, on the trailing edge, starts under the close
+        // button as the rail does.
+        .environment(\.horizonPaneCloseButtonClearance, shownCloseAction == nil ? 0 : HorizontalPaneCloseButton.clearance)
         .overlay {
             // In the corner rather than atop the rail, where it pushed every
             // rail button down a place each time focus moved between panes;
@@ -76,25 +80,33 @@ struct PaneOverlayContainer<
         }
         .overlay(alignment: toolColumnAlignment) {
             if showsTools {
-                PaneToolColumn(
-                    pane: pane,
-                    showsInfoButton: showsInfoButton,
-                    infoEnabled: infoEnabled,
-                    showsLayerButton: showsLayerButton,
-                    showsGridButton: showsGridButton,
-                    selectionToolSettings: selectionToolSettings,
-                    labelSide: appearanceSettings.shouldSwapViewControlsAndUnplacedReferences ? .trailing : .leading,
-                    names: appearanceSettings.railNamesVisibility,
-                    hidesUntilHover: appearanceSettings.shouldHideRailUntilHover,
-                    namesOnLight: appearanceSettings.isCanvasBackgroundLight(for: pane, colorScheme: colorScheme)
-                ) {
-                    info
-                } layers: {
-                    layers
-                } grid: {
-                    grid
-                } tools: {
-                    tools
+                // On the trailing edge the close button tops the rail, in the
+                // same column and under the same hover, so moving from one to
+                // the other never hands the pointer back to the canvas.
+                VStack(spacing: HorizontalRailMetrics.spacing) {
+                    if !isToolColumnLeading, let shownCloseAction {
+                        closeButton(shownCloseAction)
+                    }
+                    PaneToolColumn(
+                        pane: pane,
+                        showsInfoButton: showsInfoButton,
+                        infoEnabled: infoEnabled,
+                        showsLayerButton: showsLayerButton,
+                        showsGridButton: showsGridButton,
+                        selectionToolSettings: selectionToolSettings,
+                        labelSide: appearanceSettings.shouldSwapViewControlsAndUnplacedReferences ? .trailing : .leading,
+                        names: appearanceSettings.railNamesVisibility,
+                        hidesUntilHover: appearanceSettings.shouldHideRailUntilHover,
+                        namesOnLight: appearanceSettings.isCanvasBackgroundLight(for: pane, colorScheme: colorScheme)
+                    ) {
+                        info
+                    } layers: {
+                        layers
+                    } grid: {
+                        grid
+                    } tools: {
+                        tools
+                    }
                 }
                 .padding(.top, safeAreaInsets.top + 12)
                 .padding(toolColumnHorizontalEdge, toolColumnHorizontalPadding)
@@ -107,20 +119,53 @@ struct PaneOverlayContainer<
                 #endif
             }
         }
+        .overlay(alignment: .topTrailing) {
+            // With the rail on the leading edge, the close button keeps the
+            // upper right corner to itself.
+            if isToolColumnLeading, let shownCloseAction {
+                closeButton(shownCloseAction)
+                    .padding(.top, safeAreaInsets.top + 12)
+                    .padding(.trailing, safeAreaInsets.trailing + 12)
+                    #if os(macOS)
+                    .onHover(perform: onToolbarHover)
+                    .onDisappear {
+                        onToolbarHover(false)
+                    }
+                    #endif
+            }
+        }
+        // The close action is this pane's, drawn above: no rail nested in
+        // the content or in a popover draws a second one.
+        .environment(\.horizonPaneClose, nil)
+    }
+
+    /// The pane's close action while the rail shows: hidden with it when the
+    /// window is distraction free or has no toolbar.
+    private var shownCloseAction: HorizontalPaneCloseAction? {
+        showsTools ? closeAction : nil
+    }
+
+    /// Drawn for the canvas under it, which can be dark in a light window or
+    /// light in a dark one.
+    private func closeButton(_ action: HorizontalPaneCloseAction) -> some View {
+        HorizontalPaneCloseButton(action: action, isTileSized: true)
+            .environment(\.colorScheme, appearanceSettings.isCanvasBackgroundLight(for: pane, colorScheme: colorScheme) ? .light : .dark)
+    }
+
+    private var isToolColumnLeading: Bool {
+        appearanceSettings.shouldSwapViewControlsAndUnplacedReferences
     }
 
     private var toolColumnAlignment: Alignment {
-        appearanceSettings.shouldSwapViewControlsAndUnplacedReferences ? .topLeading : .topTrailing
+        isToolColumnLeading ? .topLeading : .topTrailing
     }
 
     private var toolColumnHorizontalEdge: Edge.Set {
-        appearanceSettings.shouldSwapViewControlsAndUnplacedReferences ? .leading : .trailing
+        isToolColumnLeading ? .leading : .trailing
     }
 
     private var toolColumnHorizontalPadding: CGFloat {
-        let inset = appearanceSettings.shouldSwapViewControlsAndUnplacedReferences
-            ? safeAreaInsets.leading
-            : safeAreaInsets.trailing
+        let inset = isToolColumnLeading ? safeAreaInsets.leading : safeAreaInsets.trailing
         return inset + 12
     }
 }

@@ -21,6 +21,10 @@ struct ResizablePaneSplitView<Content: View>: View {
     /// among the slots, at no width and out of sight, so it is the same view
     /// when it comes back, with its state, rather than one built afresh.
     var keepsMounted: Set<HorizontalPane> = []
+    /// Closes a pane from the button in its upper right corner, which each
+    /// shown pane has while another is shown beside it (`horizonPaneClose`).
+    /// nil: no pane has one.
+    var onClose: ((HorizontalPane) -> Void)? = nil
     @ViewBuilder var content: (HorizontalPane, Bool) -> Content
 
     @State private var activeDrag: SplitDrag?
@@ -49,6 +53,7 @@ struct ResizablePaneSplitView<Content: View>: View {
                     // Hidden, what the pane can't shrink (its rail) is moved
                     // far past the window's edge, where no click finds it.
                     content(pane, slot.index == panes.startIndex)
+                        .environment(\.horizonPaneClose, HorizontalPaneCloseAction.forPane(pane, among: panes, onClose: onClose))
                         .frame(width: slot.index.map { layout.widths[$0] } ?? 0)
                         .clipped()
                         .opacity(isShown ? 1 : 0)

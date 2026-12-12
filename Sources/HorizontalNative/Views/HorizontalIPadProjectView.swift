@@ -1365,7 +1365,10 @@ struct HorizontalIPadProjectView: View {
                 // As on the Mac: the schematic and the board stay mounted
                 // once shown, so switching between them doesn't build the
                 // other again. What reads a canvas asks `isShown` first.
-                keepsMounted: Set(HorizontalPane.allCases.filter(\.staysMountedWhenHidden))
+                keepsMounted: Set(HorizontalPane.allCases.filter(\.staysMountedWhenHidden)),
+                // As its toolbar button turned off. A phone shows one pane,
+                // so its pane has no close button.
+                onClose: { paneVisibilityBinding(for: $0, among: availablePanes(for: project)).wrappedValue = false }
             ) { pane, isLeadingPane in
                 paneContent(
                     pane,

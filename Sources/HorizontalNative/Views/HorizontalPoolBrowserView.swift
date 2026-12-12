@@ -129,6 +129,7 @@ struct HorizontalPoolBrowserView: View {
     #if os(iOS) || os(visionOS)
     @State private var editingItem: HorizontalPoolLibraryItem?
     #endif
+    @Environment(\.horizonPaneClose) private var closePane
     @State private var category: HorizontalPoolItemCategory = .part
     @State private var searchText = ""
     @State private var items: [HorizontalPoolLibraryItem] = []
@@ -611,6 +612,9 @@ struct HorizontalPoolBrowserView: View {
                 onCancel: { pickerRequest = nil }
             )
         }
+        // The close action is this pane's: nothing in it (a sheet, a
+        // nested editor's rail) draws a second button that closes the pane.
+        .environment(\.horizonPaneClose, nil)
     }
 
     // MARK: - Layout
@@ -783,17 +787,24 @@ struct HorizontalPoolBrowserView: View {
     /// pane (which the split lets go down to 280 points); the menus keep
     /// their triangles, and each control's help names it.
     private var browserToolbar: some View {
-        ViewThatFits(in: .horizontal) {
-            toolbarRow(compact: false)
-            toolbarRow(compact: true)
-            VStack(spacing: 8) {
-                // Tighter, to fit the narrowest pane.
-                HStack(spacing: 4) {
-                    leadingToolbarControls(compact: true)
-                    Spacer(minLength: 0)
-                    trailingToolbarControls(compact: true)
+        // The pane's close button ends the toolbar's first row, whichever
+        // layout fits.
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                toolbarRow(compact: false)
+                toolbarRow(compact: true)
+                VStack(spacing: 8) {
+                    // Tighter, to fit the narrowest pane.
+                    HStack(spacing: 4) {
+                        leadingToolbarControls(compact: true)
+                        Spacer(minLength: 0)
+                        trailingToolbarControls(compact: true)
+                    }
+                    searchField(minWidth: 60)
                 }
-                searchField(minWidth: 60)
+            }
+            if let closePane {
+                HorizontalPaneCloseButton(action: closePane)
             }
         }
         .padding(.horizontal, 12)
