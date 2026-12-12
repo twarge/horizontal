@@ -441,6 +441,14 @@ struct BoardCanvasView: View {
         var layer: Int
         var cursor: HorizontalPoint?
         var bendMode: BoardTrackBendMode = .xy
+        /// The direction the route arrives in at its head: of the leg the
+        /// last click laid, or of the one track that ends where the route
+        /// began. The leg being drawn prefers the posture that carries
+        /// straight on in it (`BoardTrackContinuity`).
+        var heading: HorizontalDirection45?
+        /// `/` chose the posture of the leg being drawn, which then stays as
+        /// chosen until a click lays it.
+        var postureHeld = false
         var cornerStyle: BoardTrackCornerStyle = .fortyFive
         var segmentCount = 0
         var viaCount = 0
@@ -542,6 +550,12 @@ struct BoardCanvasView: View {
         var placesVia: Bool
         var loopStart: BoardTrackLoopEnd?
         var routeTrackIDs: Set<String>
+        /// The posture the tool was in, the way the route arrived at its
+        /// head, and whether `/` had chosen the posture: a click may change
+        /// all three (`BoardTrackContinuity`).
+        var bendMode: BoardTrackBendMode
+        var heading: HorizontalDirection45?
+        var postureHeld: Bool
     }
 
     private typealias DrawGraphicsResult = HorizontalCanvasDrawGraphicsResult
@@ -6272,6 +6286,20 @@ struct BoardCanvasView: View {
         state: DrawTrackState,
         netID: String?
     ) -> [BoardTrackSegmentSpec] {
+        trackRoute(from: from, to: to, state: state, netID: netID).specs
+    }
+
+    /// The legs of a route from `from` to `to` (`trackSpecs`), and the
+    /// posture they are in: the tool's own, or the other where only that one
+    /// carries straight on from the leg before (`BoardTrackContinuity`). Not
+    /// once `/` has chosen the posture of this leg.
+    private func trackRoute(
+        from: HorizontalPoint,
+        to: HorizontalPoint,
+        state: DrawTrackState,
+        netID: String?
+    ) -> (specs: [BoardTrackSegmentSpec], bendMode: BoardTrackBendMode) {
+        let continuing = state.postureHeld ? nil : state.heading
         if toolSettings.routerMode, let session = trackRouterSession {
             // With a via armed the route ends where the via may stand on
             // every layer, unless the click ends the route and drops none
@@ -6280,6 +6308,7 @@ struct BoardCanvasView: View {
                 session: session,
                 from: from, to: to, layer: state.layer, netID: netID,
                 width: state.width, diagonalFirst: state.bendMode == .xy,
+                continuing: continuing,
                 via: state.placesVia ? routeVia(netID: netID) : nil,
                 endsRoute: {
                     BoardTrackLoops.endsRoute(
@@ -6287,13 +6316,15 @@ struct BoardCanvasView: View {
                         endsOnPad: routeEndPad(at: to, state: state) != nil,
                         loopStart: state.loopStart, sparing: state.routeTrackIDs, in: board)
                 })
-            return BoardTrackRouting.specs(alongPath: approach.points)
+            return (BoardTrackRouting.specs(alongPath: approach.points), approach.diagonalFirst ? .xy : .yx)
         }
-        return BoardTrackRouting.route(
+        let route = BoardTrackContinuity.route(
             from: from, to: to,
             horizontalFirst: state.bendMode == .xy,
-            cornerStyle: state.cornerStyle
+            cornerStyle: state.cornerStyle,
+            continuing: continuing
         )
+        return (route.specs, route.horizontalFirst ? .xy : .yx)
     }
 
     /// True when `point` coincides with a pad center — those endpoints serialize
@@ -6722,6 +6753,11 @@ struct BoardCanvasView: View {
             if let bend = boardTrackBendMode(at: anchorPoint, layer: state.layer) {
                 state.bendMode = bend
             }
+            // Started on the end of a track, the route goes on from it, and
+            // its first leg prefers to carry straight on as a later one does.
+            state.heading = state.anchorOnPad ? nil : BoardTrackContinuity.heading(
+                into: anchorPoint, tracks: board.tracks.filter { $0.layer == nil || $0.layer == state.layer })
+            state.postureHeld = false
             state.loopStart = BoardTrackLoops.start(
                 at: anchorPoint, layer: state.layer, onPad: state.anchorOnPad, in: editedBoard ?? sourceBoard)
             drawTrackState = state
@@ -6795,8 +6831,9 @@ struct BoardCanvasView: View {
         // Lay the route legs for the active corner style: straight 90°, 45°
         // diagonal, or a tangent quarter-arc. Each leg becomes a track segment
         // (arc legs carry a center); junctions sit at the route vertices.
-        let specs = trackSpecs(
+        let route = trackRoute(
             from: anchor, to: routeTarget, state: state, netID: netID)
+        let specs = route.specs
         guard let routeEnd = specs.last?.to else {
             state.cursor = routeTarget
             drawTrackState = state
@@ -6811,8 +6848,16 @@ struct BoardCanvasView: View {
         // pad ends the route in the pad instead, and drops no via in it; so
         // does a click on other copper the route joins there, a track of its
         // net, a via, or copper that closes a loop (`BoardTrackLoops`).
+        let segmentsBefore = state.segmentCount
         let endsRoute = layRoute(
             specs, to: arrives ? routeTarget : routeEnd, endsOnPad: endsOnPad, netID: netID, state: &state)
+        if state.segmentCount > segmentsBefore {
+            // The tool is left in the posture the legs were laid in, and the
+            // next leg prefers to carry on the way these ended.
+            state.bendMode = route.bendMode
+            state.heading = BoardTrackContinuity.heading(atEndOf: specs)
+            state.postureHeld = false
+        }
         state.cursor = routeTarget
         drawTrackState = state
 
@@ -7133,7 +7178,10 @@ struct BoardCanvasView: View {
                 viaCount: state.viaCount,
                 placesVia: state.placesVia,
                 loopStart: state.loopStart,
-                routeTrackIDs: state.routeTrackIDs
+                routeTrackIDs: state.routeTrackIDs,
+                bendMode: state.bendMode,
+                heading: state.heading,
+                postureHeld: state.postureHeld
             )
         )
     }
@@ -7158,6 +7206,8 @@ struct BoardCanvasView: View {
                 state.anchorJunctionID = nil
                 state.anchorOnPad = false
                 state.loopStart = nil
+                state.heading = nil
+                state.postureHeld = false
                 drawTrackState = state
             }
             refreshRouteLoopPreview()
@@ -7178,6 +7228,9 @@ struct BoardCanvasView: View {
         state.layerBeforeVia = nil
         state.loopStart = step.loopStart
         state.routeTrackIDs = step.routeTrackIDs
+        state.bendMode = step.bendMode
+        state.heading = step.heading
+        state.postureHeld = step.postureHeld
         drawTrackState = state
         if state.layer != layerBefore {
             followRouteLayer(state.layer)
@@ -7504,7 +7557,14 @@ struct BoardCanvasView: View {
             return
         }
         #endif
+        // The leg as it is drawn, which may be in the other posture to carry
+        // straight on: that is what flips, and stays as flipped until a
+        // click lays it.
+        if let anchor = state.anchor, let cursor = state.cursor, pointKey(anchor) != pointKey(cursor) {
+            state.bendMode = trackRoute(from: anchor, to: cursor, state: state, netID: state.netID).bendMode
+        }
         state.bendMode.toggle()
+        state.postureHeld = true
         drawTrackState = state
     }
 

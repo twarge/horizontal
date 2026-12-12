@@ -173,13 +173,46 @@ enum HorizontalRouteFinder {
         // The plain elbow, in the route's posture or failing that the other: a
         // clear elbow beats any detour, and it is what the tool draws without
         // the router, so an open board routes exactly as before.
-        for posture in [diagonalFirst, !diagonalFirst] {
-            let direct = HorizontalRoute45.elbow(from: from, to: to, diagonalFirst: posture)
-            if collider.isClear(direct) {
-                return .route(direct)
-            }
+        if let direct = clearElbow(from: from, to: to, collider: collider, diagonalFirst: diagonalFirst) {
+            return .route(direct)
         }
+        switch searched(from: from, to: to, collider: collider, diagonalFirst: diagonalFirst, budget: budget) {
+        case .found(let staircase):
+            return .route(taut(staircase, collider: collider, diagonalFirst: diagonalFirst))
+        case .failed(let outcome, let nearest):
+            return .failed(outcome, nearest: nearest)
+        }
+    }
 
+    /// What the search finds, before a route is drawn from it: its staircase
+    /// onto the target, or its verdict with the staircase to the node it
+    /// reached nearest. The search is the cost of a route, and what it finds
+    /// serves either posture the route is then drawn in.
+    private enum Searched {
+        case found([HorizontalPoint])
+        case failed(Outcome, nearest: [HorizontalPoint])
+    }
+
+    /// A staircase the search found, pulled taut in a posture.
+    private static func taut(
+        _ staircase: [HorizontalPoint],
+        collider: HorizontalRouteCollider,
+        diagonalFirst: Bool
+    ) -> [HorizontalPoint] {
+        let pulled = pulled(
+            HorizontalRoute45.simplified(staircase), collider: collider, diagonalFirst: diagonalFirst)
+        return tightened(pulled, collider: collider, diagonalFirst: diagonalFirst)
+    }
+
+    /// The grid search, and its second, harder try where the first found no
+    /// way through.
+    private static func searched(
+        from: HorizontalPoint,
+        to: HorizontalPoint,
+        collider: HorizontalRouteCollider,
+        diagonalFirst: Bool,
+        budget: Budget
+    ) -> Searched {
         var outcome = HorizontalRouteGridSearch.search(
             from: from, to: to, collider: collider, diagonalFirst: diagonalFirst, budget: budget)
 
@@ -215,10 +248,7 @@ enum HorizontalRouteFinder {
 
         switch outcome {
         case .found(let staircase):
-            let pulled = pulled(
-                HorizontalRoute45.simplified(staircase), collider: collider, diagonalFirst: diagonalFirst)
-            let tight = tightened(pulled, collider: collider, diagonalFirst: diagonalFirst)
-            return .route(tight)
+            return .found(staircase)
         case .unreachable(let blocker, _, let nearest):
             return .failed(.blocked(obstacle: blocker), nearest: nearest)
         case .exhausted(let blocker, let nearest):
@@ -428,6 +458,16 @@ enum HorizontalRouteFinder {
         /// too close to, or the one that stopped the search. −1 when nothing
         /// does or the search could not say.
         var blocker: Int
+        /// The posture the route is drawn in: the one asked for, or the
+        /// other where only that carries straight on (`continuing`).
+        var diagonalFirst: Bool
+    }
+
+    /// Whether a route sets off from its start in `direction`, and so
+    /// carries straight on from a track that arrived there in it.
+    static func leaves(_ points: [HorizontalPoint], along direction: HorizontalDirection45) -> Bool {
+        guard points.count > 1 else { return false }
+        return HorizontalDirection45(from: points[0], to: points[1]) == direction
     }
 
     /// Routes from `from` towards `to` and, where `to` cannot be reached
@@ -460,6 +500,15 @@ enum HorizontalRouteFinder {
     /// copper on the others and stops, or is pushed aside, where its via
     /// would come too close to it. The via gets no exemption at either end,
     /// and copper of its own net is none of its obstacles.
+    ///
+    /// `continuing` is the direction the track before arrives at `from` in:
+    /// of the leg the last click laid. The route then prefers to carry
+    /// straight on. Where it would turn at its very start in the posture
+    /// asked for, and in the other posture it sets off in that direction,
+    /// it is drawn in the other, and says so (`Approach.diagonalFirst`).
+    /// It is the route as drawn that decides, not the elbow to the cursor:
+    /// a route that stops short at a neighbour's clearance ends somewhere
+    /// else. The search is run once and serves both.
     static func approach(
         from: HorizontalPoint,
         to target: HorizontalPoint,
@@ -470,13 +519,14 @@ enum HorizontalRouteFinder {
         clearances: HorizontalRouterClearances,
         diagonalFirst: Bool = true,
         budget: Budget = .interactive,
-        endVia: HorizontalRouteEndVia? = nil
+        endVia: HorizontalRouteEndVia? = nil,
+        continuing: HorizontalDirection45? = nil
     ) -> Approach {
         // Whole nanometres: what the route ends on is laid, and the file
         // holds integer coordinates.
         let to = HorizontalPoint(x: target.x.rounded(), y: target.y.rounded())
         guard from != to else {
-            return Approach(points: [from], reachesTarget: true, blocker: -1)
+            return Approach(points: [from], reachesTarget: true, blocker: -1, diagonalFirst: diagonalFirst)
         }
 
         var exempt = obstaclesAround(
@@ -498,38 +548,67 @@ enum HorizontalRouteFinder {
         if let inside = collider.blocker(to, to) ?? viaCollider?.blocker(at: to) {
             blocker = inside
             guard let clear = nearestClearPoint(to: to, collider: collider, via: viaCollider) else {
-                return Approach(points: [from], reachesTarget: false, blocker: blocker)
+                return Approach(points: [from], reachesTarget: false, blocker: blocker, diagonalFirst: diagonalFirst)
             }
             goal = clear
         }
         guard goal != from else {
-            return Approach(points: [from], reachesTarget: false, blocker: blocker)
+            return Approach(points: [from], reachesTarget: false, blocker: blocker, diagonalFirst: diagonalFirst)
         }
 
-        switch solve(from: from, to: goal, collider: collider, diagonalFirst: diagonalFirst, budget: budget) {
-        case .route(let points):
-            return Approach(points: points, reachesTarget: goal == to, blocker: blocker)
-        case .failed(let outcome, let nearest):
-            if blocker < 0, case .blocked(let obstacle) = outcome { blocker = obstacle }
-            if blocker < 0, case .exhausted(let obstacle) = outcome { blocker = obstacle }
-            var points = HorizontalRoute45.simplified(nearest)
-            points = pulled(points, collider: collider, diagonalFirst: diagonalFirst)
-            points = tightened(points, collider: collider, diagonalFirst: diagonalFirst)
-            points = extended(points, toward: goal, collider: collider, diagonalFirst: diagonalFirst)
-            if let viaCollider {
-                // Where the track could get to is not always where the via
-                // may stand: back along the route to the last point it may.
-                if blocker < 0, let end = points.last, let hit = viaCollider.blocker(at: end) { blocker = hit }
-                points = viaCollider.trimmed(points)
-            } else {
-                // That end is where the search's grid put it, a step short
-                // of the edge it stopped at or a hop onto it. Along the edge
-                // to the point nearest the cursor, and drawn to that
-                // (`landed`), the route lies on the edge itself.
-                points = landed(points, toward: to, collider: collider, diagonalFirst: diagonalFirst)
+        // The route as one posture draws it: the plain elbow, or what the
+        // search found, pulled taut. The search is asked for once, by
+        // whichever posture first has no clear elbow, in the posture the
+        // route was asked for.
+        var search: Searched?
+        func drawn(_ posture: Bool) -> Approach {
+            if let direct = clearElbow(from: from, to: goal, collider: collider, diagonalFirst: posture) {
+                return Approach(points: direct, reachesTarget: goal == to, blocker: blocker, diagonalFirst: posture)
             }
-            return Approach(points: points, reachesTarget: false, blocker: blocker)
+            let found: Searched
+            if let search {
+                found = search
+            } else {
+                found = searched(
+                    from: from, to: goal, collider: collider, diagonalFirst: diagonalFirst, budget: budget)
+                search = found
+            }
+            switch found {
+            case .found(let staircase):
+                return Approach(
+                    points: taut(staircase, collider: collider, diagonalFirst: posture),
+                    reachesTarget: goal == to, blocker: blocker, diagonalFirst: posture)
+            case .failed(let outcome, let nearest):
+                var blocker = blocker
+                if blocker < 0, case .blocked(let obstacle) = outcome { blocker = obstacle }
+                if blocker < 0, case .exhausted(let obstacle) = outcome { blocker = obstacle }
+                var points = HorizontalRoute45.simplified(nearest)
+                points = pulled(points, collider: collider, diagonalFirst: posture)
+                points = tightened(points, collider: collider, diagonalFirst: posture)
+                points = extended(points, toward: goal, collider: collider, diagonalFirst: posture)
+                if let viaCollider {
+                    // Where the track could get to is not always where the
+                    // via may stand: back along the route to the last point
+                    // it may.
+                    if blocker < 0, let end = points.last, let hit = viaCollider.blocker(at: end) { blocker = hit }
+                    points = viaCollider.trimmed(points)
+                } else {
+                    // That end is where the search's grid put it, a step
+                    // short of the edge it stopped at or a hop onto it. Along
+                    // the edge to the point nearest the cursor, and drawn to
+                    // that (`landed`), the route lies on the edge itself.
+                    points = landed(points, toward: to, collider: collider, diagonalFirst: posture)
+                }
+                return Approach(points: points, reachesTarget: false, blocker: blocker, diagonalFirst: posture)
+            }
         }
+
+        let asked = drawn(diagonalFirst)
+        guard let continuing, !leaves(asked.points, along: continuing) else {
+            return asked
+        }
+        let other = drawn(!diagonalFirst)
+        return leaves(other.points, along: continuing) ? other : asked
     }
 
     /// `points` carried on from its end towards `goal` for as far as it stays

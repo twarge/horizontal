@@ -29,7 +29,9 @@ enum BoardTrackRouterVia {
     /// ending where `via` may stand when the click drops it. `via` is nil
     /// with none armed. `endsRoute` says whether a click that reaches `to`
     /// ends the route there and so drops no via (`BoardTrackLoops.endsRoute`);
-    /// it is asked only with a via armed.
+    /// it is asked only with a via armed. `continuing` is the direction the
+    /// route arrives at `from` in, which it prefers to carry on in
+    /// (`BoardTrackContinuity`).
     static func approach(
         session: HorizontalBoardTrackRouterSession,
         from: HorizontalPoint,
@@ -38,13 +40,14 @@ enum BoardTrackRouterVia {
         netID: String?,
         width: Double,
         diagonalFirst: Bool,
+        continuing: HorizontalDirection45? = nil,
         via: HorizontalBoardViaTemplate?,
         endsRoute: () -> Bool
     ) -> HorizontalRouteFinder.Approach {
         func route(_ endVia: HorizontalRouteEndVia?) -> HorizontalRouteFinder.Approach {
             session.approach(
                 from: from, to: to, layer: layer, netID: netID,
-                width: width, diagonalFirst: diagonalFirst, endVia: endVia)
+                width: width, diagonalFirst: diagonalFirst, endVia: endVia, continuing: continuing)
         }
         guard let via else {
             return route(nil)

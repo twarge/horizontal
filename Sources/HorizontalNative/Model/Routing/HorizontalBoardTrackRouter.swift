@@ -66,7 +66,8 @@ final class HorizontalBoardTrackRouterSession {
     ///
     /// `endVia` is the via the click drops at the route's end, when one is
     /// armed and the click drops it: the end is then where the via may stand
-    /// on every layer it spans.
+    /// on every layer it spans. `continuing` is the direction the track
+    /// before arrives at `from` in, which the route prefers to carry on in.
     func approach(
         from: HorizontalPoint,
         to: HorizontalPoint,
@@ -75,13 +76,14 @@ final class HorizontalBoardTrackRouterSession {
         width: Double,
         diagonalFirst: Bool,
         budget: HorizontalRouteFinder.Budget = .interactive,
-        endVia: HorizontalRouteEndVia? = nil
+        endVia: HorizontalRouteEndVia? = nil,
+        continuing: HorizontalDirection45? = nil
     ) -> HorizontalRouteFinder.Approach {
         let net = netCode(for: netID)
         let key = ApproachKey(
             fromX: from.x, fromY: from.y, toX: to.x.rounded(), toY: to.y.rounded(),
             layer: layer, net: net, width: width, diagonalFirst: diagonalFirst,
-            maxExpansions: budget.maxExpansions, endVia: endVia)
+            maxExpansions: budget.maxExpansions, endVia: endVia, continuing: continuing)
         if let known = recentApproaches.first(where: { $0.key == key }) {
             return known.approach
         }
@@ -89,7 +91,7 @@ final class HorizontalBoardTrackRouterSession {
             from: from, to: to, layer: layer,
             net: net, width: width,
             index: index, clearances: clearances,
-            diagonalFirst: diagonalFirst, budget: budget, endVia: endVia
+            diagonalFirst: diagonalFirst, budget: budget, endVia: endVia, continuing: continuing
         )
         recentApproaches.insert((key, approach), at: 0)
         if recentApproaches.count > Self.recentApproachLimit {
@@ -106,6 +108,7 @@ final class HorizontalBoardTrackRouterSession {
         var diagonalFirst: Bool
         var maxExpansions: Int
         var endVia: HorizontalRouteEndVia?
+        var continuing: HorizontalDirection45?
     }
 
     private static let recentApproachLimit = 8

@@ -493,6 +493,23 @@ treatment the pour got:
    search's grid nodes, so a leg of a detour that runs along a diagonal
    can sit up to a grid step off it.
 
+   **A leg carries straight on from the one before**
+   (`BoardTrackContinuity`; the router's `continuing`). A leg's two
+   postures leave its start in different directions, and after a click
+   the route has a heading, the way the leg it laid ended. Where the
+   posture the tool is in would turn at the start of the next leg and the
+   other would set off in the heading, the leg is drawn in the other, and
+   a click that lays it leaves the tool in that posture: along after a
+   track that ran along, down the diagonal after one that ended on a
+   diagonal, so a staircase is clicked without a flip between the steps.
+   Both postures carrying on, or neither, leaves the tool's own. `/`
+   flips the leg as drawn and it stays flipped until a click lays it.
+   A route started on the one end of a track takes the track's direction
+   as its heading. Without the router the two postures are the corner
+   style's two routes; with it the route as drawn is asked, since a
+   detour or a route held short does not start as the elbow to the cursor
+   does, and one search serves both postures.
+
    **Loop removal is back** (`BoardTrackLoops`, "Remove loops" in the tool
    settings, on by default). The vendored engine replaced the copper a
    reroute bypassed; this router only ever added copper, so rerouting a
