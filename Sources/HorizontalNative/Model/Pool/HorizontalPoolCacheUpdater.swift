@@ -55,6 +55,7 @@ struct HorizontalPoolCacheChange: Identifiable, Sendable {
 
     var title: String {
         if let json = try? JSONHelper.loadDictionary(from: after) {
+            if let mpn = (json["MPN"] as? [Any])?.last as? String, !mpn.isEmpty { return mpn }
             return json.string("name") ?? json.string("uuid") ?? path
         }
         return URL(fileURLWithPath: path).lastPathComponent

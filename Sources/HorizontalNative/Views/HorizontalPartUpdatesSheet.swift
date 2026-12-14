@@ -226,6 +226,18 @@ struct HorizontalPartUpdatesSheet: View {
                         Text(change.path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         Text("Changed: " + change.fields.map { $0.replacingOccurrences(of: "_", with: " ").capitalized }.joined(separator: ", "))
                             .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        let values = change.valueChanges
+                        if !values.isEmpty {
+                            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+                                ForEach(values, id: \.self) { value in
+                                    GridRow {
+                                        Text(value.name + ":").foregroundStyle(.secondary)
+                                        Text("\(value.before) → \(value.after)").textSelection(.enabled)
+                                    }
+                                }
+                            }
+                            .font(.callout)
+                        }
                         if let reason = change.blockingReason { Text(reason).foregroundStyle(.red) }
                         if ["pins", "pads", "placement", "junctions", "lines", "polygons", "shapes", "holes"].contains(where: { change.fields.contains($0) }) {
                             Text("Geometry changed. Review connections, clearances, and copper fills after updating.")
