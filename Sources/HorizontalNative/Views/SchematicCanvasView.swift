@@ -5686,6 +5686,7 @@ struct SchematicCanvasView: View {
         mirrorSchematicSymbolGeometry(symbolID: ref.id, around: center, sheet: &sheet)
         sheet.symbols[index].position = mirrored(sheet.symbols[index].position, around: center)
         sheet.symbols[index].mirrored.toggle()
+        sheet.redrawSymbolTexts(ofSymbols: [ref.id])
 
         for connection in connections {
             let mirroredPoint = mirrored(connection.point, around: center)
@@ -5716,6 +5717,7 @@ struct SchematicCanvasView: View {
         rotateSchematicSymbolGeometry(symbolID: ref.id, around: center, by: angleDelta, sheet: &sheet)
         sheet.symbols[index].position = rotated(original.position, around: center, by: angleDelta)
         sheet.symbols[index].angle = wrappedAngle(original.angle + (original.mirrored ? -angleDelta : angleDelta))
+        sheet.redrawSymbolTexts(ofSymbols: [ref.id])
 
         for connection in connections {
             let rotatedPoint = rotated(connection.point, around: center, by: angleDelta)

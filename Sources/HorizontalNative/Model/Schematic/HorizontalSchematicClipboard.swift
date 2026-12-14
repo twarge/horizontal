@@ -587,6 +587,7 @@ struct HorizontalSchematicPaste {
             tie.from = transform.applying(to: tie.from)
             tie.to = transform.applying(to: tie.to)
         }
+        result.redrawSymbolTexts(ofSymbols: Set(result.symbols.map(\.id).filter(includes)))
         return result
     }
 

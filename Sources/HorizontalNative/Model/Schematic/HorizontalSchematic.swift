@@ -404,6 +404,8 @@ struct HorizontalSchematic {
         var pinPositions: [String: HorizontalPoint] = [:]
         /// By symbol instance, the texts that draw its `$VALUE`.
         var valueTextIDs: [String: [String]] = [:]
+        /// By symbol instance, where each of its own texts is drawn.
+        var textLayouts: [String: [String: HorizontalSymbolTextLayout]] = [:]
         /// The sheet texts smashed symbols own (`from_smash`): drawn, moved
         /// and edited as the sheet's own texts, and carried with their symbol.
         var smashedTexts: [HorizontalText] = []
@@ -451,6 +453,7 @@ struct HorizontalSchematic {
             noPopulateMarks.append(contentsOf: other.noPopulateMarks)
             pinPositions.merge(other.pinPositions) { current, _ in current }
             valueTextIDs.merge(other.valueTextIDs) { current, _ in current }
+            textLayouts.merge(other.textLayouts) { current, _ in current }
             // Two symbols naming one text (a smashed symbol copied with its
             // list) draw it once.
             let known = Set(smashedTexts.map { $0.id.lowercased() })
@@ -463,6 +466,7 @@ struct HorizontalSchematic {
         func attachValueTextIDs(to placements: inout [HorizontalPlacement]) {
             for index in placements.indices {
                 placements[index].valueTextIDs = valueTextIDs[placements[index].id] ?? []
+                placements[index].symbolTextLayouts = textLayouts[placements[index].id] ?? [:]
                 placements[index].smashedTextIDs = smashedTextIDs[placements[index].id] ?? []
             }
         }
@@ -1396,12 +1400,17 @@ struct HorizontalSchematic {
                 ))
             )
             : []
+        let textLayouts = symbolTextLayouts(
+            from: symbolResource.texts,
+            textPlacements: symbolResource.textPlacements,
+            symbolVersion: symbolResource.version,
+            symbolInstanceID: symbolInstanceID
+        )
         let symbolTexts = symbolItem.bool("smashed") == true
             ? []
             : parseSymbolTexts(
                 from: symbolResource.texts,
-                textPlacements: symbolResource.textPlacements,
-                symbolVersion: symbolResource.version,
+                layouts: textLayouts,
                 symbolInstanceID: symbolInstanceID,
                 symbolTransform: symbolTransform,
                 customValue: symbolItem.string("custom_value"),
@@ -1436,6 +1445,7 @@ struct HorizontalSchematic {
                 : [],
             pinPositions: pinArtwork.pinPositions,
             valueTextIDs: [symbolInstanceID: valueTextIDs],
+            textLayouts: [symbolInstanceID: textLayouts],
             smashedTexts: smashedTexts,
             // Every one the sheet has, drawn or not, so a save keeps it.
             smashedTextIDs: symbolItem.bool("smashed") == true
@@ -2300,32 +2310,38 @@ struct HorizontalSchematic {
         }
     }
 
-    private static func parseSymbolTexts(
+    /// Each own text's layout, by the id the sheet gives it.
+    private static func symbolTextLayouts(
         from map: [String: JSONDictionary],
         textPlacements: [String: JSONDictionary],
         symbolVersion: Int,
+        symbolInstanceID: String
+    ) -> [String: HorizontalSymbolTextLayout] {
+        map.reduce(into: [String: HorizontalSymbolTextLayout]()) { result, entry in
+            guard let placement = HorizontalPlacementTransform(json: entry.value.dictionary("placement")) else { return }
+            var layout = HorizontalSymbolTextLayout(placement: placement)
+            for view in textPlacements.keys {
+                if let transform = symbolTextPlacement(textID: entry.key, viewPlacements: textPlacements[view], symbolVersion: symbolVersion) {
+                    layout.viewPlacements[view] = transform
+                }
+            }
+            result["\(symbolInstanceID)/text/\(entry.key)"] = layout
+        }
+    }
+
+    private static func parseSymbolTexts(
+        from map: [String: JSONDictionary],
+        layouts: [String: HorizontalSymbolTextLayout],
         symbolInstanceID: String,
         symbolTransform: HorizontalPlacementTransform,
         customValue: String?,
         component: SchematicComponentInfo?
     ) -> [HorizontalText] {
         map.inKeyOrder.compactMap { id, item in
-            guard let text = item.string("text"),
-                  let defaultTextTransform = HorizontalPlacementTransform(json: item.dictionary("placement")) else {
+            guard let text = item.string("text"), let layout = layouts["\(symbolInstanceID)/text/\(id)"] else {
                 return nil
             }
-
-            let transformed: HorizontalPlacementTransform
-            if let viewTextTransform = symbolTextPlacement(
-                textID: id,
-                textPlacements: textPlacements,
-                symbolTransform: symbolTransform,
-                symbolVersion: symbolVersion
-            ) {
-                transformed = symbolTransform.accumulatedText(with: viewTextTransform)
-            } else {
-                transformed = symbolTransform.accumulatedText(with: defaultTextTransform)
-            }
+            let transformed = layout.drawn(by: symbolTransform)
             return HorizontalText(
                 id: "\(symbolInstanceID)/text/\(id)",
                 text: symbolTextVariables(component: component, customValue: customValue).resolve(text),
@@ -2348,7 +2364,19 @@ struct HorizontalSchematic {
         symbolTransform: HorizontalPlacementTransform,
         symbolVersion: Int
     ) -> HorizontalPlacementTransform? {
-        guard let viewPlacements = textPlacements[symbolTextPlacementViewKey(for: symbolTransform)] else {
+        symbolTextPlacement(
+            textID: textID,
+            viewPlacements: textPlacements[HorizontalSymbolTextLayout.viewKey(for: symbolTransform)],
+            symbolVersion: symbolVersion
+        )
+    }
+
+    private static func symbolTextPlacement(
+        textID: String,
+        viewPlacements: JSONDictionary?,
+        symbolVersion: Int
+    ) -> HorizontalPlacementTransform? {
+        guard let viewPlacements else {
             return nil
         }
 
@@ -2373,11 +2401,6 @@ struct HorizontalSchematic {
             angle: -transform.angle,
             mirrored: transform.mirrored
         )
-    }
-
-    private static func symbolTextPlacementViewKey(for transform: HorizontalPlacementTransform) -> String {
-        let degrees = (transform.angle * 360) / 65_536
-        return "\(degrees)\(transform.mirrored ? "m" : "n")"
     }
 
     private static func parseSmashedSymbolTexts(

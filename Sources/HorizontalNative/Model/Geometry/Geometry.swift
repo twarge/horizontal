@@ -1638,6 +1638,9 @@ struct HorizontalPlacement: Identifiable, Hashable {
     /// smashed symbol's sheet texts), by the ids the sheet gives them: what
     /// a custom value edit redraws.
     var valueTextIDs: [String] = []
+    /// A schematic symbol's own texts, by the ids the sheet gives them:
+    /// where each goes when the symbol turns or flips.
+    var symbolTextLayouts: [String: HorizontalSymbolTextLayout] = [:]
     var gateID: String? = nil
     var symbolID: String? = nil
     var pinDisplayMode: String = HorizontalSymbolPinDisplayMode.selectedOnly.rawValue
