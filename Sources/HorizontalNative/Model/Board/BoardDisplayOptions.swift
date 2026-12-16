@@ -90,6 +90,9 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
     var decals = true
     var trackLabels = true
     var vias = true
+    /// The Vias switch as it was when a silkscreen view turned it off, which
+    /// the next view of another kind puts back. Nil outside those views.
+    var viasOutsideSilkscreen: Bool?
     var viaLabels = true
     var pads = true
     var padLabels = true
@@ -182,6 +185,7 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
         decals = try container.decodeIfPresent(Bool.self, forKey: .decals) ?? defaults.decals
         trackLabels = try container.decodeIfPresent(Bool.self, forKey: .trackLabels) ?? defaults.trackLabels
         vias = try container.decodeIfPresent(Bool.self, forKey: .vias) ?? defaults.vias
+        viasOutsideSilkscreen = try container.decodeIfPresent(Bool.self, forKey: .viasOutsideSilkscreen)
         viaLabels = try container.decodeIfPresent(Bool.self, forKey: .viaLabels) ?? defaults.viaLabels
         pads = try container.decodeIfPresent(Bool.self, forKey: .pads) ?? defaults.pads
         padLabels = try container.decodeIfPresent(Bool.self, forKey: .padLabels) ?? defaults.padLabels
@@ -237,6 +241,7 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
     }
 
     mutating func showAll() {
+        restoreVias()
         grid = true
         topCopper = true
         innerCopper = true
@@ -265,6 +270,7 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
     }
 
     mutating func copperOnly() {
+        restoreVias()
         grid = true
         topCopper = true
         innerCopper = true
@@ -285,6 +291,7 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
     }
 
     mutating func assemblyOnly() {
+        restoreVias()
         grid = false
         topCopper = false
         innerCopper = false
@@ -391,7 +398,8 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
                 HorizontalBoardLayers.topSilkscreen,
                 HorizontalBoardLayers.topNotes,
                 HorizontalBoardLayers.outline
-            ]
+            ],
+            hidesVias: true
         )
     }
 
@@ -402,7 +410,8 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
                 HorizontalBoardLayers.bottomSilkscreen,
                 HorizontalBoardLayers.bottomNotes,
                 HorizontalBoardLayers.outline
-            ]
+            ],
+            hidesVias: true
         )
     }
 
@@ -598,8 +607,19 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
     /// origin mark, the scale bar and the coordinates, as the schematic shows
     /// them. The objects (pads, holes, packages, text, labels, connections
     /// and the rest) are the user's own switches, which no view preset
-    /// touches; what of them shows follows the layers they are on.
-    private mutating func layerView(layers: Set<Int>) {
+    /// touches; what of them shows follows the layers they are on. The vias
+    /// are the exception: a silkscreen view (`hidesVias`) turns them off,
+    /// since their drills and mask openings show with no copper and only
+    /// clutter the legend, and the next view puts the switch back as it was.
+    private mutating func layerView(layers: Set<Int>, hidesVias: Bool = false) {
+        if hidesVias {
+            // From one silkscreen view to the other, what is kept stays the
+            // switch from before the first.
+            viasOutsideSilkscreen = viasOutsideSilkscreen ?? vias
+            vias = false
+        } else {
+            restoreVias()
+        }
         grid = true
         boardBody = false
         panelLabels = false
@@ -609,6 +629,13 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
         orientationAxes = false
 
         showOnlyLayers(layers)
+    }
+
+    private mutating func restoreVias() {
+        if let viasOutsideSilkscreen {
+            vias = viasOutsideSilkscreen
+        }
+        viasOutsideSilkscreen = nil
     }
 
     private mutating func showOnlyLayers(_ layers: Set<Int>) {
