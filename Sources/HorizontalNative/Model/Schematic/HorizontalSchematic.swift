@@ -5057,6 +5057,38 @@ extension HorizontalSchematic {
             return
         }
         sheets[index] = sheet
+        refreshNetLabelSheetReferences()
+    }
+
+    /// Each net label's text as the loader bakes it, for the sheets as they
+    /// are now: the net's name and, on a label that shows them, the pages of
+    /// the other sheets the net is labelled on (`SIG [2]`). A label put on a
+    /// sheet, taken off one or moved to another net changes what the labels
+    /// on every other sheet read, which until the next load said the old
+    /// pages. A label whose net the sheet has no details of is left as it is.
+    mutating func refreshNetLabelSheetReferences() {
+        var pagesByNet = [String: [String: Int]]()
+        for sheet in sheets {
+            for label in sheet.netLabels {
+                guard let netID = label.netID?.lowercased() else { continue }
+                pagesByNet[netID, default: [:]][sheet.id] = sheet.index
+            }
+        }
+        for index in sheets.indices {
+            let sheet = sheets[index]
+            for labelIndex in sheet.netLabels.indices {
+                let label = sheet.netLabels[labelIndex]
+                guard let netID = label.netID?.lowercased(), sheet.netDetails[netID] != nil else { continue }
+                var text = sheet.netLabelText(forNet: netID, showsPort: label.showsPort)
+                let pages = Set((pagesByNet[netID] ?? [:]).filter { $0.key != sheet.id }.values).sorted()
+                if label.showsOffsheetRefs, !pages.isEmpty {
+                    text += " [\(pages.map(String.init).joined(separator: ","))]"
+                }
+                if text != label.text {
+                    sheets[index].netLabels[labelIndex].text = text
+                }
+            }
+        }
     }
 }
 
