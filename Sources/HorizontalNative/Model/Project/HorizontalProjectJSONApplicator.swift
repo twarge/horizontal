@@ -144,6 +144,7 @@ enum HorizontalProjectJSONApplicator {
                       widthFromRulesKey: "width_from_net_class", supportsLocked: true)
         patchJunctionEnds(&json, key: "tracks", segments: board.tracks, junctions: board.junctions)
         patchNewBoardTracks(&json, board: board)
+        patchStackedPadEnds(&json, board: board)
         patchSegments(&json, key: "net_ties", segments: board.netTies, supportsLayer: true,
                       widthFromRulesKey: "width_from_rules")
         patchJunctionEnds(&json, key: "net_ties", segments: board.netTies, junctions: board.junctions)

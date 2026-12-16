@@ -650,7 +650,8 @@ struct HorizontalBoard {
             junctions: junctions,
             packagePositions: packagePositions,
             packagePadPositions: packageGeometry.padPositions,
-            packagePadNetIDs: packageGeometry.padNetIDs
+            packagePadNetIDs: packageGeometry.padNetIDs,
+            stackedPads: HorizontalStackedPadEnds(pads: packageGeometry.pads, padPositions: packageGeometry.padPositions)
         )
         let ownNetTies = parseBoardNetTies(
             from: json.dictionaryMap("net_ties"),
@@ -1648,7 +1649,8 @@ struct HorizontalBoard {
         junctions: [String: HorizontalPoint],
         packagePositions: [String: HorizontalPoint],
         packagePadPositions: [String: HorizontalPoint],
-        packagePadNetIDs: [String: String]
+        packagePadNetIDs: [String: String],
+        stackedPads: HorizontalStackedPadEnds
     ) -> [HorizontalSegment] {
         map.inKeyOrder.compactMap { id, item in
             guard let from = endpointPoint(
@@ -1683,8 +1685,14 @@ struct HorizontalBoard {
                 // Horizon's propagate_nets gives it. The net a drawn track and
                 // its junctions store is the one it was drawn on, which a
                 // deleted pad or a pin moved to another net leaves behind.
-                netID: padEndpointNetID(item.dictionary("from"), packagePadNetIDs: packagePadNetIDs)
-                    ?? padEndpointNetID(item.dictionary("to"), packagePadNetIDs: packagePadNetIDs),
+                // The pad is the one on the track's layer: an end naming the
+                // pad stacked over it on the other side seeded that pad's net,
+                // two nets met on the copper and it got neither
+                // (`HorizontalStackedPadEnds`).
+                netID: padEndpointNetID(item.dictionary("from"), layer: item.int("layer"),
+                                        packagePadNetIDs: packagePadNetIDs, stackedPads: stackedPads)
+                    ?? padEndpointNetID(item.dictionary("to"), layer: item.int("layer"),
+                                        packagePadNetIDs: packagePadNetIDs, stackedPads: stackedPads),
                 fromJunctionID: junctionID("from"),
                 toJunctionID: junctionID("to"),
                 widthFromRules: item.bool("width_from_net_class") ?? true,
@@ -5891,9 +5899,22 @@ struct HorizontalBoard {
         return nil
     }
 
-    /// The net of the pad a track end names, from the netlist as it is now.
-    private static func padEndpointNetID(_ endpoint: JSONDictionary?, packagePadNetIDs: [String: String]) -> String? {
-        endpoint?.string("pad").flatMap { packagePadNetIDs[normalizedUUIDPath($0)] }
+    /// The net of the pad a track end on `layer` is on, from the netlist as
+    /// it is now: the pad it names, or the one stacked under it on the
+    /// track's layer when it names the pad on the other side. None where it
+    /// names a pad on the other side with none under it: such an end reaches
+    /// no copper of that pad.
+    private static func padEndpointNetID(
+        _ endpoint: JSONDictionary?,
+        layer: Int?,
+        packagePadNetIDs: [String: String],
+        stackedPads: HorizontalStackedPadEnds
+    ) -> String? {
+        guard let named = endpoint?.string("pad").map(normalizedUUIDPath),
+              let pad = stackedPads.padOnLayer(named, layer: layer) else {
+            return nil
+        }
+        return packagePadNetIDs[normalizedUUIDPath(pad)]
     }
 
     private struct BoardBlockMetadata {

@@ -110,6 +110,15 @@ final class PinnedViaFixture {
         try commit(board)
     }
 
+    /// The board's file replaced with `json`, and the project read again: a
+    /// file no edit writes, as another program or an older build left it.
+    func replaceBoardFile(_ json: JSONDictionary) throws {
+        let name = try #require(project.boardFilename)
+        let data = try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
+        try archive.replaceRegularFileData(relativePath: name, with: data)
+        try reload()
+    }
+
     /// The project as it is now, on disk, for the dispatch layer to open.
     func writeToDisk() throws {
         try archive.write(to: url)
