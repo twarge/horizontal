@@ -36,9 +36,24 @@ enum BoardMirror {
         around center: HorizontalPoint,
         flippingLayers innerLayers: Int? = nil
     ) -> HorizontalPolygon {
-        var polygon = polygon.transformed({ HorizontalCanvasModeSupport.mirrored($0, around: center) }, flipsArcReverse: true)
-        polygon.layer = otherSide(polygon.layer, innerLayers)
-        return polygon
+        var result = polygon.transformed({ HorizontalCanvasModeSupport.mirrored($0, around: center) }, flipsArcReverse: true)
+        result.layer = otherSide(polygon.layer, innerLayers)
+        // A pad's label frame is in board coordinates and nothing derives it
+        // again from the mirrored shape (`HorizontalCanvasModeSupport.shifted`
+        // and `rotated` carry it too). Left behind, the pad's number and net
+        // were drawn where the pad had been: on the other pad of a two-pad
+        // part mirrored about its middle, so each pad read as the other
+        // until the board was loaded again, and the pour set its spokes by
+        // the old frame. A placement mirrored across a vertical line turns
+        // the other way and is on the other side.
+        result.padLabelFrame = polygon.padLabelFrame.map { frame in
+            var mirrored = frame
+            mirrored.center = HorizontalCanvasModeSupport.mirrored(frame.center, around: center)
+            mirrored.angle = HorizontalCanvasModeSupport.wrappedAngle(-frame.angle)
+            mirrored.mirrored.toggle()
+            return mirrored
+        }
+        return result
     }
 
     static func mirrored(_ hole: HorizontalHole, around center: HorizontalPoint) -> HorizontalHole {
