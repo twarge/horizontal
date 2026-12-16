@@ -19,6 +19,11 @@ struct HorizontalNativeApp: App {
         // reaches the engine through this hook rather than by name.
         HorizontalVoiceControl.makeEngine = { HorizontalSpeechListener() }
         HorizontalScreenshotMode.start()
+        #if os(macOS)
+        // Before a document opens: a command sent behind a save must not
+        // wait for it on the main thread, which the save needs.
+        HorizontalDocumentActivityWaiting.keepMainThreadFree()
+        #endif
         // Before the first view reads a preference: what iCloud already holds
         // is in `UserDefaults` by the time the appearance settings load. Not
         // for a screenshot, which shows the settings it was launched with.
