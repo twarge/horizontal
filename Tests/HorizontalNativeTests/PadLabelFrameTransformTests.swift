@@ -68,4 +68,59 @@ import Testing
 
         #expect(HorizontalCanvasModeSupport.shifted(plain, by: p(10, 10)).padLabelFrame == nil)
     }
+
+    /// The frame a load gives a pad at `local` in a package placed as
+    /// `placement`: the pad's own placement composed with the package's.
+    private func loadedFrame(_ placement: HorizontalPlacementTransform, local: HorizontalPoint, angle: Int) -> PadLabelFrameDescriptor {
+        let composed = placement.accumulated(with: HorizontalPlacementTransform(shift: local, angle: angle, mirrored: false))
+        return PadLabelFrameDescriptor(center: composed.shift, halfWidth: 500, halfHeight: 250,
+                                       angle: composed.angle, mirrored: composed.mirrored)
+    }
+
+    private func expectSame(_ frame: PadLabelFrameDescriptor?, _ expected: PadLabelFrameDescriptor, _ what: String,
+                            sourceLocation: SourceLocation = #_sourceLocation) {
+        guard let frame else {
+            Issue.record("\(what): no frame", sourceLocation: sourceLocation)
+            return
+        }
+        expectEqual(frame.center.x, expected.center.x, accuracy: 5, "\(what): x", sourceLocation: sourceLocation)
+        expectEqual(frame.center.y, expected.center.y, accuracy: 5, "\(what): y", sourceLocation: sourceLocation)
+        #expect(frame.angle == expected.angle, "\(what): angle", sourceLocation: sourceLocation)
+        #expect(frame.mirrored == expected.mirrored, "\(what): side", sourceLocation: sourceLocation)
+    }
+
+    /// Mirrored, a pad's frame is the one a load of the mirrored package
+    /// gives it. Left where it was, pad 1's number and net were drawn on pad
+    /// 2 of a two-pad part mirrored about its middle, and the other way
+    /// round, until the board was opened again.
+    @Test func testMirroringAPadTakesItsLabelFrameToWhereALoadPutsIt() {
+        let origin = p(3_000_000, -1_500_000)
+        let axis = p(5_000_000, 0)
+        for packageAngle in [0, 16_384, 32_768, 49_152, 12_345] {
+            for side in [false, true] {
+                for (local, padAngle) in [(p(-800_000, 0), 0), (p(800_000, 0), 0), (p(450_000, -250_000), 16_384)] {
+                    let placement = HorizontalPlacementTransform(shift: origin, angle: packageAngle, mirrored: side)
+                    var pad = pad(labelCenter: .zero)
+                    pad.padLabelFrame = loadedFrame(placement, local: local, angle: padAngle)
+                    let what = "package at \(packageAngle), \(side ? "bottom" : "top"), pad at \(local)"
+
+                    // The mirror tool: across the line through `axis`, the
+                    // package's angle the other way round.
+                    let mirrored = BoardMirror.mirrored(pad, around: axis, flippingLayers: 0)
+                    let afterMirror = HorizontalPlacementTransform(
+                        shift: HorizontalCanvasModeSupport.mirrored(origin, around: axis),
+                        angle: -packageAngle, mirrored: !side)
+                    expectSame(mirrored.padLabelFrame, loadedFrame(afterMirror, local: local, angle: padAngle), "mirror, " + what)
+
+                    // The inspector's Flipped (`BoardPackageMoves` `.flip`):
+                    // mirrored about the origin, then turned by twice the
+                    // angle, the placement's shift and angle kept.
+                    let flipped = HorizontalCanvasModeSupport.rotated(
+                        BoardMirror.mirrored(pad, around: origin, flippingLayers: 0), around: origin, by: 2 * packageAngle)
+                    let afterFlip = HorizontalPlacementTransform(shift: origin, angle: packageAngle, mirrored: !side)
+                    expectSame(flipped.padLabelFrame, loadedFrame(afterFlip, local: local, angle: padAngle), "flip, " + what)
+                }
+            }
+        }
+    }
 }
