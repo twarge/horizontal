@@ -1128,6 +1128,9 @@ struct SchematicCanvasView: View {
         .onChange(of: sourceSheet.grid) { _, grid in
             adoptSourceGrid(grid)
         }
+        .onChange(of: sourceSheet.netLabels.map(\.text)) { _, _ in
+            adoptSourceNetLabelTexts()
+        }
         .onAppear {
             configureUndoTarget()
             onSelectionDetailsChange(selectionDetails)
@@ -3160,6 +3163,7 @@ struct SchematicCanvasView: View {
         newNetIDs: Set<String> = [],
         externalMerges: [String: String] = [:],
         projectNetIDs: Set<String>? = nil,
+        movedJunctionIDs: Set<String>? = nil,
         completion: @escaping (SchematicWiringResult?) -> Void
     ) {
         guard !editorProfile.isPoolMode else {
@@ -3168,7 +3172,7 @@ struct SchematicCanvasView: View {
         }
         var draft = edited
         let touched = draft.touchedPointKeys(since: original)
-        draft.connectCoincident(at: touched)
+        draft.connectCoincident(at: touched, movedJunctionIDs: movedJunctionIDs)
         resolveNetMerges(draft.netConflicts(touching: touched), in: draft, newNetIDs: newNetIDs) { merges in
             guard let merges else {
                 completion(nil)
@@ -3330,6 +3334,10 @@ struct SchematicCanvasView: View {
               let gateID = symbol.gateID.map(normalizedID) else {
             return
         }
+
+        // A two-pin part dropped along a wire goes in series with it; the
+        // pins it connects are then skipped below.
+        sheet.splitWireUnderTwoPinSymbol(symbolID)
 
         for pin in placedSymbolPins(symbolID: symbolID, sheet: sheet) {
             let gatePinPath = normalizedUUIDPath("\(gateID)/\(pin.pinID)")
@@ -3762,7 +3770,8 @@ struct SchematicCanvasView: View {
         // Shown where it was dropped while a merge is asked about.
         editedSheet = draft
         invalidateSelectableCache()
-        connectSchematicWiring(draft, since: state.undoSheet) { result in
+        connectSchematicWiring(draft, since: state.undoSheet,
+                               movedJunctionIDs: userMovedJunctionIDs(in: state.originalSheet)) { result in
             guard let result else {
                 editedSheet = state.editedSheetBeforeMove
                 invalidateSelectableCache()
@@ -4923,7 +4932,8 @@ struct SchematicCanvasView: View {
         let previousSheet = editedSheet ?? sourceSheet
         var draft = previousSheet
         transform(center, &draft)
-        connectSchematicWiring(draft, since: previousSheet) { result in
+        connectSchematicWiring(draft, since: previousSheet,
+                               movedJunctionIDs: userMovedJunctionIDs(in: previousSheet)) { result in
             guard let result else {
                 return
             }
@@ -5342,6 +5352,34 @@ struct SchematicCanvasView: View {
         )
     }
 
+    /// The junctions the user has hold of: those selected, the ends of the
+    /// wires selected, and those the selected labels and power symbols
+    /// hang from. Only these join another net where a move leaves them
+    /// (`HorizontalSchematicSheet.connectCoincident`).
+    private func userMovedJunctionIDs(in sheet: HorizontalSchematicSheet) -> Set<String> {
+        var ids = selectedSchematicJunctionIDs()
+        let lineIDs = selectedSchematicOwnerIDs(type: .lineNet)
+        let labelIDs = selectedSchematicOwnerIDs(type: .netLabel)
+        let powerIDs = selectedSchematicOwnerIDs(type: .powerSymbol)
+        if !lineIDs.isEmpty {
+            for line in sheet.netLines where lineIDs.contains(normalizedID(line.id)) {
+                if case .junction(let id) = line.schematicFrom { ids.insert(normalizedID(id)) }
+                if case .junction(let id) = line.schematicTo { ids.insert(normalizedID(id)) }
+            }
+        }
+        if !labelIDs.isEmpty {
+            for label in sheet.netLabels where labelIDs.contains(normalizedID(label.id)) {
+                if let id = label.junctionID { ids.insert(normalizedID(id)) }
+            }
+        }
+        if !powerIDs.isEmpty {
+            for symbol in sheet.powerSymbols where powerIDs.contains(normalizedID(symbol.id)) {
+                ids.insert(normalizedID(symbol.junctionID))
+            }
+        }
+        return ids
+    }
+
     private func selectedSchematicJunctionIDs() -> Set<String> {
         Set(
             selectedObjects
@@ -5483,7 +5521,11 @@ struct SchematicCanvasView: View {
             return "\(pointKey(point.point)):\(normalizedID(netID))"
         })
 
-        func isSymbolConnection(at point: HorizontalPoint, netID: String?) -> Bool {
+        // A pin on no net yet has nothing to say a netted wire end or
+        // junction under it is its own, unless the wire names the pin:
+        // what merely lies there belongs to another net and stays.
+        let ownPinPrefix = normalizedID(symbolID) + "/"
+        func isSymbolConnection(at point: HorizontalPoint, netID: String?, endpoint: HorizontalSchematicEndpoint? = nil) -> Bool {
             let key = pointKey(point)
             guard connectedKeys.contains(key) else {
                 return false
@@ -5491,21 +5533,28 @@ struct SchematicCanvasView: View {
             guard let netID else {
                 return true
             }
-            return wildcardConnectionKeys.contains(key) || netConnectionKeys.contains("\(key):\(normalizedID(netID))")
+            if netConnectionKeys.contains("\(key):\(normalizedID(netID))") {
+                return true
+            }
+            if wildcardConnectionKeys.contains(key), case .pin(let path) = endpoint {
+                return normalizedID(path).hasPrefix(ownPinPrefix)
+            }
+            return false
         }
 
         var targets = Set<SchematicSymbolMoveConnectionTarget>()
         for line in sheet.netLines {
             let lineID = normalizedID(line.id)
-            if isSymbolConnection(at: line.from, netID: line.netID) {
+            if isSymbolConnection(at: line.from, netID: line.netID, endpoint: line.schematicFrom) {
                 targets.insert(.netLineFrom(lineID))
             }
-            if isSymbolConnection(at: line.to, netID: line.netID) {
+            if isSymbolConnection(at: line.to, netID: line.netID, endpoint: line.schematicTo) {
                 targets.insert(.netLineTo(lineID))
             }
         }
 
-        for (junctionID, point) in sheet.junctions where connectedKeys.contains(pointKey(point)) {
+        for (junctionID, point) in sheet.junctions
+            where isSymbolConnection(at: point, netID: sheet.netID(ofJunction: junctionID)) {
             targets.insert(.junction(junctionID))
         }
 
@@ -5672,6 +5721,50 @@ struct SchematicCanvasView: View {
         return anchorKeys.contains(pointKey(point))
     }
 
+    /// A turn or a flip takes what is on a symbol's pins by where it is,
+    /// which, turned while a pin lies over another net in the middle of a
+    /// move, would take that net's wire ends, junctions, labels and power
+    /// symbols round with the part. Those are marked as moved already, so
+    /// they stay: only what a move would take (`schematicSymbolMoveConnectionTargets`)
+    /// and what the user selected goes.
+    private func holdOtherNetsStill(underPinsOf symbolID: String, sheet: HorizontalSchematicSheet, movedKeys: inout Set<String>) {
+        let pinKeys = Set(schematicSymbolConnectionPoints(symbolID: symbolID, sheet: sheet).map { pointKey($0.point) })
+        guard !pinKeys.isEmpty else { return }
+        var ownLineEnds = Set<String>()
+        var ownJunctionIDs = userMovedJunctionIDs(in: sheet)
+        for target in schematicSymbolMoveConnectionTargets(symbolID: symbolID, sheet: sheet) {
+            switch target {
+            case .netLineFrom(let id): ownLineEnds.insert("\(normalizedID(id)):from")
+            case .netLineTo(let id): ownLineEnds.insert("\(normalizedID(id)):to")
+            case .junction(let id): ownJunctionIDs.insert(normalizedID(id))
+            }
+        }
+        let selectedLineIDs = selectedSchematicOwnerIDs(type: .lineNet)
+        for line in sheet.netLines where !selectedLineIDs.contains(normalizedID(line.id)) {
+            let id = normalizedID(line.id)
+            if pinKeys.contains(pointKey(line.from)), !ownLineEnds.contains("\(id):from") {
+                movedKeys.insert("net-line:\(id):from")
+            }
+            if pinKeys.contains(pointKey(line.to)), !ownLineEnds.contains("\(id):to") {
+                movedKeys.insert("net-line:\(id):to")
+            }
+        }
+        var heldJunctionIDs = Set<String>()
+        for (junctionID, point) in sheet.junctions
+            where pinKeys.contains(pointKey(point)) && !ownJunctionIDs.contains(normalizedID(junctionID)) {
+            heldJunctionIDs.insert(normalizedID(junctionID))
+            movedKeys.insert("junction:\(normalizedID(junctionID))")
+        }
+        guard !heldJunctionIDs.isEmpty else { return }
+        for label in sheet.netLabels where label.junctionID.map({ heldJunctionIDs.contains(normalizedID($0)) }) == true {
+            movedKeys.insert("net-label:\(normalizedID(label.id))")
+            movedKeys.insert(Self.turnedLabelKey(label.id))
+        }
+        for symbol in sheet.powerSymbols where heldJunctionIDs.contains(normalizedID(symbol.junctionID)) {
+            movedKeys.insert("power-symbol:\(normalizedID(symbol.id))")
+        }
+    }
+
     private func mirrorSchematicSymbol(
         ref: HorizontalSelectableRef,
         around center: HorizontalPoint,
@@ -5683,6 +5776,7 @@ struct SchematicCanvasView: View {
         }
 
         let connections = schematicSymbolConnectionPoints(symbolID: ref.id, sheet: sheet)
+        holdOtherNetsStill(underPinsOf: ref.id, sheet: sheet, movedKeys: &transformedJunctionKeys)
         mirrorSchematicSymbolGeometry(symbolID: ref.id, around: center, sheet: &sheet)
         sheet.symbols[index].position = mirrored(sheet.symbols[index].position, around: center)
         sheet.symbols[index].mirrored.toggle()
@@ -5714,6 +5808,7 @@ struct SchematicCanvasView: View {
 
         let original = sheet.symbols[index]
         let connections = schematicSymbolConnectionPoints(symbolID: ref.id, sheet: sheet)
+        holdOtherNetsStill(underPinsOf: ref.id, sheet: sheet, movedKeys: &transformedJunctionKeys)
         rotateSchematicSymbolGeometry(symbolID: ref.id, around: center, by: angleDelta, sheet: &sheet)
         sheet.symbols[index].position = rotated(original.position, around: center, by: angleDelta)
         sheet.symbols[index].angle = wrappedAngle(original.angle + (original.mirrored ? -angleDelta : angleDelta))
@@ -6309,7 +6404,11 @@ struct SchematicCanvasView: View {
             return "\(pointKey(point.point)):\(normalizedID(netID))"
         })
 
-        func isSymbolConnection(at point: HorizontalPoint, netID: String?) -> Bool {
+        // A pin on no net yet has nothing to say a netted wire end or
+        // junction under it is its own, unless the wire names the pin:
+        // what merely lies there belongs to another net and stays.
+        let ownPinPrefix = normalizedID(symbolID) + "/"
+        func isSymbolConnection(at point: HorizontalPoint, netID: String?, endpoint: HorizontalSchematicEndpoint? = nil) -> Bool {
             let key = pointKey(point)
             guard connectedKeys.contains(key) else {
                 return false
@@ -6317,17 +6416,23 @@ struct SchematicCanvasView: View {
             guard let netID else {
                 return true
             }
-            return wildcardConnectionKeys.contains(key) || netConnectionKeys.contains("\(key):\(normalizedID(netID))")
+            if netConnectionKeys.contains("\(key):\(normalizedID(netID))") {
+                return true
+            }
+            if wildcardConnectionKeys.contains(key), case .pin(let path) = endpoint {
+                return normalizedID(path).hasPrefix(ownPinPrefix)
+            }
+            return false
         }
 
         for index in sheet.netLines.indices {
             let original = sheet.netLines[index]
             let lineID = normalizedID(original.id)
-            if isSymbolConnection(at: original.from, netID: original.netID),
+            if isSymbolConnection(at: original.from, netID: original.netID, endpoint: original.schematicFrom),
                movedKeys.insert("net-line:\(lineID):from").inserted {
                 sheet.netLines[index].from = original.from + delta
             }
-            if isSymbolConnection(at: original.to, netID: original.netID),
+            if isSymbolConnection(at: original.to, netID: original.netID, endpoint: original.schematicTo),
                movedKeys.insert("net-line:\(lineID):to").inserted {
                 sheet.netLines[index].to = original.to + delta
             }
@@ -6337,7 +6442,7 @@ struct SchematicCanvasView: View {
         for junctionID in sheet.junctions.keys {
             guard let point = sheet.junctions[junctionID],
                   !movedKeys.contains("junction:\(normalizedID(junctionID))"),
-                  connectedKeys.contains(pointKey(point)),
+                  isSymbolConnection(at: point, netID: sheet.netID(ofJunction: junctionID)),
                   movedKeys.insert(pointKey(point)).inserted
             else {
                 continue
@@ -6416,25 +6521,22 @@ struct SchematicCanvasView: View {
         }
     }
 
+    /// Where wires connect to a symbol: the outer end of each pin's stem,
+    /// and nowhere else. The stem's inner end, where it meets the body, and
+    /// the direction arrows, connector marks, clock wedges and inversion
+    /// dots drawn with a pin are artwork, so a wire end or junction that
+    /// happens to lie on one is not the symbol's and stays when it moves.
     private func schematicSymbolConnectionPoints(
         symbolID: String,
         sheet: HorizontalSchematicSheet
     ) -> [MovingConnectionPoint] {
         let normalizedSymbolID = normalizedID(symbolID)
-        var points = [MovingConnectionPoint]()
-
-        func belongsToSymbol(_ geometryID: String) -> Bool {
-            geometryIDHasOwnerPrefix(geometryID, ownerID: normalizedSymbolID)
+        return sheet.symbolPins.compactMap { pin in
+            guard exactSymbolPinID(for: pin.id, symbolID: normalizedSymbolID) != nil else {
+                return nil
+            }
+            return MovingConnectionPoint(point: pin.from, netID: pin.netID)
         }
-
-        for pin in sheet.symbolPins where belongsToSymbol(pin.id) {
-            points.append(MovingConnectionPoint(point: pin.from, netID: pin.netID))
-            points.append(MovingConnectionPoint(point: pin.to, netID: pin.netID))
-        }
-        for circle in sheet.symbolPinCircles where belongsToSymbol(circle.id) {
-            points.append(MovingConnectionPoint(point: circle.center, netID: circle.netID))
-        }
-        return points
     }
 
     private func moveSchematicJunction(
@@ -6676,8 +6778,11 @@ struct SchematicCanvasView: View {
         let candidates = sheet.junctions.keys.filter { movedPointKeys.contains(pointKey(sheet.junctions[$0] ?? .zero)) }
         let together = Dictionary(grouping: candidates.sorted()) { pointKey(sheet.junctions[$0] ?? .zero) }
             .filter { $0.value.count > 1 }
+        let userMoved = userMovedJunctionIDs(in: sheet)
         for key in together.keys.sorted() {
-            guard let ids = together[key],
+            // A junction that only came along, on the pin of a part being
+            // moved, joins no other net where it lands.
+            guard let ids = together[key], sheet.junctionsMayMerge(ids, movedJunctionIDs: userMoved),
                   let moved = ids.first(where: { movedKeys.contains("junction:\(normalizedID($0))") }),
                   let point = sheet.junctions[moved] else {
                 continue
@@ -15289,6 +15394,25 @@ extension SchematicCanvasView {
     /// Takes on a sheet the host replaced underneath us (a header edit, an
     /// undo of one, a unit change) without tearing the canvas down: the draft
     /// and any in-flight interaction are dropped; selection and viewport stay.
+    /// The project rewrites what net labels read once an edit is in: the
+    /// pages of the other sheets a net is labelled on change with a label
+    /// placed or removed anywhere. The sheet being edited here shadows the
+    /// project's, so its labels take the new text from it.
+    private func adoptSourceNetLabelTexts() {
+        guard var draft = editedSheet else { return }
+        let texts = Dictionary(sourceSheet.netLabels.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+        var changed = false
+        for index in draft.netLabels.indices {
+            if let text = texts[draft.netLabels[index].id], text != draft.netLabels[index].text {
+                draft.netLabels[index].text = text
+                changed = true
+            }
+        }
+        guard changed else { return }
+        editedSheet = draft
+        invalidateSelectableCache()
+    }
+
     private func adoptExternallyUpdatedSheet() {
         #if os(macOS)
         textRenderDebounce?.cancel()

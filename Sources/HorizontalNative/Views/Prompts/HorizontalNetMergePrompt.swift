@@ -12,8 +12,15 @@ enum HorizontalNetMergePrompt {
         case mergeOtherIntoNet
     }
 
+    /// Answers in place of the dialog while set. A test's: a modal alert
+    /// would hold the run, and every run after it, until someone clicked.
+    @MainActor static var answering: ((_ netName: String, _ intoName: String) -> Choice?)?
+
     @MainActor
     static func run(netName: String, intoName: String) -> Choice? {
+        if let answering {
+            return answering(netName, intoName)
+        }
         let alert = NSAlert()
         alert.messageText = "Merge Nets"
         alert.informativeText = "This connects “\(netName)” and “\(intoName)”, which both have names. "

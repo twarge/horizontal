@@ -509,10 +509,19 @@ extension HorizontalSchematicSheet {
     /// gets a wire of no length to it when a label or power symbol holds it
     /// (`replace_junction_or_create_line`). Nets are left as they are; the
     /// pieces that now join two are `netConflicts`.
-    mutating func connectCoincident(at pointKeys: Set<String>) {
+    ///
+    /// `movedJunctionIDs` is for a move or a turn: the junctions the user
+    /// took hold of, their own and the ends of the wires they selected.
+    /// Horizon joins nets only through those. Junctions of two nets left on
+    /// one point merge only when one of them is among them, and a pin that
+    /// is on a net already takes no junction of another: a wired part moved
+    /// so that a pin comes to rest on another net stays off it. Nil, for a
+    /// wire drawn or a label placed, joins whatever meets.
+    mutating func connectCoincident(at pointKeys: Set<String>, movedJunctionIDs: Set<String>? = nil) {
+        let moved = movedJunctionIDs.map { Set($0.map { $0.lowercased() }) }
         for pointKey in pointKeys.sorted() {
-            mergeCoincidentJunctions(at: pointKey)
-            handJunctionToPin(at: pointKey)
+            mergeCoincidentJunctions(at: pointKey, movedJunctionIDs: moved)
+            handJunctionToPin(at: pointKey, joiningNets: moved == nil)
             handJunctionToPort(at: pointKey)
         }
     }
@@ -572,9 +581,31 @@ extension HorizontalSchematicSheet {
             || powerSymbols.contains { $0.junctionID.lowercased() == id }
     }
 
-    private mutating func mergeCoincidentJunctions(at pointKey: String) {
+    /// The net a junction is on: its own, or that of a wire ending on it.
+    func netID(ofJunction junctionID: String) -> String? {
+        let id = junctionID.lowercased()
+        if let netID = junctionNetIDs.first(where: { $0.key.lowercased() == id })?.value {
+            return netID.lowercased()
+        }
+        for line in netLines {
+            guard let netID = line.netID else { continue }
+            if case .junction(let end) = line.schematicFrom, end.lowercased() == id { return netID.lowercased() }
+            if case .junction(let end) = line.schematicTo, end.lowercased() == id { return netID.lowercased() }
+        }
+        return nil
+    }
+
+    /// Whether junctions on one point may become one in a move: they name
+    /// one net at most, or the user moved one of them there.
+    func junctionsMayMerge(_ ids: [String], movedJunctionIDs: Set<String>) -> Bool {
+        Set(ids.compactMap { netID(ofJunction: $0) }).count <= 1
+            || ids.contains { movedJunctionIDs.contains($0.lowercased()) }
+    }
+
+    private mutating func mergeCoincidentJunctions(at pointKey: String, movedJunctionIDs: Set<String>?) {
         let ids = junctions.filter { Self.key($0.value) == pointKey }.map(\.key).sorted()
         guard ids.count > 1 else { return }
+        if let movedJunctionIDs, !junctionsMayMerge(ids, movedJunctionIDs: movedJunctionIDs) { return }
         let keep = ids.first(where: junctionIsHeld) ?? ids.first(where: { junctionNetIDs[$0] != nil }) ?? ids[0]
         let removed = Set(ids.filter { $0 != keep }.map { $0.lowercased() })
         for index in netLines.indices {
@@ -601,11 +632,15 @@ extension HorizontalSchematicSheet {
         }
     }
 
-    private mutating func handJunctionToPin(at pointKey: String) {
+    private mutating func handJunctionToPin(at pointKey: String, joiningNets: Bool) {
         guard let junction = junctions.first(where: { Self.key($0.value) == pointKey }),
               let pinSegment = symbolPins.first(where: { Self.key($0.from) == pointKey && SchematicPinRef(stemID: $0.id) != nil }),
               let pin = SchematicPinRef(stemID: pinSegment.id),
               !isNoConnect(pin) else {
+            return
+        }
+        if !joiningNets, let pinNet = connection(of: pin)?.netID?.lowercased(),
+           netID(ofJunction: junction.key) != pinNet {
             return
         }
         let junctionID = junction.key.lowercased()
