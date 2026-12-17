@@ -742,6 +742,7 @@ struct ProjectWorkspaceView: View {
     @State private var schematicViewport = CanvasViewport()
     @State private var boardViewport = CanvasViewport()
     @State private var threeDCameraState: HorizontalSceneCameraState?
+    @State private var threeDSnapshotter = BoardSceneSnapshotter()
     @State private var paneSizeFractions: [HorizontalPane: CGFloat] = [:]
     @State private var selectionToolSettings = HorizontalSelectionToolSettings()
     @State private var navigatorSearchText = ""
@@ -3242,6 +3243,7 @@ struct ProjectWorkspaceView: View {
                                 }
                             },
                             safeAreaInsets: fitSafeAreaInsets,
+                            snapshotter: threeDSnapshotter,
                             cameraState: $threeDCameraState
                         )
                     } else {
@@ -3269,6 +3271,7 @@ struct ProjectWorkspaceView: View {
                         displayOptions: $boardDisplayOptions,
                         cameraState: $threeDCameraState
                     )
+                    ThreeDViewCopyImageButton(snapshotter: threeDSnapshotter, isEnabled: project.board != nil)
                 }
             }
         }

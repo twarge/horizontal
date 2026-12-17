@@ -79,6 +79,8 @@ struct BoardSceneView: View {
     /// under them and is handed them instead of a safe area: the status
     /// overlay keeps clear of them.
     var safeAreaInsets = EdgeInsets()
+    /// Takes Copy Image from the rail: the view hands it its surface.
+    var snapshotter: BoardSceneSnapshotter? = nil
     @Binding var cameraState: HorizontalSceneCameraState?
     @State private var buildState: BoardSceneBuildState = .idle
 
@@ -105,6 +107,7 @@ struct BoardSceneView: View {
             highlightedComponentIDs: highlightedComponentIDs,
             selectedComponentIDs: selectedComponentIDs,
             onSelectComponent: onSelectComponent,
+            snapshotter: snapshotter,
             cameraState: $cameraState,
             buildState: $buildState
         )
@@ -615,6 +618,7 @@ struct BoardSceneHostView {
     var highlightedComponentIDs: Set<String> = []
     var selectedComponentIDs: Set<String> = []
     var onSelectComponent: ((String?, Bool) -> Void)? = nil
+    var snapshotter: BoardSceneSnapshotter? = nil
     @Binding var cameraState: HorizontalSceneCameraState?
     @Binding var buildState: BoardSceneBuildState
 
@@ -627,6 +631,7 @@ struct BoardSceneHostView {
         view.ignoresSceneMouseEvents = ignoresSceneMouseEvents
         view.onCameraStateChange = context.coordinator.updateCameraState
         view.applyBackground(backgroundColor, displayOptions: displayOptions)
+        snapshotter?.surface = view.surface
         context.coordinator.latest = self
         attachSceneIfReady(to: view, coordinator: context.coordinator)
         return view
@@ -636,6 +641,7 @@ struct BoardSceneHostView {
         context.coordinator.cameraState = $cameraState
         context.coordinator.latest = self
         view.ignoresSceneMouseEvents = ignoresSceneMouseEvents
+        snapshotter?.surface = view.surface
         attachSceneIfReady(to: view, coordinator: context.coordinator)
     }
 

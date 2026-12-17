@@ -226,6 +226,54 @@ final class BoardSceneRenderSurface {
         onActivityChange?()
     }
 
+    // MARK: Snapshots
+
+    /// The scene as the view shows it — the camera, the lights, the parts
+    /// lit or selected — drawn into a new texture `width` by `height` pixels
+    /// over a clear background, for Copy Image. The view's own background is
+    /// back before this returns to wait, so a frame drawn meanwhile is the
+    /// view's as always.
+    func renderSnapshot(width: Int, height: Int) async throws -> MTLTexture {
+        guard let renderer, shownScene != nil else {
+            throw BoardSceneSnapshotError.nothingShown
+        }
+        guard let device = layer.device ?? MTLCreateSystemDefaultDevice() else {
+            throw BoardSceneSnapshotError.noDevice
+        }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba8Unorm_srgb, width: max(width, 1), height: max(height, 1), mipmapped: false
+        )
+        descriptor.usage = [.renderTarget, .shaderRead]
+        descriptor.storageMode = .shared
+        guard let texture = device.makeTexture(descriptor: descriptor) else {
+            throw BoardSceneSnapshotError.noTexture
+        }
+        let output = try RealityRenderer.CameraOutput(.singleProjection(colorTexture: texture))
+        // A few frames, the last kept: a sun that casts RealityKit's own
+        // shadows draws its shadow map as a frame renders, and the frame
+        // after takes it in. Drawn on request, so the cost is no matter.
+        let frames = 3
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let background = renderer.cameraSettings.colorBackground
+            renderer.cameraSettings.colorBackground = .color(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0))
+            defer { renderer.cameraSettings.colorBackground = background }
+            do {
+                for frame in 1...frames {
+                    if frame < frames {
+                        try renderer.updateAndRender(deltaTime: 0, cameraOutput: output)
+                    } else {
+                        try renderer.updateAndRender(deltaTime: 0, cameraOutput: output, onComplete: { _ in
+                            continuation.resume()
+                        })
+                    }
+                }
+            } catch {
+                continuation.resume(throwing: error)
+            }
+        }
+        return texture
+    }
+
     // MARK: Drawing
 
     /// A display refresh at `timestamp`: draws a frame if one is due, and

@@ -38,6 +38,7 @@ struct HorizontalPoolCanvasEditorView: View {
     /// The package editor's 3D view, shown in the footprint's place.
     @State private var showsThreeD = false
     @State private var threeDCameraState: HorizontalSceneCameraState?
+    @State private var threeDSnapshotter = BoardSceneSnapshotter()
     /// Bumped on every change to what the 3D scene shows, so the scene is
     /// rebuilt (its cache keys on the board's identity, not its content).
     @State private var sceneRevision = 0
@@ -243,6 +244,7 @@ struct HorizontalPoolCanvasEditorView: View {
                     ignoresSceneMouseEvents: pointerInsideToolbar,
                     silkscreenClipping: appearanceSettings.silkscreenClipping,
                     revision: sceneRevision,
+                    snapshotter: threeDSnapshotter,
                     cameraState: $threeDCameraState
                 )
             } else {
@@ -268,6 +270,7 @@ struct HorizontalPoolCanvasEditorView: View {
             }
             ThreeDViewPresetRailButtons(board: sceneBoard, displayOptions: $displayOptions, cameraState: $threeDCameraState)
             ThreeDViewControlsButton(board: sceneBoard, displayOptions: $displayOptions, cameraState: $threeDCameraState)
+            ThreeDViewCopyImageButton(snapshotter: threeDSnapshotter, isEnabled: sceneBoard != nil)
         }
     }
 
