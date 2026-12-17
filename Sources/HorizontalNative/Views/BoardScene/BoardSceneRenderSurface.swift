@@ -110,6 +110,7 @@ final class BoardSceneRenderSurface {
         layer.needsDisplayOnBoundsChange = false
 
         rig.onChange = { [weak self] in
+            self?.placeScene()
             self?.requestFrame()
         }
         guard let renderer else {
@@ -170,6 +171,8 @@ final class BoardSceneRenderSurface {
         contentAnchor.addChild(scene.root)
         shownScene = scene
         rig.sceneSize = Float(max(scene.boardWidth, scene.boardDepth))
+        setRenderStyle(of: scene)
+        placeScene()
         requestFrame()
     }
 
@@ -179,10 +182,40 @@ final class BoardSceneRenderSurface {
         requestFrame()
     }
 
+    /// How the scene is lit: the soft studio for the Standard style, the
+    /// Visualized style's own room (`BoardSceneStudio`).
+    private var renderStyle = HorizontalBoardSceneRenderStyle.standard
+    private var environmentStops: Float = 0
+
+    /// Puts the scene where the camera sees it (`BoardSceneCameraRig.sceneTransform`)
+    /// and the Visualized style's sun where it stays on the screen.
+    private func placeScene() {
+        let placed = Transform(matrix: rig.sceneTransform)
+        if contentAnchor.transform != placed {
+            contentAnchor.transform = placed
+        }
+        shownScene?.studio?.placeSun(seenFrom: rig.orbit.matrix)
+    }
+
+    /// Lights the view as `scene`'s render style has it, and turns the
+    /// board, not the camera, in the Visualized style.
+    func setRenderStyle(of scene: BoardSceneEntities) {
+        rig.turnsScene = scene.renderStyle == .visualized
+        placeScene()
+        guard let renderer, scene.renderStyle != renderStyle else {
+            return
+        }
+        renderStyle = scene.renderStyle
+        renderer.lighting.resource = BoardSceneLighting.environment(for: renderStyle)
+        renderer.lighting.intensityExponent = BoardSceneLighting.intensityExponent(for: renderStyle) + environmentStops
+        requestFrame()
+    }
+
     /// The stops the studio light is turned down by (the scene's
     /// `environmentExposure` while a spot is lit).
     func setEnvironmentExposure(_ stops: Float) {
-        let exponent = BoardSceneEnvironment.intensityExponent + stops
+        environmentStops = stops
+        let exponent = BoardSceneLighting.intensityExponent(for: renderStyle) + stops
         guard let renderer, renderer.lighting.intensityExponent != exponent else {
             return
         }

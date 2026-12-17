@@ -71,6 +71,12 @@ final class BoardSceneEntities {
     /// The shadows' meshes and the materials they were built with: they fade
     /// with the house lights, since the light they stand for dims.
     private var shadowMeshes = [(entity: Entity, materials: [BoardSceneMaterialSpec])]()
+    /// How the view draws the scene (`HorizontalBoardSceneRenderStyle`), and
+    /// the Visualized style's sun once it has been chosen
+    /// (BoardSceneVisualized.swift).
+    private(set) var renderStyle: HorizontalBoardSceneRenderStyle = .standard
+    private(set) var studio: BoardSceneStudioEntities?
+    private var studioCastsShadows = true
 
     /// Via barrels and rings are tubes of a handful of sizes: one unit-high
     /// mesh per pair of radii, drawn once per barrel or ring as an instance
@@ -145,6 +151,13 @@ final class BoardSceneEntities {
         if let order = item.drawOrder {
             entity.components.set(ModelSortGroupComponent(group: Self.sortGroup, order: order.rawValue))
         }
+        // Only the board's body and the parts cast the Visualized style's
+        // sun's shadows (`BoardSceneGroup.castsSunShadow`); nor does anything
+        // drawn to be seen through or glowing of its own.
+        if !item.group.castsSunShadow
+            || item.materials.allSatisfy({ $0.lighting == .unlit || $0.opacity < 1 || !$0.writesDepth }) {
+            entity.components.set(DynamicLightShadowComponent(castsShadow: false))
+        }
         parent(for: item.group, explodeFactor: item.explodeFactor).entity.addChild(entity)
         if item.role != .fixed {
             recolorables.append(Recolorable(entity: entity, materials: item.materials, role: item.role))
@@ -177,6 +190,8 @@ final class BoardSceneEntities {
         holder.position = label.position
         holder.scale = SIMD3(repeating: label.scale)
         holder.components.set(BillboardComponent())
+        // A label turns to face the eye: its shadow would turn with it.
+        text.components.set(DynamicLightShadowComponent(castsShadow: false))
         holder.addChild(text)
         groups[label.group]!.addChild(holder)
     }
@@ -225,12 +240,52 @@ final class BoardSceneEntities {
             } else if let instances = try? LowLevelInstanceData(instanceCount: placements.count),
                       let component = Self.instances(of: mesh, transforms: placements.map(\.transform), data: instances) {
                 entity.components.set(component)
+                instancedModels.append((entity, placements.map(\.transform)))
             } else {
                 continue
             }
             containers[key.container]?.entity.addChild(entity)
             statistics.modelInstances += placements.count
             statistics.modelDraws += 1
+        }
+    }
+
+    /// The models drawn many at once, each with where its copies go: the
+    /// Visualized style draws them one by one (`placeModelsOneByOne`).
+    private var instancedModels = [(entity: ModelEntity, transforms: [simd_float4x4])]()
+    /// Those copies, one entity each, made the first time they are wanted.
+    private var modelsOneByOne: [ModelEntity]?
+
+    /// Draws each instanced model's copies as entities of their own, or as
+    /// the one instanced entity again.
+    ///
+    /// RealityKit's shadow map takes an instanced mesh's copies from
+    /// somewhere else from one frame to the next: on a real board the sun
+    /// threw streaks and wedges from them over the board,
+    /// different every time. One by one, they cast as they stand. The
+    /// Standard style, whose shadows are drawn, keeps the one draw.
+    private func placeModelsOneByOne(_ oneByOne: Bool) {
+        if oneByOne, modelsOneByOne == nil {
+            var made = [ModelEntity]()
+            for (entity, transforms) in instancedModels {
+                guard let model = entity.model, let parent = entity.parent else {
+                    continue
+                }
+                for (index, transform) in transforms.enumerated() {
+                    let copy = ModelEntity(mesh: model.mesh, materials: model.materials)
+                    copy.name = "\(entity.name)#\(index)"
+                    copy.transform = Transform(matrix: transform)
+                    parent.addChild(copy)
+                    made.append(copy)
+                }
+            }
+            modelsOneByOne = made
+        }
+        for (entity, _) in instancedModels where entity.isEnabled == oneByOne {
+            entity.isEnabled = !oneByOne
+        }
+        for copy in modelsOneByOne ?? [] where copy.isEnabled != oneByOne {
+            copy.isEnabled = oneByOne
         }
     }
 
@@ -309,6 +364,11 @@ final class BoardSceneEntities {
         var copper: BoardSceneColor
         var usesLayerColors: Bool
         var layerColors: [Int: HorizontalRGBColor]
+        /// The mask and the silkscreen glow a little, to stand out under the
+        /// Standard style's even light; in the Visualized style they are lit
+        /// by its room and sun alone, or a glow would show through the
+        /// shadows on them.
+        var glows = true
     }
 
     func applyDisplayOptions(
@@ -345,7 +405,8 @@ final class BoardSceneEntities {
         hide(.panelLabel, !options.panelLabels)
         // The shadows of the models shown, if any are, and only on the board:
         // exploded, the parts float clear of it and their shadows with them.
-        let shadows = options.threeDShadows && options.threeDExplode <= 0
+        // The Visualized style's sun casts its own.
+        let shadows = options.threeDShadows && options.threeDExplode <= 0 && options.threeDRenderStyle == .standard
         hide(.shadow, !shadows || options.threeDModelMode != .placed)
         hide(.allModelShadow, !shadows || options.threeDModelMode != .all)
         for (group, entity) in groups {
@@ -355,6 +416,7 @@ final class BoardSceneEntities {
             }
         }
         hiddenGroups = hidden
+        applyRenderStyle(options.threeDRenderStyle, castsShadows: options.threeDShadows)
 
         let copper = BoardSceneColor(horizonScenePlatformColor(copperColor))
         let palette = Palette(
@@ -362,12 +424,18 @@ final class BoardSceneEntities {
                 ?? BoardSceneColor(HorizontalDefaultTheme.nsLayerColor(for: HorizontalBoardLayers.outline)),
             solderMask: materialColors.solderMask.map(BoardSceneColor.init)
                 ?? BoardSceneColor(HorizontalDefaultTheme.nsLayerColor(for: HorizontalBoardLayers.topMask)),
-            solderMaskOpacity: Float(max(0, min(1, 1 - options.threeDSolderMaskTransparency))),
+            // RealityKit casts no shadow onto a surface it blends, and a
+            // shadow on the board under a translucent mask would hardly show
+            // through it: the Visualized style's mask is opaque, as a real
+            // board's all but is.
+            solderMaskOpacity: options.threeDRenderStyle == .visualized
+                ? 1 : Float(max(0, min(1, 1 - options.threeDSolderMaskTransparency))),
             silkscreen: materialColors.silkscreen.map(BoardSceneColor.init)
                 ?? BoardSceneColor(HorizontalDefaultTheme.nsLayerColor(for: HorizontalBoardLayers.topSilkscreen)),
             copper: copper,
             usesLayerColors: options.threeDCopperMode == .layerColor,
-            layerColors: layerColors
+            layerColors: layerColors,
+            glows: options.threeDRenderStyle == .standard
         )
         if palette != appliedPalette {
             appliedPalette = palette
@@ -412,14 +480,14 @@ final class BoardSceneEntities {
             spec.opacity = 1
         case .solderMask:
             spec.color = palette.solderMask.opaque
-            spec.emission = palette.solderMask.withAlpha(0.08)
+            spec.emission = palette.glows ? palette.solderMask.withAlpha(0.08) : nil
             spec.roughness = 0.62
             spec.opacity = palette.solderMaskOpacity
             // Sidedness stays with whoever built the material: the slabs
             // are single-sided on purpose (see `solderMaskMaterial`).
         case .silkscreen:
             spec.color = palette.silkscreen.opaque
-            spec.emission = palette.silkscreen.withAlpha(0.16)
+            spec.emission = palette.glows ? palette.silkscreen.withAlpha(0.16) : nil
         case .copper(let layer):
             if palette.usesLayerColors {
                 guard let color = palette.layerColors[layer] else {
@@ -520,6 +588,7 @@ final class BoardSceneEntities {
             let entity = ModelEntity(mesh: mesh, materials: [material])
             entity.name = "vias:\(key.innerMicrons)-\(key.outerMicrons)"
             entity.components.set(component)
+            entity.components.set(DynamicLightShadowComponent(castsShadow: BoardSceneGroup.via.castsSunShadow))
             viaGroup.addChild(entity)
             viaEntities.append(entity)
             statistics.viaInstances += transforms.count
@@ -633,6 +702,7 @@ final class BoardSceneEntities {
             return
         }
         houseLightLevel = level
+        studio?.apply(castsShadows: studioCastsShadows, level: level)
         for light in houseLights {
             guard var component = light.entity.components[DirectionalLightComponent.self] else {
                 continue
@@ -650,6 +720,32 @@ final class BoardSceneEntities {
         }
     }
 
+    /// Lights the scene for `style`: the house lights for Standard; for
+    /// Visualized, the studio's sun, which casts shadows if `castsShadows`.
+    private func applyRenderStyle(_ style: HorizontalBoardSceneRenderStyle, castsShadows: Bool) {
+        renderStyle = style
+        studioCastsShadows = castsShadows
+        let visualized = style == .visualized
+        for light in houseLights where light.entity.isEnabled == visualized {
+            light.entity.isEnabled = !visualized
+        }
+        if visualized || modelsOneByOne != nil {
+            placeModelsOneByOne(visualized)
+        }
+        if visualized, studio == nil {
+            let made = BoardSceneStudioEntities(description: description)
+            root.addChild(made.sun)
+            studio = made
+        }
+        guard let studio else {
+            return
+        }
+        if studio.sun.isEnabled != visualized {
+            studio.sun.isEnabled = visualized
+        }
+        studio.apply(castsShadows: castsShadows, level: houseLightLevel)
+    }
+
     /// The opacity of one layer of the shadows now, for tests.
     var shadowLayerOpacity: Float {
         BoardSceneFactory.shadowLayerOpacity * houseLightLevel
@@ -663,6 +759,12 @@ final class BoardSceneEntities {
     /// Shadow meshes in the scene, for tests.
     var shadowMeshCount: Int {
         shadowMeshes.count
+    }
+
+    /// How many of the scene's own lights are lit, for tests: all of them in
+    /// the Standard style, none in the Visualized.
+    var litHouseLightCount: Int {
+        houseLights.filter { $0.entity.isEnabled }.count
     }
 
     /// The scene's own lights' intensities now, for tests.
@@ -763,6 +865,7 @@ final class BoardSceneEntities {
         box.name = "selection"
         box.position = (low + high) / 2
         box.components.set(ModelSortGroupComponent(group: Self.sortGroup, order: BoardSceneDrawOrder.mark.rawValue))
+        box.components.set(DynamicLightShadowComponent(castsShadow: false))
         return box
     }
 

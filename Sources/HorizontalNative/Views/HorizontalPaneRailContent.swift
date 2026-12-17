@@ -2325,6 +2325,11 @@ private struct ThreeDViewControlsPanel: View {
                     isOn: $displayOptions.threeDBackground,
                     color: appearanceSettings.boardSceneBackgroundColorBinding()
                 )
+                segmentedPickerRow("Render", selection: $displayOptions.threeDRenderStyle) {
+                    ForEach(HorizontalBoardSceneRenderStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
                 BoardDisplayToggle(title: "Shadows", isOn: $displayOptions.threeDShadows)
                 segmentedPickerRow("Projection", selection: projectionBinding) {
                     ForEach(HorizontalBoardSceneProjection.allCases) { projection in

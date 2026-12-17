@@ -125,9 +125,9 @@ enum BoardSceneCameraMath {
     }
 }
 
-/// The camera the 3D view's gestures move: it orbits a point it looks at,
-/// pans across the view and moves toward or away from that point, which is
-/// what SceneKit's camera control did with the view's mouse and touches.
+/// The camera the 3D view's gestures move: it orbits a point it looks at
+/// (`orbit(dx:dy:)`, a trackball, in BoardSceneTrackball.swift), pans
+/// across the view and moves toward or away from that point.
 struct BoardSceneOrbitCamera: Equatable {
     var matrix: simd_float4x4
     var target: SIMD3<Float>
@@ -159,38 +159,6 @@ struct BoardSceneOrbitCamera: Equatable {
 
     var distance: Float {
         simd_length(position - target)
-    }
-
-    /// How near straight down or straight up a turn may bring the camera,
-    /// in radians: at the pole itself the scene's up says nothing of which
-    /// way the view is turned, and a drag let through would roll the board
-    /// over.
-    static let poleMargin: Float = 1e-3
-
-    /// Turns the camera about its target: across about the scene's up,
-    /// up and down about its own right. `dx` and `dy` are points dragged,
-    /// y down, and the board follows the drag. The camera stops just short
-    /// of looking straight down or up rather than going over the top; one
-    /// already upside down, or put at the pole by a preset, is left as it is
-    /// and turned from there.
-    mutating func orbit(dx: Float, dy: Float) {
-        let yaw = simd_quatf(angle: -dx * Self.orbitRate, axis: SIMD3(0, 1, 0))
-        let right = BoardSceneCameraMath.right(of: matrix)
-        var pitchAngle = -dy * Self.orbitRate
-        if BoardSceneCameraMath.up(of: matrix).y >= -1e-4 {
-            // An upright camera's elevation falls by the angle it pitches.
-            let back = -BoardSceneCameraMath.forward(of: matrix)
-            let elevation = atan2(back.y, hypot(back.x, back.z))
-            let limit = Float.pi / 2 - Self.poleMargin
-            let wanted = elevation - pitchAngle
-            pitchAngle = elevation - min(max(wanted, min(-limit, elevation)), max(limit, elevation))
-        }
-        let pitch = simd_quatf(angle: pitchAngle, axis: right)
-        let rotation = yaw * pitch
-        let offset = rotation.act(position - target)
-        var rotated = simd_float4x4(rotation) * matrix
-        rotated.columns.3 = SIMD4(target + offset, 1)
-        matrix = rotated
     }
 
     /// Slides the camera and its target across the view, the board moving

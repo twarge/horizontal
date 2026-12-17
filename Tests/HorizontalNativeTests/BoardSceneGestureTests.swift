@@ -5,8 +5,8 @@ import Testing
 
 /// Which gesture moves the 3D view's camera which way, as the sibling app
 /// Dimensional has it: two fingers on a trackpad turn the view and pan it
-/// with Shift held, a pinch and a mouse wheel zoom about the pointer, and a
-/// turn stops short of going over the top.
+/// with Shift held, and a pinch and a mouse wheel zoom about the pointer.
+/// How the orbit itself turns is BoardSceneTrackballOrbitTests'.
 @MainActor
 @Suite struct BoardSceneGestureTests {
     private func lookingAlongTheBoard() -> BoardSceneOrbitCamera {
@@ -99,38 +99,5 @@ import Testing
             centred.apply(.zoom(0.4), at: CGPoint(x: 200, y: 150), in: size)
             expectEqual(simd_length(centred.orbit.target), 0, accuracy: 1e-4)
         }
-    }
-
-    @Test func testATurnStopsShortOfGoingOverTheTop() {
-        var camera = lookingAlongTheBoard()
-        // Far more than a quarter turn's worth of drag down, then up.
-        for _ in 0..<40 {
-            camera.orbit(dx: 0, dy: 20)
-        }
-        #expect(camera.position.y > 99.9, "all but straight above")
-        #expect(BoardSceneCameraMath.up(of: camera.matrix).y > 0, "and not rolled over")
-        expectEqual(camera.distance, 100, accuracy: 1e-2)
-        for _ in 0..<80 {
-            camera.orbit(dx: 0, dy: -20)
-        }
-        #expect(camera.position.y < -99.9, "all but straight below")
-        #expect(BoardSceneCameraMath.up(of: camera.matrix).y > 0)
-        // Turning across is free all the way round.
-        camera = lookingAlongTheBoard()
-        for _ in 0..<36 {
-            camera.orbit(dx: 20, dy: 0)
-        }
-        expectEqual(simd_distance(camera.position, SIMD3(0, 0, 100)), 0, accuracy: 0.1, "once round")
-    }
-
-    @Test func testATopViewTurnsAndTipsFromThePoleItStartsAt() {
-        let top = BoardSceneCameraMath.lookAt(position: SIMD3(0, 100, 0), target: .zero, up: SIMD3(0, 0, -1))
-        var camera = BoardSceneOrbitCamera(matrix: top, target: .zero)
-        camera.orbit(dx: 0, dy: 30)
-        expectEqual(simd_distance(camera.position, SIMD3(0, 100, 0)), 0, accuracy: 1e-3, "no further over")
-        camera.orbit(dx: 0, dy: -30)
-        #expect(camera.position.y < 99, "tipped toward the viewer")
-        #expect(camera.position.z > 1)
-        #expect(BoardSceneCameraMath.up(of: camera.matrix).y > 0)
     }
 }

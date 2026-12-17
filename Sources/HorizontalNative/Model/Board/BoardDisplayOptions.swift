@@ -14,6 +14,25 @@ enum HorizontalBoardSceneProjection: String, CaseIterable, Codable, Hashable, Id
     }
 }
 
+/// How the 3D view draws the board. Standard lights it evenly from the
+/// camera's side and draws the parts' shadows on it; Visualized is
+/// Dimensional's style of the same name: a studio's light all round, a sun
+/// fixed in the room that casts real shadows (the parts' on the board and
+/// on each other, the board's on a floor under it), and the floor.
+enum HorizontalBoardSceneRenderStyle: String, CaseIterable, Codable, Hashable, Identifiable {
+    case standard
+    case visualized
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .standard: "Standard"
+        case .visualized: "Visualized"
+        }
+    }
+}
+
 enum HorizontalBoardSceneCopperMode: String, CaseIterable, Codable, Hashable, Identifiable {
     case off
     case on
@@ -109,8 +128,10 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
     var threeDExplode = 0.0
     var threeDBackground = true
     /// The 3D view draws the parts' shadows on the board, cast by its key
-    /// light (and its under-light, for parts on the bottom).
+    /// light (and its under-light, for parts on the bottom); in the
+    /// Visualized style, the sun casts them.
     var threeDShadows = true
+    var threeDRenderStyle: HorizontalBoardSceneRenderStyle = .standard
     var threeDSolderMaskTransparency = 0.10
     var threeDViaPlatingMicrons = 12.0
     var threeDCopperMode: HorizontalBoardSceneCopperMode = .on {
@@ -207,6 +228,8 @@ struct BoardDisplayOptions: Codable, Equatable, Hashable {
         threeDExplode = try container.decodeIfPresent(Double.self, forKey: .threeDExplode) ?? defaults.threeDExplode
         threeDBackground = try container.decodeIfPresent(Bool.self, forKey: .threeDBackground) ?? defaults.threeDBackground
         threeDShadows = try container.decodeIfPresent(Bool.self, forKey: .threeDShadows) ?? defaults.threeDShadows
+        threeDRenderStyle = try container.decodeIfPresent(String.self, forKey: .threeDRenderStyle)
+            .flatMap(HorizontalBoardSceneRenderStyle.init(rawValue:)) ?? defaults.threeDRenderStyle
         threeDSolderMaskTransparency = try container.decodeIfPresent(Double.self, forKey: .threeDSolderMaskTransparency) ?? defaults.threeDSolderMaskTransparency
         threeDViaPlatingMicrons = try container.decodeIfPresent(Double.self, forKey: .threeDViaPlatingMicrons) ?? defaults.threeDViaPlatingMicrons
         let legacyUsesLayerColors = try container.decodeIfPresent(Bool.self, forKey: .threeDUseLayerColors) ?? defaults.threeDUseLayerColors

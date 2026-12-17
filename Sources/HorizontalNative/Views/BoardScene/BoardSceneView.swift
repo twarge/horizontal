@@ -356,6 +356,7 @@ private struct BoardSceneDisplayOptionsKey: Hashable {
     var explode: Double
     var background: Bool
     var shadows: Bool
+    var renderStyle: HorizontalBoardSceneRenderStyle
     var solderMaskTransparency: Double
     var viaPlatingMicrons: Double
     var copperMode: HorizontalBoardSceneCopperMode
@@ -381,6 +382,7 @@ private struct BoardSceneDisplayOptionsKey: Hashable {
         self.explode = options.threeDExplode
         self.background = options.threeDBackground
         self.shadows = options.threeDShadows
+        self.renderStyle = options.threeDRenderStyle
         self.solderMaskTransparency = options.threeDSolderMaskTransparency
         self.viaPlatingMicrons = options.threeDViaPlatingMicrons
         self.copperMode = options.threeDCopperMode
@@ -452,6 +454,23 @@ final class BoardSceneCameraRig {
     }
     /// Called whenever the camera moves or changes, for the view to draw.
     var onChange: (() -> Void)?
+    /// Whether the board turns in front of a camera that stands still, in
+    /// place of the camera going round the board: what the Visualized style
+    /// does, so that its lights and its room stay where they are on the
+    /// screen and the board turns under them. The orbit is the same either
+    /// way, and so is everything worked out from it (rays, camera states);
+    /// only where the two are put in the world differs (`sceneTransform`).
+    var turnsScene = false {
+        didSet {
+            if oldValue != turnsScene {
+                updateCamera()
+            }
+        }
+    }
+    /// Where the scene's root stands in the world: where it was built, with
+    /// the camera moving round it, or, when the board turns, in front of the
+    /// camera at the world's origin, as the orbit would see it.
+    private(set) var sceneTransform = matrix_identity_float4x4
 
     /// RealityKit's orthographic scale, like SceneKit's that camera states
     /// keep, is half the view's height.
@@ -514,6 +533,31 @@ final class BoardSceneCameraRig {
         updateCamera()
     }
 
+    /// The hand's orbit under way, which catches on square views.
+    private var orbitDrag: BoardSceneOrbitDrag?
+
+    /// Turns the camera by a step of an orbit the hand is making, which
+    /// stops on a view square to the scene that it comes up to slowly when
+    /// given the step's time (`BoardSceneOrbitDrag`); given none, as the
+    /// coasting after two fingers lift, it turns as the hand does. True
+    /// when a square view caught it, for the hand to feel.
+    @discardableResult
+    func orbit(dx: Float, dy: Float, catchingAt time: Double?) -> Bool {
+        var drag = orbitDrag ?? BoardSceneOrbitDrag()
+        orbit = drag.turn(orbit, dx: dx, dy: dy, catchingAt: time)
+        orbitDrag = drag
+        updateCamera()
+        return drag.hasCaught
+    }
+
+    /// Ends the hand's orbit: true when a square view held it as it ended,
+    /// so the coasting that follows should turn nothing.
+    @discardableResult
+    func endOrbit() -> Bool {
+        defer { orbitDrag = nil }
+        return orbitDrag?.isHeld ?? false
+    }
+
     func pan(dx: Float, dy: Float) {
         orbit.pan(dx: dx, dy: dy)
         updateCamera()
@@ -549,7 +593,13 @@ final class BoardSceneCameraRig {
     }
 
     private func updateCamera() {
-        camera.transform = Transform(matrix: orbit.matrix)
+        if turnsScene {
+            camera.transform = .identity
+            sceneTransform = orbit.matrix.inverse
+        } else {
+            camera.transform = Transform(matrix: orbit.matrix)
+            sceneTransform = matrix_identity_float4x4
+        }
         let distance = orbit.orthographicScale.map { Float($0) * 2 + orbit.distance } ?? orbit.distance
         let planes = BoardSceneCameraMath.clippingPlanes(distance: distance, sceneSize: sceneSize)
         if let scale = orbit.orthographicScale {
@@ -695,6 +745,7 @@ struct BoardSceneHostView {
                 layerColors: layerColors
             )
             view.applyBackground(backgroundColor, displayOptions: displayOptions)
+            view.surface.setRenderStyle(of: scene)
             coordinator.lastAppliedOptionsKey = appliedOptionsKey
             // The view draws only when asked: the scene's own changes are
             // asked for here, the camera's and the view's by themselves.
@@ -964,11 +1015,48 @@ final class BoardSceneRenderView: NSView {
                 precise: event.hasPreciseScrollingDeltas,
                 modifiers: HorizontalCanvasInputModifiers(event.modifierFlags)
             )
+        if event.type == .scrollWheel, event.phase.contains(.began) {
+            // Two fingers down again: a new orbit, which may catch anew.
+            rig.endOrbit()
+            scrollOrbitRests = false
+        }
+        let lifted = event.type == .scrollWheel && (event.phase.contains(.ended) || event.phase.contains(.cancelled))
+        defer {
+            if lifted {
+                scrollOrbitRests = rig.endOrbit()
+            }
+        }
         guard let move else {
             return
         }
-        rig.apply(move, at: viewPoint(event), in: bounds.size)
+        if case let .orbit(dx, dy) = move {
+            orbit(dx: dx, dy: dy, coasting: event.type == .scrollWheel && !event.momentumPhase.isEmpty)
+        } else {
+            rig.apply(move, at: viewPoint(event), in: bounds.size)
+        }
         scheduleCameraStateReport()
+    }
+
+    /// Whether the two fingers' orbit rested on a square view as they
+    /// lifted: the coasting that follows then turns nothing.
+    private var scrollOrbitRests = false
+
+    /// A step of the hand's orbit. Only a hand catches on square views, and
+    /// not with Command held, which lets a drag go anywhere, as Dimensional's
+    /// does; the coasting after two fingers lift catches on nothing. A catch
+    /// is felt on a Force Touch trackpad.
+    private func orbit(dx: Float, dy: Float, coasting: Bool = false) {
+        if coasting {
+            if !scrollOrbitRests {
+                rig.orbit(dx: dx, dy: dy, catchingAt: nil)
+            }
+            return
+        }
+        let catches = !NSEvent.modifierFlags.contains(.command)
+        let caught = rig.orbit(dx: dx, dy: dy, catchingAt: catches ? ProcessInfo.processInfo.systemUptime : nil)
+        if caught, HorizontalHapticDefaults.isEnabled() {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
     }
 
     // The window's event monitor takes scrolls and pinches first; these see
@@ -995,6 +1083,7 @@ final class BoardSceneRenderView: NSView {
 
     private func beginDrag(_ mode: BoardSceneDrag, with event: NSEvent) {
         drag = mode
+        rig.endOrbit()
         let point = viewPoint(event)
         lastDragPoint = point
         clickStart = point
@@ -1009,13 +1098,14 @@ final class BoardSceneRenderView: NSView {
         let dx = Float(point.x - last.x)
         let dy = Float(point.y - last.y)
         switch drag {
-        case .orbit: rig.orbit(dx: dx, dy: dy)
+        case .orbit: orbit(dx: dx, dy: dy)
         case .pan: rig.pan(dx: dx, dy: dy)
         }
     }
 
     private func endDrag(with event: NSEvent, picks: Bool) {
         drag = nil
+        rig.endOrbit()
         lastDragPoint = nil
         reportCameraState()
         guard picks, let start = clickStart else {
@@ -1248,10 +1338,16 @@ final class BoardSceneTouchRenderView: UIView {
         let translation = recognizer.translation(in: self)
         if recognizer.state == .began {
             lastOrbitTranslation = .zero
+            rig.endOrbit()
         }
-        rig.orbit(dx: Float(translation.x - lastOrbitTranslation.x), dy: Float(translation.y - lastOrbitTranslation.y))
+        // A finger's orbit catches on square views, as a mouse's does.
+        rig.orbit(
+            dx: Float(translation.x - lastOrbitTranslation.x), dy: Float(translation.y - lastOrbitTranslation.y),
+            catchingAt: ProcessInfo.processInfo.systemUptime
+        )
         lastOrbitTranslation = translation
         if recognizer.state == .ended || recognizer.state == .cancelled {
+            rig.endOrbit()
             onCameraStateChange?(rig.state)
         }
     }
@@ -1325,20 +1421,33 @@ enum BoardSceneOffscreenRenderer {
         let height = max(Int(size.height), 1)
         let rig = BoardSceneCameraRig()
         rig.sceneSize = Float(max(scene.boardWidth, scene.boardDepth))
+        rig.turnsScene = scene.renderStyle == .visualized
         rig.apply(projection, board: scene.board)
         rig.apply(state)
         rig.placeIfNeeded(board: scene.board)
+        scene.studio?.placeSun(seenFrom: rig.orbit.matrix)
 
+        // The scene on a turntable that puts it where the camera sees it,
+        // and back where it was found afterwards.
         let renderer = try RealityRenderer()
-        renderer.entities.append(scene.root)
+        let turntable = Entity()
+        turntable.transform = Transform(matrix: rig.sceneTransform)
+        let parent = scene.root.parent
+        turntable.addChild(scene.root)
+        renderer.entities.append(turntable)
         renderer.entities.append(rig.anchor)
         defer {
             renderer.entities.removeAll()
+            if let parent {
+                parent.addChild(scene.root)
+            } else {
+                scene.root.removeFromParent()
+            }
         }
         renderer.activeCamera = rig.camera
         renderer.cameraSettings.colorBackground = .color(background.cgColor)
-        renderer.lighting.resource = BoardSceneEnvironment.resource()
-        renderer.lighting.intensityExponent = BoardSceneEnvironment.intensityExponent + scene.environmentExposure
+        renderer.lighting.resource = BoardSceneLighting.environment(for: scene.renderStyle)
+        renderer.lighting.intensityExponent = BoardSceneLighting.intensityExponent(for: scene.renderStyle) + scene.environmentExposure
 
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: width, height: height, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
@@ -1349,13 +1458,19 @@ enum BoardSceneOffscreenRenderer {
         let output = try RealityRenderer.CameraOutput(.singleProjection(colorTexture: texture))
         // Let animations started by the display options (explode) finish.
         try renderer.update(1)
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            do {
-                try renderer.updateAndRender(deltaTime: 0, cameraOutput: output, onComplete: { _ in
-                    continuation.resume()
-                })
-            } catch {
-                continuation.resume(throwing: error)
+        // The Visualized style's sun draws its shadow map as a frame renders,
+        // and the frame after takes it in, as Dimensional's snapshots found:
+        // a few frames, the last of which is kept.
+        let frames = scene.renderStyle == .visualized ? 3 : 1
+        for _ in 0..<frames {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                do {
+                    try renderer.updateAndRender(deltaTime: 0, cameraOutput: output, onComplete: { _ in
+                        continuation.resume()
+                    })
+                } catch {
+                    continuation.resume(throwing: error)
+                }
             }
         }
 
