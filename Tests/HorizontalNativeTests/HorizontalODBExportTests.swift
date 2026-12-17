@@ -42,7 +42,7 @@ import Testing
         let stepURL = jobURL.appendingPathComponent("steps").appendingPathComponent(try #require(steps.first))
         let layersURL = stepURL.appendingPathComponent("layers")
         var features = [String: String]()
-        for name in try FileManager.default.contentsOfDirectory(atPath: layersURL.path) {
+        for name in try FileManager.default.contentsOfDirectory(atPath: layersURL.path) where !name.hasPrefix("comp_+_") {
             features[name] = try String(contentsOf: layersURL.appendingPathComponent(name).appendingPathComponent("features"), encoding: .utf8)
         }
         return Job(

@@ -2003,7 +2003,9 @@ enum HorizontalExportBackend {
         for board: HorizontalBoard,
         layer targetLayer: Int,
         outlineWidthMM: Double,
-        silkscreenClipping: HorizontalSilkscreenClipping? = nil
+        silkscreenClipping: HorizontalSilkscreenClipping? = nil,
+        excludingPads excludedPads: Set<String> = [],
+        includingNetCopper: Bool = true
     ) -> [GerberPrimitive] {
         let defaultWidth = max(outlineWidthMM * 1_000_000, 10_000)
         var objects = [GerberPrimitive]()
@@ -2043,7 +2045,7 @@ enum HorizontalExportBackend {
         // holes. The fills lead the layer, larger outlines first, so a fill
         // inside another's hole comes after it (see GerberPrimitive.fill).
         let fills = board.planes
-            .filter { $0.layer == targetLayer }
+            .filter { includingNetCopper && $0.layer == targetLayer }
             .flatMap(\.renderFragments)
             .compactMap { fragment -> (outline: [HorizontalPoint], holes: [[HorizontalPoint]])? in
                 guard let outline = fragment.paths.first, outline.count >= 3 else { return nil }
@@ -2073,7 +2075,8 @@ enum HorizontalExportBackend {
             guard vertices.count >= 3 else { continue }
             objects.append(.region(vertices))
         }
-        for pad in horizonPadOutlineFragments(board.packagePads) where pad.layer == targetLayer {
+        let pads = excludedPads.isEmpty ? board.packagePads : board.packagePads.filter { !excludedPads.contains($0.id) }
+        for pad in horizonPadOutlineFragments(pads) where pad.layer == targetLayer {
             guard let outline = pad.paths.first, outline.count >= 3 else { continue }
             objects.append(.region(outline, holes: pad.paths.dropFirst().filter { $0.count >= 3 }))
         }
@@ -2081,7 +2084,7 @@ enum HorizontalExportBackend {
         // diameter on every copper layer of its span (Horizon's via padstacks
         // put the same `via_diameter` circle on top, inner and bottom), so the
         // ring goes on exactly the layers the canvas renders it on.
-        for via in board.vias where via.copperLayers.contains(targetLayer) {
+        for via in board.vias where includingNetCopper && via.copperLayers.contains(targetLayer) {
             let ring = via.ringOutline()
             guard ring.count >= 3 else { continue }
             objects.append(.region(ring))
@@ -2096,7 +2099,7 @@ enum HorizontalExportBackend {
         }
         // Keepouts are design-rule regions, not copper or artwork: Horizon's
         // Gerber export skips them, so they never reach fabrication output.
-        for segment in board.tracks + board.netTies + board.lines + board.packageLines where segment.layer == targetLayer {
+        for segment in (includingNetCopper ? board.tracks : []) + board.netTies + board.lines + board.packageLines where segment.layer == targetLayer {
             if appendClippedSilk(segment.id) { continue }
             if let arc = segment.arc {
                 objects.append(.polyline(arc.polyline(), max(segment.width, defaultWidth)))
@@ -2361,12 +2364,24 @@ enum HorizontalExportBackend {
             }
             return name
         }
+        let assembly = HorizontalODBAssembly(board: board) { odbLayerName(for: $0, board: board) }
+        let netCopper = HorizontalODBNets(board: board)
+        // Each layer's pads, the parts' then the vias', then the tracks and
+        // planes, then the rest, so a feature's index is known before the
+        // file is written.
         let layers = layerIDs.compactMap { layer -> ODBLayer? in
-            let objects = gerberObjects(for: board, layer: layer, outlineWidthMM: 0.01, silkscreenClipping: silkscreenClipping)
-            guard !objects.isEmpty else {
+            let objects = (netCopper.objectsByLayer[layer] ?? []) + gerberObjects(
+                for: board, layer: layer, outlineWidthMM: 0.01, silkscreenClipping: silkscreenClipping,
+                excludingPads: assembly.padPolygonIDs, includingNetCopper: false
+            )
+            let pads = (assembly.padsByLayer[layer] ?? []) + (netCopper.viaPadsByLayer[layer] ?? [])
+            guard !objects.isEmpty || !pads.isEmpty else {
                 return nil
             }
-            return ODBLayer(name: uniqueName(odbLayerName(for: layer, board: board)), type: odbLayerType(for: layer), context: odbLayerContext(for: layer), objects: objects)
+            return ODBLayer(
+                name: uniqueName(odbLayerName(for: layer, board: board)), type: odbLayerType(for: layer),
+                context: odbLayerContext(for: layer), objects: objects, pads: pads
+            )
         }
         // A drill layer for each span of copper holes run through, named
         // for its ends as Horizon's get_drills_layer_name names it, follows
@@ -2377,21 +2392,70 @@ enum HorizontalExportBackend {
             let end = odbLayerName(for: span.end, board: board)
             return ODBLayer(name: uniqueName("drills-\(start)-\(end)"), type: "DRILL", context: "BOARD", drills: drills, span: (start, end))
         }
-        let matrixLayers = layers.filter { $0.context != "MISC" } + drillLayers + layers.filter { $0.context == "MISC" }
+        // The components on each side are a layer of their own, the top's
+        // above the board's layers and the bottom's below, as in Horizon's.
+        let componentLayer = { (bottom: Bool) in
+            ODBLayer(name: bottom ? "comp_+_bot" : "comp_+_top", type: "COMPONENT", context: "BOARD", componentSide: bottom)
+        }
+        let matrixLayers = (assembly.top.isEmpty ? [] : [componentLayer(false)])
+            + layers.filter { $0.context != "MISC" }
+            + (assembly.bottom.isEmpty ? [] : [componentLayer(true)])
+            + drillLayers
+            + layers.filter { $0.context == "MISC" }
+        var drillFeatures = [String: (layer: String, index: Int)]()
+        for layer in drillLayers {
+            for (index, drill) in layer.drills.enumerated() {
+                drillFeatures[drill.id.lowercased()] = (layer.name, index)
+            }
+        }
+        let nets = odbNets(of: board)
+        let otherSubnets = netCopper.subnets.mapValues { subnets in
+            subnets.map { subnet in
+                (record: subnet.record, features: subnet.features.compactMap { layer, feature -> (type: String, layer: String, index: Int)? in
+                    let name = layer.map { odbLayerName(for: $0, board: board) } ?? ""
+                    let parts = layer.flatMap { assembly.padsByLayer[$0]?.count } ?? 0
+                    switch feature {
+                    case .via(let index):
+                        return ("C", name, parts + index)
+                    case .object(let index):
+                        let vias = layer.flatMap { netCopper.viaPadsByLayer[$0]?.count } ?? 0
+                        return ("C", name, parts + vias + index)
+                    case .hole(let id):
+                        return drillFeatures[id.lowercased()].map { ("H", $0.layer, $0.index) }
+                    }
+                })
+            }
+        }
 
         try writeODBMatrix(stepName: stepName, layers: matrixLayers, to: jobURL.appendingPathComponent("matrix/matrix"))
         try writeODBInfo(project: project, jobName: jobName, to: jobURL.appendingPathComponent("misc/info"))
         try writeODBStepHeader(to: jobURL.appendingPathComponent("steps/\(stepName)/stephdr"))
         for layer in matrixLayers {
-            let url = jobURL.appendingPathComponent("steps/\(stepName)/layers/\(layer.name)/features")
-            if layer.span != nil {
+            let layerURL = jobURL.appendingPathComponent("steps/\(stepName)/layers/\(layer.name)")
+            let url = layerURL.appendingPathComponent("features")
+            if let bottom = layer.componentSide {
+                try writeODBFeatures([], to: url)
+                try writeODBText(assembly.componentsText(bottom: bottom, nets: nets), to: layerURL.appendingPathComponent("components"))
+            } else if layer.span != nil {
                 try writeODBDrillFeatures(layer.drills, to: url)
             } else {
-                try writeODBFeatures(layer.objects, to: url)
+                try writeODBFeatures(layer.objects, pads: layer.pads, to: url)
             }
         }
+        // The symbols directory is written even when every pad is a
+        // standard symbol, so a reader looking for it finds it.
+        try FileManager.default.createDirectory(at: jobURL.appendingPathComponent("symbols"), withIntermediateDirectories: true)
+        for symbol in assembly.symbols {
+            try writeODBFeatures(
+                symbol.surfaces.map { .region($0[0], holes: Array($0.dropFirst())) },
+                to: jobURL.appendingPathComponent("symbols/\(symbol.name)/features")
+            )
+        }
         try writeODBProfile(board: board, to: jobURL.appendingPathComponent("steps/\(stepName)/profile"))
-        try writeODBEDAData(board: board, to: jobURL.appendingPathComponent("steps/\(stepName)/eda/data"))
+        try writeODBText(
+            assembly.edaDataText(nets: nets, otherSubnets: otherSubnets) { drillFeatures[$0.lowercased()] },
+            to: jobURL.appendingPathComponent("steps/\(stepName)/eda/data")
+        )
     }
 
     private static func writeODBMatrix(stepName: String, layers: [ODBLayer], to url: URL) throws {
@@ -2449,7 +2513,9 @@ enum HorizontalExportBackend {
         try writeODBText(text, to: url)
     }
 
-    private static func writeODBFeatures(_ objects: [GerberPrimitive], to url: URL) throws {
+    /// A features file. Pads come first, so a pad's index among them is its
+    /// feature's index, which `eda/data` refers to it by.
+    private static func writeODBFeatures(_ objects: [GerberPrimitive], pads: [HorizontalODBAssembly.Pad] = [], to url: URL) throws {
         var widths = Set<Double>()
         for object in objects {
             switch object {
@@ -2459,17 +2525,34 @@ enum HorizontalExportBackend {
                 break
             }
         }
+        var padSymbols = [String]()
+        var padSymbolIDs = [String: Int]()
+        for pad in pads where padSymbolIDs[pad.symbol] == nil {
+            padSymbolIDs[pad.symbol] = padSymbols.count
+            padSymbols.append(pad.symbol)
+        }
         let sortedWidths = widths.sorted()
         let symbolIDs = Dictionary(uniqueKeysWithValues: sortedWidths.enumerated().map { index, width in
-            (width, index)
+            (width, padSymbols.count + index)
         })
         var lines = [
             "UNITS=MM",
             "#Symbols"
         ]
+        // A user symbol's name starts with "_"; a standard one is in mm.
+        for (index, symbol) in padSymbols.enumerated() {
+            lines.append("$\(index) \(symbol)\(symbol.hasPrefix("_") ? "" : " M")")
+        }
         for width in sortedWidths {
             let symbol = symbolIDs[width] ?? 0
             lines.append("$\(symbol) r\(String(format: "%.3f", width / 1_000)) M")
+        }
+        if !pads.isEmpty {
+            lines.append("@0 .pad_usage")
+            lines.append("@1 .smd")
+        }
+        for pad in pads {
+            lines.append(HorizontalODBAssembly.padRecord(pad, symbol: padSymbolIDs[pad.symbol] ?? 0))
         }
         for object in objects {
             switch object {
@@ -2512,7 +2595,7 @@ enum HorizontalExportBackend {
         let through = HorizontalViaSpan.through
         let viaSpans = viaHoleSpans(of: board)
         func drill(_ hole: HorizontalHole, _ kind: ODBDrill.Kind) -> ODBDrill {
-            ODBDrill(position: hole.position, diameter: hole.diameter, kind: kind, slot: slotEnds(of: hole))
+            ODBDrill(id: hole.id, position: hole.position, diameter: hole.diameter, kind: kind, slot: slotEnds(of: hole))
         }
         var bySpan = [HorizontalViaSpan: [ODBDrill]]()
         for hole in board.viaHoles where hole.diameter > 0 {
@@ -2582,20 +2665,24 @@ enum HorizontalExportBackend {
         try writeODBFeatures([.region(profile.outline, holes: profile.cutouts)], to: url)
     }
 
-    private static func writeODBEDAData(board: HorizontalBoard, to url: URL) throws {
-        var lines = [
-            "# Native Horizontal ODB++ first-pass EDA data",
-            "# Nets"
-        ]
-        // By name, and nets of one name (the unnamed ones) by id, so the
-        // list is the same one at every export.
-        let nets = board.netDetails.values.sorted {
-            $0.name == $1.name ? $0.id < $1.id : HorizontalNetNameOrder.precedes($0.name, $1.name)
+    /// The nets in `eda/data` after `$NONE$`: by name, and nets of one name
+    /// (the unnamed ones) by id, so the list is the same one at every export.
+    /// An unnamed net is `$` and its id, and each net has its class and its
+    /// diff pair's names, as Horizon's EDAData::add_net has them.
+    private static func odbNets(of board: HorizontalBoard) -> [HorizontalODBAssembly.Net] {
+        func name(_ net: HorizontalNetDetails) -> String {
+            odbLegalName(net.name.isEmpty ? "$\(net.id)" : net.name)
         }
-        for net in nets {
-            lines.append("NET \(odbLegalName(net.name.isEmpty ? net.id : net.name))")
-        }
-        try writeODBText(lines.joined(separator: "\r\n") + "\r\n", to: url)
+        return board.netDetails.values
+            .sorted { $0.name == $1.name ? $0.id < $1.id : HorizontalNetNameOrder.precedes($0.name, $1.name) }
+            .map { net in
+                var pair: String?
+                if let other = net.diffpairID.flatMap({ id in board.netDetails.values.first { $0.id.lowercased() == id.lowercased() } }) {
+                    pair = [String(name(net).prefix(31)), String(name(other).prefix(31))].sorted().joined(separator: ",")
+                }
+                let netClass = net.netClassName.map(odbLegalAttributeText).flatMap { $0.isEmpty ? nil : $0 }
+                return HorizontalODBAssembly.Net(id: net.id, name: name(net), netClass: netClass, diffPair: pair)
+            }
     }
 
     private static func writeODBText(_ text: String, to url: URL) throws {
@@ -2771,18 +2858,30 @@ enum HorizontalExportBackend {
         String(format: "%.6f %.6f", point.x / 1_000_000, point.y / 1_000_000)
     }
 
-    private static func odbLegalName(_ value: String) -> String {
-        let mapped = value.unicodeScalars.map { scalar -> Character in
-            if CharacterSet.alphanumerics.contains(scalar) || scalar == "_" || scalar == "-" || scalar == "+" {
-                return Character(scalar)
-            }
-            return "_"
+    /// A name as ODB++ takes one, as Horizon's make_legal_name makes it:
+    /// ASCII, with spaces, semicolons and what doesn't print as `_`.
+    static func odbLegalName(_ value: String) -> String {
+        let mapped = odbASCII(value).unicodeScalars.map { scalar -> Character in
+            scalar.value > 32 && scalar.value < 127 && scalar != ";" ? Character(scalar) : "_"
         }
         let output = String(mapped)
         return output.isEmpty ? "_" : output
     }
 
-    private static func odbLegalEntityName(_ value: String, fallback: String = "pcb") -> String {
+    /// An attribute's text, as Horizon's make_legal_string_attribute makes
+    /// it: printable ASCII and spaces.
+    private static func odbLegalAttributeText(_ value: String) -> String {
+        String(odbASCII(value).unicodeScalars.map { scalar -> Character in
+            scalar.value >= 32 && scalar.value < 127 ? Character(scalar) : (scalar.properties.isWhitespace ? " " : "_")
+        })
+    }
+
+    /// Transliterated to ASCII where it can be, as Horizon's utf8_to_ascii.
+    private static func odbASCII(_ value: String) -> String {
+        value.applyingTransform(StringTransform("Any-Latin; Latin-ASCII"), reverse: false) ?? value
+    }
+
+    static func odbLegalEntityName(_ value: String, fallback: String = "pcb") -> String {
         let mapped = value.lowercased().unicodeScalars.map { scalar -> Character in
             if CharacterSet.lowercaseLetters.contains(scalar)
                 || CharacterSet.decimalDigits.contains(scalar)
@@ -3122,7 +3221,7 @@ private struct PDFWorldTransform {
     }
 }
 
-private enum GerberPrimitive {
+enum GerberPrimitive {
     case line(HorizontalPoint, HorizontalPoint, Double)
     case polyline([HorizontalPoint], Double)
     /// A filled contour less the holes inside it.
@@ -3528,6 +3627,9 @@ private struct ODBLayer {
     var type: String
     var context: String
     var objects: [GerberPrimitive] = []
+    var pads: [HorizontalODBAssembly.Pad] = []
+    /// A components layer's side: true for the bottom.
+    var componentSide: Bool? = nil
     /// A drill layer's holes and the layers its span runs from and to, the
     /// upper first.
     var drills: [ODBDrill] = []
@@ -3543,6 +3645,7 @@ private struct ODBDrill {
         case via = 2
     }
 
+    var id: String
     var position: HorizontalPoint
     var diameter: Double
     var kind: Kind
