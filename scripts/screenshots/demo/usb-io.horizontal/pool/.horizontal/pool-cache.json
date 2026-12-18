@@ -65,6 +65,21 @@
       "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
       "sourcePath" : "entities\/ic\/mcu\/stm\/STM32H503Cxxx.json"
     },
+    "frames\/cache\/ba34cbaf-e36e-44c3-af16-bab253fc720b.json" : {
+      "baseline" : "a3c4040bd6de164f4e085b0e42a2c68275bf55211b3e9b1ebbba7cd6b1b17e23",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "frames\/a4_landscape.json"
+    },
+    "frames\/cache\/c4ca0500-85c4-4744-a625-e9ecbb900a88.json" : {
+      "baseline" : "a9cf3e983e7cb57d5107f3014253b8c0650f7fc9360ee1d77ae808927244002f",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "frames\/a4_landscape_oshw.json"
+    },
+    "frames\/cache\/d17a7c33-0b41-49c6-abba-e97e4205f5e2.json" : {
+      "baseline" : "18ba11361f1b131bb9b4f91468da2cf7f085240b361e4835e9e6e31a6657bc8a",
+      "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",
+      "sourcePath" : "frames\/a3_portrait_oshw.json"
+    },
     "packages\/cache\/0c6f5ea3-c601-4b00-b985-6db23ce77246\/package.json" : {
       "baseline" : "e1d93c0688770a7c3b985382ea2dd713fd8a38a121dcf70eba01d53b22e41595",
       "poolUUID" : "6d752bc3-29b3-45df-8cf2-1e3aacefbcc6",

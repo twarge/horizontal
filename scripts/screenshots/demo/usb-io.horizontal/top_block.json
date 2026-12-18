@@ -93,7 +93,320 @@
             "value": ""
         },
         "9ce82781-4616-4b1d-89f9-9df8d2364901": {
-            "alt_pins": {},
+            "alt_pins": {
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/027df2b7-3ceb-44e5-8a20-732386082b1f": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/02fa593f-00e5-40f8-aefb-68557d7f53eb": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/179b3671-dfe3-4043-80ce-a0da0f0c4a64": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/18e8b289-9252-437b-993f-57f050e88a76": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/1af466fe-792a-4d18-ab40-62231358759b": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/1b697b9d-4b9a-46a2-9b40-b1b458b83aeb": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3281f6b1-2eca-480e-a9d9-9ce5fd4cc1e6": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/357498f9-7346-4cc3-990a-1b6a43904c15": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/38eab499-c453-45c3-b820-c05153eb93e3": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3a519555-0cbf-4dcc-a7e7-9350e0f006e7": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [
+                        "e8136f37-cd7c-4435-8bc9-6dc32824abbf"
+                    ],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3b0e5151-ee64-443d-ba7f-46a4a5f4fb7b": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/3eb2399c-978f-4909-aaee-0aa096649155": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/4eba108e-9a79-46b2-9061-76680dab7dfb": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/4f473fd7-e5e8-4adb-83c1-51e78c8eb8ac": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/5372551b-b18c-412d-b74e-bd8e29fff567": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/6385574a-83ef-4a03-a408-de23d80b341e": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/63a3e48c-6d5e-4b32-801b-d3caa82e9f76": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/701d17c9-8643-4bec-be3a-a30bdbb6c777": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/714ec118-c409-47cf-a3ac-aeb8be973b73": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7af8143a-eca2-432c-afb8-c47cf54e9890": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7c488841-7fa7-4723-8f6d-8a7eee936064": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7f5cddcf-0570-40ee-a19c-895b5a322c92": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/83cf514f-96d9-400b-b275-933fe9507565": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/87ac9c92-37da-4816-9237-463398d0ecd5": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/8c32f0aa-766a-4e5b-9989-d3041f0e028c": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/935335f9-4ad0-4692-bc80-9cfb3d687070": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/98ad1261-4a6c-4c0a-a45b-1a1d0d19283e": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [
+                        "52afc58f-2a51-4c35-8798-c299e53425b8"
+                    ],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/9a85b842-e633-4922-bf35-05625aed7a47": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/9ae5e723-837d-4bf3-982d-2e5041961ccc": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/b298ddda-29d9-4926-9f76-cad752d8c11d": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/be62ec88-7027-4640-8206-bfbcf5f53a8e": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/bf314662-b6f5-47b5-8251-c4d7fc30ab26": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/c6a48c48-275b-486e-a9b1-3206892b4fd7": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/c86caf38-4f93-4947-9d93-44aa52576e77": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/d077e7e8-4daf-4000-8cd1-e4b03367ee97": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/d79daac3-a1e0-4ce2-ae10-78798a54be82": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/e5522a51-3e8e-4826-b5ea-ea026b9c379b": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/e8758c82-62a3-40ae-bc03-8acceebd50f9": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/e97593f0-48de-4755-9220-081da4f578a2": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/f155e79e-2317-493d-b0dc-0c11e84ff59b": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/f68c5dd8-3c6c-44f0-b3c5-7056f7a6d4ae": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/f7baafa2-61a9-4409-a7e4-830a83538c59": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/fdc8c904-f83c-464b-9e1d-f7b15ab537ca": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                },
+                "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/ff469d88-4df2-4e89-92dc-6b933e218f25": {
+                    "custom_direction": "bidirectional",
+                    "custom_name": "",
+                    "pin_names": [],
+                    "use_custom_name": false,
+                    "use_primary_name": false
+                }
+            },
             "connections": {
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/027df2b7-3ceb-44e5-8a20-732386082b1f": {
                     "net": null
@@ -105,10 +418,10 @@
                     "net": null
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/18e8b289-9252-437b-993f-57f050e88a76": {
-                    "net": null
+                    "net": "8bc0e327-bf66-4e43-9571-fe9fd9bf57d8"
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/1af466fe-792a-4d18-ab40-62231358759b": {
-                    "net": null
+                    "net": "34b4292d-c129-4099-8d3c-b1ad8c83627f"
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/1b697b9d-4b9a-46a2-9b40-b1b458b83aeb": {
                     "net": null
@@ -150,19 +463,19 @@
                     "net": null
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/714ec118-c409-47cf-a3ac-aeb8be973b73": {
-                    "net": "5f4490ab-517e-5ad7-9e75-e8595ee7b08b"
+                    "net": null
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7af8143a-eca2-432c-afb8-c47cf54e9890": {
-                    "net": "4ddfdb4f-2644-510e-b723-40a7e28add4e"
+                    "net": null
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7c488841-7fa7-4723-8f6d-8a7eee936064": {
-                    "net": null
+                    "net": "401ea235-dee2-4028-8319-355bdfe3c3a5"
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/7f5cddcf-0570-40ee-a19c-895b5a322c92": {
                     "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/83cf514f-96d9-400b-b275-933fe9507565": {
-                    "net": "bdf36d86-03a7-5385-9a1f-deff7a9d6ba0"
+                    "net": null
                 },
                 "729cc62f-3f4f-4846-9f97-2d0bc00f2a64/87ac9c92-37da-4816-9237-463398d0ecd5": {
                     "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
@@ -282,16 +595,16 @@
                     "net": "d0246b43-3a68-47b5-93e0-516dfb75a4d8"
                 },
                 "fdf2cef9-c614-4909-a559-883ba8cf8cbb/9fb34e7c-856b-4413-8d12-28af8cc54529": {
-                    "net": "bdf36d86-03a7-5385-9a1f-deff7a9d6ba0"
+                    "net": "8bc0e327-bf66-4e43-9571-fe9fd9bf57d8"
                 },
                 "fdf2cef9-c614-4909-a559-883ba8cf8cbb/b44c4791-5509-4fda-b027-ac181543a68a": {
-                    "net": "5f4490ab-517e-5ad7-9e75-e8595ee7b08b"
+                    "net": "401ea235-dee2-4028-8319-355bdfe3c3a5"
                 },
                 "fdf2cef9-c614-4909-a559-883ba8cf8cbb/c28d4a18-905d-497d-8f4b-18b376769929": {
                     "net": "bf78104c-ad02-43bf-8bf1-2f72e9db86e9"
                 },
                 "fdf2cef9-c614-4909-a559-883ba8cf8cbb/c55a5926-9adb-4da9-914f-ecbe44911478": {
-                    "net": "4ddfdb4f-2644-510e-b723-40a7e28add4e"
+                    "net": "34b4292d-c129-4099-8d3c-b1ad8c83627f"
                 }
             },
             "entity": "7df8761c-9867-4b43-b018-5f5c3bfd0e6a",
@@ -396,6 +709,18 @@
             "power_symbol_name_visible": true,
             "power_symbol_style": "gnd"
         },
+        "34b4292d-c129-4099-8d3c-b1ad8c83627f": {
+            "is_port": false,
+            "is_power": false,
+            "name": "GPIO 3",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97"
+        },
+        "401ea235-dee2-4028-8319-355bdfe3c3a5": {
+            "is_port": false,
+            "is_power": false,
+            "name": "GPIO 2",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97"
+        },
         "4ddfdb4f-2644-510e-b723-40a7e28add4e": {
             "is_port": false,
             "is_power": false,
@@ -450,6 +775,12 @@
             "power_symbol_name_visible": true,
             "power_symbol_style": "dot"
         },
+        "8bc0e327-bf66-4e43-9571-fe9fd9bf57d8": {
+            "is_port": false,
+            "is_power": false,
+            "name": "GPIO 1",
+            "net_class": "c108b3c7-3d37-4954-b17f-2a128cbddc97"
+        },
         "94f92105-8878-517b-8de5-53e6c31d6a23": {
             "is_port": false,
             "is_power": false,
@@ -496,7 +827,13 @@
             "power_symbol_style": "gnd"
         }
     },
-    "project_meta": {},
+    "project_meta": {
+        "author": "Tom Twarge",
+        "date": "12/17/2026",
+        "license": "MIT",
+        "project_title": "USB I/O",
+        "rev": "1A"
+    },
     "tag_names": {},
     "type": "block",
     "uuid": "cc69a2ae-afaf-4e7b-8ef0-e572ac39879a"
