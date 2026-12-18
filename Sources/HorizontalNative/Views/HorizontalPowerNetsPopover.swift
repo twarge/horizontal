@@ -23,7 +23,9 @@ struct HorizontalPowerNetsPopover: View {
         HorizontalPowerNetOrder.sorted(nets, id: \.id, ranks: ranks)
     }
 
-    static let styles: [(id: String, title: String)] = [
+    /// Horizon's `power_symbol_style` values and their names. Not the main
+    /// actor's, as the view is: the right-click menu's rules read them too.
+    nonisolated static let styles: [(id: String, title: String)] = [
         ("gnd", "Ground"),
         ("earth", "Earth"),
         ("dot", "Dot"),
