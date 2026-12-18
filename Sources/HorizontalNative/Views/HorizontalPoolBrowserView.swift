@@ -488,7 +488,11 @@ struct HorizontalPoolBrowserView: View {
                 requestRescan()
             }
         }
+        // The selection's parts first, then what the pane was opened to show:
+        // adopting the selection switches the kind to Parts, and after a
+        // reveal already applied it would take the list away from it.
         .onAppear {
+            adoptReplacement()
             if let revealRequest {
                 pendingReveal = revealRequest
                 applyPendingReveal()
@@ -498,7 +502,6 @@ struct HorizontalPoolBrowserView: View {
             pendingReveal = request
             applyPendingReveal()
         }
-        .onAppear(perform: adoptReplacement)
         // A part selected is asked about at DigiKey (when it is on and set
         // up; a fresh answer is kept half a day), so its menu can open its
         // page by the time it is right-clicked.

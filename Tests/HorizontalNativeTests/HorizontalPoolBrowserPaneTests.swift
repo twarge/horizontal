@@ -341,6 +341,37 @@ import Testing
                 == "This project has no schematic to place parts in.")
     }
 
+    /// The inspector's Package link opens the pane on the packages it names,
+    /// with the component it was clicked for still selected: the parts that
+    /// fit that component don't take the list over.
+    @Test func testAPaneOpenedOnAPackageSearchShowsPackagesWithAComponentSelected() async throws {
+        for name in ["R0603", "R0805"] {
+            try write(["type": "package", "uuid": "k-\(name.lowercased())", "name": name], to: "packages/\(name)/package.json")
+        }
+        let (window, _) = mount(actions(Calls(), replacement: replacement),
+                                reveal: HorizontalPoolRevealRequest(search: HorizontalPoolSearch(category: .package, term: "R0603")))
+        defer { window.close() }
+        _ = try await list(in: window, columns: "Name", rows: 1)
+    }
+
+    /// The pane taken off screen and put back, its items already read, still
+    /// shows what it was asked for, not the selected component's parts.
+    @Test func testAPaneShownAgainKeepsTheRevealedItemWithAComponentSelected() async throws {
+        try write(["type": "decal", "uuid": "d-logo", "name": "Logo"], to: "decals/logo.json")
+        let (window, _) = mount(actions(Calls(), replacement: replacement),
+                                reveal: HorizontalPoolRevealRequest(category: .decal, uuid: "d-logo"))
+        defer { window.close() }
+        _ = try await list(in: window, columns: "Name", rows: 1)
+        let content = try #require(window.contentView)
+        let hosted = try #require(content.subviews.last)
+        hosted.removeFromSuperview()
+        try await Task.sleep(for: .milliseconds(100))
+        content.addSubview(hosted)
+        // Long enough for the pane to appear and read its pools again.
+        try await Task.sleep(for: .milliseconds(400))
+        _ = try await list(in: window, columns: "Name", rows: 1)
+    }
+
     /// Return on a decal in the list places it on the board, even with
     /// components selected in the workspace, where a part's Return replaces
     /// theirs.
